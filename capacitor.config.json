@@ -1,0 +1,16 @@
+{
+  "appId": "com.iu.interaction.space",
+  "appName": "IU 交互空间",
+  "webDir": ".",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "buildOptions": {
+      "keystorePath": "",
+      "keystoreAlias": "",
+      "keystorePassword": "",
+      "keystoreAliasPassword": ""
+    }
+  }
+}
