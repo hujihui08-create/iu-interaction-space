@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>IU空间 - 社友圈</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/framer-motion@10.16.4/dist/framer-motion.js"></script>
+    <script>
+      if (typeof window !== "undefined" && !window.Motion && window.FramerMotion) {
+        window.Motion = window.FramerMotion;
+      }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+        html, body, #root { height: 100%; margin: 0; }
+        * { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+        body { padding: 0; overflow-x: hidden; }
+        ::-webkit-scrollbar { width: 0px; background: transparent; }
+        .line-clamp-3 {
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+    <script type="text/babel">
+        const { useState, useRef } = React;
+        const _rawMotion = window.Motion || window.FramerMotion || null;
+        const motion = _rawMotion ? (_rawMotion.motion || _rawMotion) : null;
+        const AnimatePresence = _rawMotion ? (_rawMotion.AnimatePresence || null) : null;
+
+        function M(props) {
+            var { as: tag, children, ...rest } = props;
+            if (!motion) {
+                return React.createElement(tag || 'div', { ...rest }, children);
+            }
+            var Tag = motion[tag] || motion.div || motion;
+            // motion 分支必须把 children 传入，否则 PostCard 等只有空壳（表现为「有卡片位无内容」）
+            return React.createElement(Tag, rest, children);
+        }
+        function previewHref(path) {
+            try {
+                return new URL(path, window.location.href).href;
+            } catch (e) {
+                return path;
+            }
+        }
+
+        /** 资源版本号：修改本地图后若浏览器仍显示旧图，请增大此值以绕过缓存 */
+        var ASSET_BUST = "20260419b";
+
+        /** 无头像或主图加载失败：从 4 张本地图按 key 稳定选一张（带 v= 防缓存） */
+        function pickAvatarFallbackByKey(key) {
+            var s = String(key == null ? "" : key);
+            var h = 0;
+            for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+            var n = (h % 4) + 1;
+            var rel = "./assets/local-images/avatar-fallback-" + n + ".png?v=" + ASSET_BUST;
+            try {
+                return new URL(rel, document.baseURI || window.location.href).href;
+            } catch (e) {
+                return rel;
+            }
+        }
+
+        function navigateToPreview(path) {
+            const url = previewHref(path);
+            const separator = url.includes('?') ? '&' : '?';
+            window.location.assign(url + separator + '_t=' + Date.now());
+        }
+
+        const bottomNavFiles = {
+            home: "home-preview.html",
+            message: "message-center-preview.html",
+            profile: "personal-center-preview.html",
+        };
+
+        // 图标组件
+        const Search = ({ size, className }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />
+            </svg>
+        );
+        const Edit3 = ({ size, className }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <path d="M12 20h9" /><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+            </svg>
+        );
+        const Bell = ({ size, className }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+            </svg>
+        );
+        const Heart = ({ size, className, fill }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill={fill || "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+            </svg>
+        );
+        const MessageCircle = ({ size, className, fill, fillOpacity }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill={fill || "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} style={{ fillOpacity: fillOpacity || 1 }}>
+                <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+            </svg>
+        );
+        const Share2 = ({ size, className }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" />
+                <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" /><line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+            </svg>
+        );
+        const Play = ({ size, className }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <polygon points="5 3 19 12 5 21 5 3" />
+            </svg>
+        );
+        const Pause = ({ size, className }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <rect x="6" y="4" width="4" height="16" /><rect x="14" y="4" width="4" height="16" />
+            </svg>
+        );
+        const Home = ({ size, className, fill, fillOpacity }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill={fill || "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} style={{ fillOpacity: fillOpacity || 1 }}>
+                <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><polyline points="9 22 9 12 15 12 15 22" />
+            </svg>
+        );
+        const Compass = ({ size, className, fill, fillOpacity }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill={fill || "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} style={{ fillOpacity: fillOpacity || 1 }}>
+                <circle cx="12" cy="12" r="10" /><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
+            </svg>
+        );
+        const User = ({ size, className, fill, fillOpacity }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill={fill || "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} style={{ fillOpacity: fillOpacity || 1 }}>
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" />
+            </svg>
+        );
+        const MoreHorizontal = ({ size, className }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /><circle cx="5" cy="12" r="1" />
+            </svg>
+        );
+        const ArrowLeft = ({ size, className }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <path d="M19 12H5" /><polyline points="12 19 5 12 12 5" />
+            </svg>
+        );
+
+        // 模拟数据（头像直接用 avatar-fallback，避免 pravatar 被缓存成旧图时 onError 不触发、页面「没有变化」）
+        function getAvatarUrl(name, index) {
+            return pickAvatarFallbackByKey(String(name) + "_" + String(index));
+        }
+
+const postsData = [
+    {
+        id: 1,
+        author: { name: "小明", avatar: pickAvatarFallbackByKey("小明_1") },
+        time: "10分钟前",
+        content: "今天天气真好，出去走走~",
+        tags: ["周末出游"],
+        images: ["./assets/local-images/img_03c28a7d1374631f0fff.jpg", "./assets/local-images/img_fbbb1d72a3a3c7259a52.jpg", "./assets/local-images/img_efe9a7e75fafb3d9e991.jpg"],
+        likes: 12, comments: 3, isLiked: false,
+    },
+    {
+        id: 2,
+        author: { name: "小红", avatar: pickAvatarFallbackByKey("小红_2") },
+        time: "30分钟前",
+        content: "分享一首好听的歌~",
+        mentions: ["阿杰"],
+        music: { title: "晴天", artist: "周杰伦", duration: "0:45", cover: "./assets/local-images/img_9a504969edc954fe3d7d.jpg" },
+        likes: 8, comments: 1, isLiked: true,
+    },
+    {
+        id: 3,
+        author: { name: "阿杰", avatar: pickAvatarFallbackByKey("阿杰_3") },
+        time: "1小时前",
+        content: "今天的工作终于完成了，感觉整个人都轻松了！大家周末有什么计划吗？",
+        tags: ["工作日常", "周末计划"],
+        likes: 25, comments: 8, isLiked: false,
+    },
+    {
+        id: 4,
+        author: { name: "小雨", avatar: pickAvatarFallbackByKey("小雨_4") },
+        time: "2小时前",
+        content: "发现一家超棒的咖啡店，环境超级治愈！",
+        tags: ["探店", "咖啡时光"],
+        images: ["./assets/local-images/img_a3d3f1072d4a03a648ad.jpg", "./assets/local-images/img_216d8dbecf3dcd7434c7.jpg"],
+        likes: 56, comments: 12, isLiked: true,
+    },
+    {
+        id: 5,
+        author: { name: "星空", avatar: pickAvatarFallbackByKey("星空_5") },
+        time: "3小时前",
+        content: "今晚的星空真美，忍不住拍了几张",
+        images: ["./assets/local-images/img_8f8a8dfd130a12c2274f.jpg"],
+        likes: 89, comments: 15, isLiked: false,
+    },
+];
+
+        const navItems = [
+            { id: "home", label: "首页", icon: Home },
+            { id: "community", label: "社友圈", icon: Compass },
+            { id: "message", label: "消息", icon: MessageCircle, badge: 3 },
+            { id: "profile", label: "我的", icon: User },
+        ];
+
+        const tabs = [
+            { id: "recommend", label: "推荐" },
+            { id: "latest", label: "最新" },
+            { id: "following", label: "关注" },
+        ];
+
+        // 音乐播放器
+        const MusicPlayer = ({ music }) => {
+            const [isPlaying, setIsPlaying] = useState(false);
+            return (
+                <div className="flex items-center gap-3 p-3 rounded-2xl bg-white/[0.05] border border-white/[0.08]">
+                    <div className="relative w-12 h-12 rounded-xl overflow-hidden shrink-0">
+                        <img src={music.cover} className="w-full h-full object-cover" />
+                        {isPlaying && (
+                            <div className="absolute inset-0 bg-black/30 flex items-center justify-center gap-0.5">
+                            <div className="w-1 h-3 bg-white animate-pulse" />
+                            <div className="w-1 h-4 bg-white animate-pulse" style={{ animationDelay: '0.1s' }} />
+                            <div className="w-1 h-2 bg-white animate-pulse" style={{ animationDelay: '0.2s' }} />
+                        </div>
+                        )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium text-white truncate">{music.title}</p>
+                        <p className="text-xs text-white/50 truncate">{music.artist}</p>
+                    </div>
+                    <button type="button" onClick={(e) => { e.stopPropagation(); setIsPlaying(!isPlaying); }} className="w-8 h-8 rounded-full bg-[#B39EEB]/20 flex items-center justify-center text-[#B39EEB]">
+                        {isPlaying ? <Pause size={14} /> : <Play size={14} className="ml-0.5" />}
+                    </button>
+                </div>
+            );
+        };
+
+        // 动态卡片
+        const PostCard = ({ post, index, onOpenComment, onOpenShare }) => {
+            const [liked, setLiked] = useState(post.isLiked);
+            const [likeCount, setLikeCount] = useState(post.likes);
+
+            const handleLike = (e) => {
+                e.stopPropagation();
+                setLiked(!liked);
+                setLikeCount(liked ? likeCount - 1 : likeCount + 1);
+            };
+
+            const handleCommentClick = (e) => {
+                e.stopPropagation();
+                if (onOpenComment) onOpenComment(post);
+            };
+
+            const handleShareClick = (e) => {
+                e.stopPropagation();
+                if (onOpenShare) onOpenShare(post);
+            };
+
+            const handleTopicClick = (e, topic) => {
+                e.stopPropagation();
+                navigateToPreview(`social-circle-topic-preview.html?topic=${encodeURIComponent(topic)}`);
+            };
+
+            const handleCardClick = () => {
+                navigateToPreview("social-circle-detail-preview.html");
+            };
+
+            return (
+                <M as="div"
+                    data-feed-card="true"
+                    tabIndex={0}
+                    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); handleCardClick(); } }}
+                    onClick={handleCardClick}
+                    className="rounded-[24px] bg-white/[0.03] border border-white/[0.06] p-4 mb-3 cursor-pointer"
+                    style={{ backdropFilter: "blur(24px)" }}
+                    initial={{ opacity: 1, y: 0 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.2, delay: index * 0.05 }}
+                    whileHover={{ y: -2 }}
+                >
+                    {/* 作者信息 */}
+                    <div className="flex items-center justify-between mb-3">
+                        <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-full p-0.5 bg-gradient-to-br from-[#B39EEB] to-[#F1A7C5]">
+                                <img
+                                    src={post.author.avatar}
+                                    className="w-full h-full rounded-full object-cover border-2 border-[#1E1B38]"
+                                    alt={post.author.name}
+                                    onError={(e) => {
+                                        e.currentTarget.onerror = null;
+                                        e.currentTarget.src = pickAvatarFallbackByKey(post.author.name + String(post.id));
+                                    }}
+                                />
+                            </div>
+                            <div>
+                                <p className="text-sm font-semibold text-white">{post.author.name}</p>
+                                <p className="text-xs text-white/40">{post.time}</p>
+                            </div>
+                        </div>
+                        <button type="button" className="p-2 rounded-full hover:bg-white/[0.05]" onClick={(e) => e.stopPropagation()} aria-label="更多">
+                            <MoreHorizontal size={18} className="text-white/40" />
+                        </button>
+                    </div>
+
+                    {/* 内容 */}
+                    <div className="mb-3">
+                        <p className="text-sm text-white/90 leading-relaxed line-clamp-3">
+                            {post.mentions && <span className="text-[#B39EEB]">@{post.mentions.join(" @")} </span>}
+                            {post.content}
+                        </p>
+                        {post.tags && (
+                            <div className="flex flex-wrap gap-2 mt-2">
+                                {post.tags.map(tag => (
+                                    <span key={tag} className="px-2.5 py-1 rounded-full bg-[#B39EEB]/10 text-[#B39EEB] text-xs font-medium cursor-pointer hover:bg-[#B39EEB]/20 transition-colors" onClick={(e) => handleTopicClick(e, tag)}>#{tag}</span>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+
+                    {/* 图片 */}
+                    {post.images && (
+                        <div className={`grid gap-2 mb-3 ${post.images.length === 1 ? "grid-cols-1" : post.images.length === 2 ? "grid-cols-2" : "grid-cols-3"}`}>
+                            {post.images.map((img, i) => (
+                                <M as="div" key={i} className="relative rounded-xl overflow-hidden aspect-square" whileHover={{ scale: 1.02 }}>
+                                    <img src={img} className="w-full h-full object-cover" />
+                                </M>
+                            ))}
+                        </div>
+                    )}
+
+                    {/* 音乐 */}
+                    {post.music && <div className="mb-3"><MusicPlayer music={post.music} /></div>}
+
+                    {/* 互动按钮 */}
+                    <div className="flex items-center justify-between pt-3 border-t border-white/[0.06]">
+                        <M as="button" type="button" onClick={handleLike} className={`flex items-center gap-1.5 text-sm cursor-pointer ${liked ? "text-[#F1A7C5]" : "text-white/50"}`} whileTap={{ scale: 0.9 }}>
+                            <M as="div" animate={liked ? { scale: [1, 1.3, 0.9, 1.1, 1] } : { scale: 1 }} transition={{ duration: 0.4 }}>
+                                <Heart size={18} fill={liked ? "#F1A7C5" : "none"} />
+                            </M>
+                            <span>{likeCount}</span>
+                        </M>
+                        <button type="button" onClick={handleCommentClick} className="flex items-center gap-1.5 text-sm text-white/50 cursor-pointer hover:text-white/70 transition-colors">
+                            <MessageCircle size={18} /><span>{post.comments}</span>
+                        </button>
+                        <button type="button" onClick={handleShareClick} className="flex items-center gap-1.5 text-sm text-white/50 cursor-pointer hover:text-white/70 transition-colors">
+                            <Share2 size={18} /><span>分享</span>
+                        </button>
+                    </div>
+                </M>
+            );
+        };
+
+        function CommunityPage() {
+            const [activeTab, setActiveTab] = useState("recommend");
+            const [activeNav, setActiveNav] = useState("community");
+            const feedScrollRef = useRef(null);
+            const [commentPost, setCommentPost] = useState(null);
+            const [sharePost, setSharePost] = useState(null);
+            const [commentText, setCommentText] = useState("");
+            const [likedComments, setLikedComments] = useState({});
+
+            return (
+                <div className="relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-[#1E1B38] text-white">
+                    {/* 全局背景（fixed 不参与 flex 占位，主内容单独占满剩余高度） */}
+                    <div className="fixed inset-0 bg-gradient-to-br from-[#1C1936] via-[#2B2455] to-[#16142E] pointer-events-none z-0" />
+                    <div className="fixed inset-0 overflow-hidden pointer-events-none z-0">
+                        <div className="absolute -top-32 -left-32 w-[600px] h-[600px] bg-[#F1A7C5]/10 rounded-full blur-[120px]" />
+                        <div className="absolute top-1/3 -right-40 w-[500px] h-[500px] bg-[#A3D9E8]/10 rounded-full blur-[140px]" />
+                        <div className="absolute -bottom-40 left-0 w-96 h-96 bg-[#B39EEB]/15 rounded-full blur-[100px]" />
+                    </div>
+
+                    <main className="relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden">
+                        {/* 顶部导航 */}
+                        <M as="header" className="px-4 pt-12 pb-3 flex items-center justify-between" initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
+                            <a href="javascript:history.back()" className="p-2 rounded-full hover:bg-white/[0.05] cursor-pointer"><ArrowLeft size={22} className="text-white/70" /></a>
+                            <a href="social-circle-search-preview.html" className="text-lg font-bold text-white cursor-pointer hover:text-white/80 transition-colors">社友圈</a>
+                            <div className="flex items-center gap-2">
+                                <a href="social-space-nav-preview.html" className="p-2 rounded-full hover:bg-white/[0.05] cursor-pointer" title="进入社交空间">
+                                    <svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-white/70">
+                                        <circle cx="12" cy="12" r="10" /><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
+                                    </svg>
+                                </a>
+                                <a href="social-circle-publish-preview.html" className="p-2 rounded-full hover:bg-white/[0.05] cursor-pointer" title="发布动态">
+                                    <Edit3 size={22} className="text-white/70" />
+                                </a>
+                                <a href="message-center-preview.html" className="relative p-2 rounded-full hover:bg-white/[0.05] cursor-pointer" title="消息中心">
+                                    <Bell size={22} className="text-white/70" />
+                                    <span className="absolute top-1 right-1 w-4 h-4 bg-[#F1A7C5] rounded-full flex items-center justify-center text-[9px] font-bold text-white">3</span>
+                                </a>
+                            </div>
+                        </M>
+
+                        {/* Tab 切换 */}
+                        <M as="div" className="px-4 pb-3 border-b border-white/[0.06]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.1 }}>
+                            <div className="flex gap-6">
+                                {tabs.map(tab => (
+                                    <button key={tab.id} onClick={() => setActiveTab(tab.id)} className="relative py-2">
+                                        <span className={`text-sm font-medium ${activeTab === tab.id ? "text-white" : "text-white/50"}`}>{tab.label}</span>
+                                        {activeTab === tab.id && (
+                                            <div className="absolute -bottom-3 left-0 right-0 h-0.5 rounded-full bg-gradient-to-r from-[#B39EEB] to-[#F1A7C5]" />
+                                        )}
+                                    </button>
+                                ))}
+                            </div>
+                        </M>
+
+                        {/* 动态流：min-h-0 + flex-1 保证在 h-full 链下滚动区获得高度，避免 flex 子项高度为 0 导致「整页无内容」 */}
+                        <div ref={feedScrollRef} className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-24">
+                            <div className="pt-4">
+                                {postsData.map((post, index) => <PostCard key={post.id} post={post} index={index} onOpenComment={setCommentPost} onOpenShare={setSharePost} />)}
+                                <div className="py-6 text-center"><span className="text-xs text-white/40">已经到底了~</span></div>
+                            </div>
+                        </div>
+                    </main>
+
+                    {/* 底部导航：fixed + 高层级，根容器仅用 overflow-x-hidden 避免裁剪 fixed */}
+                    <nav className="fixed bottom-0 left-0 right-0 z-[100] pb-6 pt-3 px-4 rounded-t-[32px] pointer-events-auto" style={{ background: "rgba(30, 27, 56, 0.8)", backdropFilter: "blur(32px)", borderTop: "1px solid rgba(255, 255, 255, 0.08)" }}>
+                        <div className="flex items-center justify-around">
+                            {navItems.map(item => {
+                                const Icon = item.icon;
+                                const isActive = activeNav === item.id;
+                                const tabClass = "relative flex flex-col items-center gap-1 py-2 px-4 cursor-pointer text-inherit";
+                                if (item.id === "community") {
+                                    return (
+                                        <button key={item.id} type="button" className={`${tabClass} bg-transparent border-0`} onClick={() => setActiveNav("community")}>
+                                            <div className="relative">
+                                                <Icon size={24} className={isActive ? "text-[#B39EEB]" : "text-white/50"} fill={isActive ? "#B39EEB" : "none"} fillOpacity={0.2} />
+                                                {item.badge && <div className="absolute -top-1 -right-1 w-4 h-4 bg-[#F1A7C5] rounded-full flex items-center justify-center text-[10px] font-bold text-white">{item.badge}</div>}
+                                            </div>
+                                            <span className={`text-[10px] font-medium ${isActive ? "text-white" : "text-white/50"}`}>{item.label}</span>
+                                            {isActive && <div className="absolute -bottom-1 h-1 w-1 rounded-full bg-[#B39EEB]" />}
+                                        </button>
+                                    );
+                                }
+                                return (
+                                    <button
+                                        key={item.id}
+                                        type="button"
+                                        className={`${tabClass} bg-transparent border-0`}
+                                        onClick={() => navigateToPreview(bottomNavFiles[item.id])}
+                                    >
+                                        <div className="relative">
+                                            <Icon size={24} className={isActive ? "text-[#B39EEB]" : "text-white/50"} fill={isActive ? "#B39EEB" : "none"} fillOpacity={0.2} />
+                                            {item.badge && <div className="absolute -top-1 -right-1 w-4 h-4 bg-[#F1A7C5] rounded-full flex items-center justify-center text-[10px] font-bold text-white">{item.badge}</div>}
+                                        </div>
+                                        <span className={`text-[10px] font-medium ${isActive ? "text-white" : "text-white/50"}`}>{item.label}</span>
+                                        {isActive && <div className="absolute -bottom-1 h-1 w-1 rounded-full bg-[#B39EEB]" />}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </nav>
+
+                    {/* 评论面板 */}
+                    {commentPost && (
+                        <div className="fixed inset-0 z-[200] flex flex-col justify-end" style={{ background: "rgba(0,0,0,0.5)" }} onClick={() => setCommentPost(null)}>
+                            <div className="max-h-[75vh] flex flex-col rounded-t-3xl bg-[#1E1B38] border-t border-white/[0.08]" style={{ boxShadow: "0 -8px 32px rgba(0,0,0,0.3)" }} onClick={(e) => e.stopPropagation()}>
+                                <div className="flex items-center justify-between px-4 py-3 border-b border-white/[0.06]">
+                                    <button type="button" onClick={() => setCommentPost(null)} className="p-1 rounded-full hover:bg-white/[0.05] text-white/70">
+                                        <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+                                    </button>
+                                    <span className="text-sm font-semibold text-white">评论 ({commentPost.comments})</span>
+                                    <div className="w-7" />
+                                </div>
+                                <div className="flex-1 overflow-y-auto p-4 space-y-4">
+                                    {[1, 2, 3].map((i) => (
+                                        <div key={i} className="flex gap-3">
+                                            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-purple-400/30 to-pink-400/30 flex-shrink-0" />
+                                            <div className="flex-1">
+                                                <div className="flex items-center gap-2 mb-1">
+                                                    <span className="text-xs font-medium text-white/70">用户{i}</span>
+                                                    <span className="text-[10px] text-white/30">2小时前</span>
+                                                </div>
+                                                <p className="text-sm text-white/80">这是一条评论内容~</p>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                                <div className="flex items-center gap-2 px-4 py-3 border-t border-white/[0.06]" style={{ paddingBottom: "max(12px, env(safe-area-inset-bottom, 12px))" }}>
+                                    <input type="text" value={commentText} onChange={(e) => setCommentText(e.target.value)} placeholder="写下你的评论..." className="flex-1 text-sm text-white placeholder-white/40 bg-white/[0.08] rounded-xl px-3 py-2 outline-none" />
+                                    <button type="button" disabled={!commentText.trim()} className={`px-4 py-2 rounded-xl text-sm font-medium transition-all ${commentText.trim() ? "bg-gradient-to-r from-[#B39EEB] to-[#F1A7C5] text-white" : "bg-white/[0.08] text-white/30"}`}>发送</button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* 分享面板 */}
+                    {sharePost && (
+                        <div className="fixed inset-0 z-[200] flex flex-col justify-end" style={{ background: "rgba(0,0,0,0.5)" }} onClick={() => setSharePost(null)}>
+                            <div className="rounded-t-3xl bg-[#1E1B38] border-t border-white/[0.08]" style={{ boxShadow: "0 -8px 32px rgba(0,0,0,0.3)" }} onClick={(e) => e.stopPropagation()}>
+                                <div className="flex items-center justify-between px-4 py-3 border-b border-white/[0.06]">
+                                    <span className="text-sm font-semibold text-white mx-auto">分享到</span>
+                                    <button type="button" onClick={() => setSharePost(null)} className="p-1 rounded-full hover:bg-white/[0.05] text-white/70 absolute right-4">
+                                        <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+                                    </button>
+                                </div>
+                                <div className="grid grid-cols-4 gap-4 p-6 pb-8">
+                                    {[
+                                        { icon: "💬", label: "微信" },
+                                        { icon: "🐧", label: "QQ" },
+                                        { icon: "📱", label: "朋友圈" },
+                                        { icon: "🔗", label: "复制链接" },
+                                        { icon: "📧", label: "邮件" },
+                                        { icon: "💾", label: "保存" },
+                                        { icon: "📤", label: "更多" },
+                                    ].map((item, i) => (
+                                        <button key={i} type="button" onClick={() => {
+                                            if (item.label === "复制链接") {
+                                                navigator.clipboard?.writeText(window.location.href);
+                                            }
+                                            setSharePost(null);
+                                        }} className="flex flex-col items-center gap-2 p-3 rounded-xl hover:bg-white/[0.08] transition-all">
+                                            <div className="text-2xl">{item.icon}</div>
+                                            <span className="text-[10px] text-white/60">{item.label}</span>
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<CommunityPage />);
+    </script>
+</body>
+</html>

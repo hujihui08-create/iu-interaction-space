@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>歌曲匹配结果 - 同频的人</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://unpkg.com/framer-motion@10.16.4/dist/framer-motion.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      background: #1E1B38;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      overflow-x: hidden;
+    }
+    #root {
+      min-height: 100vh;
+    }
+    /* 自定义滚动条 */
+    ::-webkit-scrollbar {
+      width: 4px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 2px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+    
+    /* 头像光晕动画 */
+    @keyframes pulse-glow {
+      0%, 100% {
+        transform: scale(1);
+        opacity: 0.3;
+      }
+      50% {
+        transform: scale(1.15);
+        opacity: 0.4;
+      }
+    }
+
+    .note-success-toast {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 9999;
+      padding: 24px 32px;
+      border-radius: 12pt;
+      background: linear-gradient(135deg, #B39EEB, #F1A7C5);
+      box-shadow: 0 8px 32px rgba(179,158,235,0.4);
+      text-align: center;
+      min-width: 260px;
+    }
+    .note-success-toast p {
+      margin: 0 0 12px;
+      font-size: 16px;
+      font-weight: 600;
+      color: white;
+    }
+    .note-success-toast a {
+      color: white;
+      text-decoration: underline;
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    /* ========== 匹配用户列表 ========== */
+    .matched-users {
+      padding: 0 16px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .user-card {
+      background: #ffffff;
+      border-radius: 16px;
+      padding: 20px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      box-shadow: 0 2px 8px rgba(179, 158, 235, 0.08);
+      transition: transform 0.2s ease;
+    }
+    .user-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 16px rgba(179, 158, 235, 0.15);
+    }
+    .user-avatar {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      object-fit: cover;
+      flex-shrink: 0;
+    }
+    .user-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .user-name {
+      font-size: 17px;
+      font-weight: 600;
+      color: #1a1a2e;
+      margin-bottom: 4px;
+    }
+    .user-desc {
+      font-size: 13px;
+      color: #8888a0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .user-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .action-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 7px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      border: none;
+      outline: none;
+    }
+    .btn-message {
+      background: linear-gradient(135deg, #B39EEB, #A78CF0);
+      color: #fff;
+    }
+    .btn-message:hover {
+      background: linear-gradient(135deg, #A38ADB, #977CE0);
+      box-shadow: 0 3px 10px rgba(163, 138, 219, 0.35);
+    }
+    .btn-like {
+      background: #f5f3ff;
+      color: #B39EEB;
+      border: 1.5px solid #e8dff5;
+    }
+    .btn-like:hover {
+      background: #ede8fb;
+      border-color: #d8c5f0;
+    }
+    .btn-like.liked {
+      background: #fff0f3;
+      color: #FF6B8A;
+      border-color: #ffd0db;
+    }
+
+    /* Toast 提示 */
+    .toast {
+      position: fixed;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%) scale(0.8);
+      background: rgba(26, 26, 46, 0.85);
+      color: #fff;
+      padding: 14px 28px;
+      border-radius: 12px;
+      font-size: 15px;
+      z-index: 10000;
+      opacity: 0;
+      visibility: hidden;
+      transition: all 0.3s ease;
+      backdrop-filter: blur(8px);
+    }
+    .toast.show {
+      opacity: 1;
+      visibility: visible;
+      transform: translate(-50%, -50%) scale(1);
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo } = React;
+    const { motion } = window.Motion || {};
+
+    // ============ 头像工具函数 ============
+    function getAvatarUrl(userId) {
+      if (!userId) return './assets/local-images/pravatar-68.jpg';
+      const hash = userId.split('').reduce((acc, char) => ((acc << 5) - acc) + char.charCodeAt(0), 0);
+      const imgId = (Math.abs(hash) % 70) + 1;
+      return `./assets/local-images/pravatar-${imgId}.jpg`;
+    }
+
+    // ============ 图标组件 ============
+    const ChevronLeftIcon = () => (
+      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="m15 18-6-6 6-6"/>
+      </svg>
+    );
+
+    const QuoteIcon = () => (
+      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M3 21c3 0 7-1 7-8V5c0-1.25-.756-2.017-2-2H4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V20c0 1 0 1 1 1z"/>
+        <path d="M15 21c3 0 7-1 7-8V5c0-1.25-.757-2.017-2-2h-4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V20c0 1 0 1 1 1z"/>
+      </svg>
+    );
+
+    const MusicIcon = ({ size = 24 }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M9 18V5l12-2v13"/>
+        <circle cx="6" cy="18" r="3"/>
+        <circle cx="18" cy="16" r="3"/>
+      </svg>
+    );
+
+    const MessageSquareIcon = ({ size = 16 }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+      </svg>
+    );
+
+    const HeartIcon = ({ filled = false, size = 20 }) => (
+      <svg 
+        xmlns="http://www.w3.org/2000/svg" 
+        width={size} 
+        height={size} 
+        viewBox="0 0 24 24" 
+        fill={filled ? "currentColor" : "none"} 
+        stroke="currentColor" 
+        strokeWidth="2" 
+        strokeLinecap="round" 
+        strokeLinejoin="round"
+      >
+        <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
+      </svg>
+    );
+
+    // ============ 动画配置常量 ============
+    const SPRING_STANDARD = { type: "spring", stiffness: 300, damping: 25 };
+
+    // ============ 默认歌曲数据 ============
+    const defaultSongInfo = {
+      title: "晴天",
+      artist: "周杰伦",
+      lyrics: "故事的小黄花，从出生那年就飘着...",
+      cover: null,
+    };
+
+    // ============ 默认用户数据（至少5个） ============
+    const defaultMatchedUsers = [
+      {
+        id: "1",
+        avatar: getAvatarUrl("sm_user1"),
+        username: "星野樱",
+        isOnline: true,
+        matchPercent: 85,
+        bio: "寻找一起看展的灵魂伴侣",
+        tags: ["摄影", "ISTP", "设计"],
+      },
+      {
+        id: "2",
+        avatar: getAvatarUrl("sm_user2"),
+        username: "夏日微风",
+        isOnline: false,
+        matchPercent: 72,
+        bio: "周末喜欢去山里露营",
+        tags: ["户外", "旅行", "ENFJ"],
+      },
+      {
+        id: "3",
+        avatar: getAvatarUrl("sm_user3"),
+        username: "CoffeeBean",
+        isOnline: true,
+        matchPercent: 91,
+        bio: "拿铁重度爱好者",
+        tags: ["咖啡控", "周末探店"],
+      },
+      {
+        id: "4",
+        avatar: getAvatarUrl("sm_user4"),
+        username: "云端漫步",
+        isOnline: false,
+        matchPercent: 67,
+        bio: "分享生活中的小确幸",
+        tags: ["记录生活", "电影"],
+      },
+      {
+        id: "5",
+        avatar: getAvatarUrl("sm_user5"),
+        username: "深夜电台",
+        isOnline: true,
+        matchPercent: 78,
+        bio: "喜欢听老歌",
+        tags: ["音乐", "夜猫子"],
+      },
+    ];
+
+    // ============ UserCard 组件 ============
+    function UserCard({
+      id,
+      avatar,
+      username,
+      isOnline = false,
+      matchPercent,
+      bio,
+      tags,
+      onCardClick,
+      onMessageClick,
+      delay = 0,
+    }) {
+      const handleCardClick = () => {
+        onCardClick?.(id);
+      };
+
+      const handleMessageClick = (e) => {
+        e.stopPropagation();
+        onMessageClick?.(id);
+      };
+
+      const getMatchGradient = (percent) => {
+        if (percent >= 80) return "from-[#22D59C] to-[#A3D9E8]";
+        if (percent >= 60) return "from-[#B39EEB] to-[#A3D9E8]";
+        if (percent >= 40) return "from-[#F1A7C5] to-[#B39EEB]";
+        return "from-[#FDE0A6] to-[#F1A7C5]";
+      };
+
+      const getMatchTextColor = (percent) => {
+        if (percent >= 80) return "text-[#22D59C]";
+        if (percent >= 60) return "text-[#B39EEB]";
+        if (percent >= 40) return "text-[#F1A7C5]";
+        return "text-[#FDE0A6]";
+      };
+
+      return (
+        <motion.div
+          className="relative rounded-[28px] p-5 border border-white/[0.08] cursor-pointer overflow-hidden"
+          style={{
+            background: "linear-gradient(135deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0.01) 100%)",
+            backdropFilter: "blur(20px)",
+          }}
+          initial={{ opacity: 0, y: 30 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay, type: "spring", stiffness: 300, damping: 25 }}
+          whileHover={{ scale: 1.02, y: -4 }}
+          whileTap={{ scale: 0.95 }}
+          onClick={handleCardClick}
+        >
+          {/* 顶部装饰线 */}
+          <div className="absolute top-0 left-6 right-6 h-px bg-gradient-to-r from-transparent via-white/10 to-transparent" />
+
+          {/* 头部区域：头像 + 用户名 + 匹配度 */}
+          <div className="flex items-start gap-4 mb-4">
+            {/* 头像区域 */}
+            <div className="relative shrink-0">
+              {/* 头像光晕效果 - 使用 CSS 动画避免与 hover 冲突 */}
+              <div
+                className="absolute inset-0 rounded-full bg-gradient-to-br from-[#B39EEB] to-[#F1A7C5] blur-lg opacity-30"
+                style={{
+                  animation: "pulse-glow 3s ease-in-out infinite"
+                }}
+              />
+
+              {/* 头像容器 */}
+              <div className="relative w-16 h-16 rounded-full p-[2px] bg-gradient-to-br from-[#B39EEB] to-[#F1A7C5]">
+                <img
+                  src={avatar}
+                  alt={username}
+                  className="w-full h-full rounded-full object-cover border-2 border-[#1E1B38]"
+                />
+              </div>
+
+              {/* 在线状态指示器 */}
+              {isOnline && (
+                <motion.div
+                  className="absolute -bottom-0.5 -right-0.5 w-4 h-4 bg-[#22D59C] rounded-full border-2 border-[#1E1B38]"
+                  initial={{ scale: 0 }}
+                  animate={{ scale: 1 }}
+                  transition={{ delay: delay + 0.2, type: "spring", stiffness: 500, damping: 25 }}
+                >
+                  {/* 呼吸效果 */}
+                  <motion.div
+                    className="absolute inset-0 bg-[#22D59C] rounded-full"
+                    animate={{ scale: [1, 1.5, 1], opacity: [0.6, 0, 0.6] }}
+                    transition={{ duration: 2, repeat: Infinity }}
+                  />
+                </motion.div>
+              )}
+            </div>
+
+            {/* 用户信息区域 */}
+            <div className="flex-1 min-w-0">
+              {/* 用户名 */}
+              <h3 className="text-base font-bold text-white mb-1 truncate">{username}</h3>
+
+              {/* 匹配度 */}
+              <div className="flex items-center gap-2">
+                <span className={`text-xs font-bold ${getMatchTextColor(matchPercent)}`}>
+                  {matchPercent}% 匹配
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* 匹配度进度条 */}
+          <div className="mb-4">
+            <div className="h-1.5 w-full rounded-full bg-white/[0.08] overflow-hidden">
+              <motion.div
+                className={`h-full rounded-full bg-gradient-to-r ${getMatchGradient(matchPercent)}`}
+                initial={{ width: 0 }}
+                animate={{ width: `${matchPercent}%` }}
+                transition={{ delay: delay + 0.1, duration: 0.8, ease: "easeOut" }}
+              />
+            </div>
+          </div>
+
+          {/* 个人简介 */}
+          <p className="text-sm text-white/60 mb-4 line-clamp-2 leading-relaxed">{bio}</p>
+
+          {/* 标签列表 */}
+          <div className="flex flex-wrap gap-2 mb-4">
+            {tags.slice(0, 3).map((tag, index) => (
+              <motion.span
+                key={index}
+                className="px-3 py-1 rounded-full text-[11px] font-medium bg-white/[0.04] border border-white/[0.06] text-white/70"
+                initial={{ opacity: 0, scale: 0.8 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: delay + 0.2 + index * 0.05, ...SPRING_STANDARD }}
+              >
+                {tag}
+              </motion.span>
+            ))}
+            {tags.length > 3 && (
+              <span className="px-3 py-1 rounded-full text-[11px] font-medium text-white/40">
+                +{tags.length - 3}
+              </span>
+            )}
+          </div>
+
+          {/* 传纸条按钮 */}
+          <motion.button
+            className="w-full py-3 rounded-full flex items-center justify-center gap-2 text-sm font-semibold text-white"
+            style={{
+              background: "linear-gradient(135deg, rgba(179,158,235,0.2) 0%, rgba(241,167,197,0.2) 100%)",
+              border: "1px solid rgba(255,255,255,0.1)",
+            }}
+            whileHover={{
+              scale: 1.02,
+              background: "linear-gradient(135deg, rgba(179,158,235,0.3) 0%, rgba(241,167,197,0.3) 100%)",
+            }}
+            whileTap={{ scale: 0.95 }}
+            onClick={handleMessageClick}
+          >
+            <div className="text-[#B39EEB]"><MessageSquareIcon size={16} /></div>
+            <span>传纸条</span>
+          </motion.button>
+        </motion.div>
+      );
+    }
+
+    // ============ 渲染应用 ============
+    function SongMatchResultPage() {
+      const [songInfo] = useState(defaultSongInfo);
+      const [matchedUsers] = useState(defaultMatchedUsers);
+      const [isSongLiked, setIsSongLiked] = useState(false);
+      const [noteToast, setNoteToast] = useState(null);
+
+      // 使用 useMemo 缓存用户列表的延迟值，避免每次渲染重新计算导致动画跳动
+      const usersWithDelay = React.useMemo(() => {
+        return matchedUsers.map((user, index) => ({
+          ...user,
+          delay: 0.25 + index * 0.1
+        }));
+      }, [matchedUsers]);
+
+      // 处理返回按钮点击 - 返回到"我的"页面
+      const handleBackClick = () => {
+        window.location.href = "encounter-user-profile-preview.html";
+      };
+
+      // 处理用户卡片点击 - 跳转个人资料页
+      const handleUserCardClick = (userId) => {
+        window.location.href = `other-user-profile-preview.html?userId=${userId}`;
+      };
+
+      // 处理传纸条按钮点击 - 跳转到统一发送页面
+      const handleMessageClick = (userId) => {
+        const user = matchedUsers.find(u => u.id === userId);
+        if (user) {
+          window.location.href = `note-paper-preview.html?from=match&type=song&targetUserId=${user.id}&targetName=${encodeURIComponent(user.username)}`;
+        }
+      };
+
+      // 处理歌曲喜欢/取消喜欢
+      const handleSongLike = () => {
+        setIsSongLiked(prev => !prev);
+      };
+
+      return (
+        <motion.div
+          className="relative w-full min-h-screen bg-[#1E1B38] text-white flex flex-col overflow-hidden"
+          initial={{ x: "100%" }}
+          animate={{ x: 0 }}
+          transition={{ duration: 0.35, ease: "easeOut" }}
+        >
+          {/* ========== 全局背景 ========== */}
+          <div className="fixed inset-0 bg-gradient-to-br from-[#1C1936] via-[#2B2455] to-[#16142E] pointer-events-none z-0" />
+
+          {/* 装饰光晕 */}
+          <div className="fixed inset-0 overflow-hidden pointer-events-none z-0">
+            <div className="absolute -top-32 -right-32 w-[500px] h-[500px] bg-[#B39EEB]/10 rounded-full blur-[120px]" />
+            <div className="absolute top-1/3 -left-40 w-[400px] h-[400px] bg-[#F1A7C5]/10 rounded-full blur-[140px]" />
+            <div className="absolute -bottom-40 right-0 w-96 h-96 bg-[#A3D9E8]/15 rounded-full blur-[100px]" />
+          </div>
+
+          {/* ========== 主内容区域 ========== */}
+          <main className="relative z-10 flex-1 flex flex-col overflow-hidden">
+            {/* 顶部导航栏 */}
+            <motion.header
+              className="flex items-center gap-3 px-4 pt-12 pb-4"
+              initial={{ opacity: 0, y: -20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.1, duration: 0.3 }}
+            >
+              {/* 返回按钮 */}
+              <motion.button
+                className="w-10 h-10 rounded-full flex items-center justify-center bg-white/[0.04] border border-white/[0.08]"
+                whileHover={{ scale: 1.05, backgroundColor: "rgba(255,255,255,0.08)" }}
+                whileTap={{ scale: 0.95 }}
+                onClick={handleBackClick}
+              >
+                <div className="text-white/80"><ChevronLeftIcon /></div>
+              </motion.button>
+
+              {/* 页面标题 */}
+              <h1 className="text-lg font-bold text-white">同频的人</h1>
+            </motion.header>
+
+            {/* 可滚动内容 */}
+            <div className="flex-1 overflow-y-auto px-4 pb-6">
+              {/* 歌曲信息区域 */}
+              <motion.div
+                className="mb-6"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.15, duration: 0.35 }}
+              >
+                {/* 歌曲封面和基本信息 */}
+                <div className="flex items-center gap-4 mb-5">
+                  {/* 歌曲封面 */}
+                  <motion.div
+                    className="relative w-20 h-20 rounded-2xl overflow-hidden shrink-0 flex items-center justify-center"
+                    whileHover={{ scale: 1.05 }}
+                    style={{
+                      background: "linear-gradient(135deg, #B39EEB 0%, #F1A7C5 50%, #A3D9E8 100%)",
+                    }}
+                  >
+                    <div className="text-white/80"><MusicIcon size={32} /></div>
+                    {/* 封面光晕 */}
+                    <div className="absolute inset-0 bg-gradient-to-br from-white/20 to-transparent" />
+                  </motion.div>
+
+                  {/* 歌曲信息 */}
+                  <div className="flex-1 min-w-0">
+                    <h2 className="text-xl font-bold text-white mb-1 truncate">
+                      {songInfo.title}
+                    </h2>
+                    <p className="text-sm text-white/50 truncate">{songInfo.artist}</p>
+                  </div>
+                </div>
+
+                {/* 歌词展示区域 */}
+                <div className="relative rounded-2xl p-5 border border-white/[0.08] overflow-hidden">
+                  {/* 背景渐变 */}
+                  <div
+                    className="absolute inset-0 opacity-30"
+                    style={{
+                      background:
+                        "linear-gradient(135deg, rgba(179,158,235,0.2) 0%, rgba(241,167,197,0.1) 50%, rgba(163,217,232,0.2) 100%)",
+                    }}
+                  />
+
+                  {/* 装饰引号 */}
+                  <div className="absolute top-3 left-3 opacity-20 text-[#B39EEB]">
+                    <QuoteIcon />
+                  </div>
+                  <div className="absolute bottom-3 right-3 opacity-20 rotate-180 text-[#F1A7C5]">
+                    <QuoteIcon />
+                  </div>
+
+                  {/* 喜欢按钮 */}
+                  <motion.button
+                    className="absolute top-3 right-3 w-9 h-9 rounded-full flex items-center justify-center bg-white/[0.04] border border-white/[0.08] z-20"
+                    animate={isSongLiked ? { scale: [1, 1.3, 1] } : { scale: 1 }}
+                    transition={{ duration: 0.3 }}
+                    whileHover={{ backgroundColor: "rgba(255,255,255,0.08)" }}
+                    whileTap={{ scale: 0.9 }}
+                    onClick={handleSongLike}
+                  >
+                    <HeartIcon
+                      filled={isSongLiked}
+                      size={18}
+                      className={isSongLiked ? "text-[#F1A7C5]" : "text-white/60"}
+                    />
+                  </motion.button>
+
+                  {/* 歌词内容 */}
+                  <div className="relative z-10 text-center">
+                    <p className="text-base text-white/80 leading-relaxed font-medium">
+                      "{songInfo.lyrics}"
+                    </p>
+                  </div>
+                </div>
+              </motion.div>
+
+              {/* 匹配人数提示 */}
+              <motion.div
+                className="mb-5"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.2, duration: 0.35 }}
+              >
+                <p className="text-sm text-white/60">
+                  为您找到
+                  <span className="text-[#B39EEB] font-bold mx-1">{matchedUsers.length}</span>
+                  位灵魂契合的搭友
+                </p>
+              </motion.div>
+
+              {/* 用户卡片列表 */}
+              <div className="flex flex-col gap-4">
+                {usersWithDelay.map((user) => (
+                  <UserCard
+                    key={user.id}
+                    id={user.id}
+                    avatar={user.avatar}
+                    username={user.username}
+                    isOnline={user.isOnline}
+                    matchPercent={user.matchPercent}
+                    bio={user.bio}
+                    tags={user.tags}
+                    onCardClick={handleUserCardClick}
+                    onMessageClick={handleMessageClick}
+                    delay={user.delay}
+                  />
+                ))}
+              </div>
+            </div>
+          </main>
+
+          {noteToast && (
+            <motion.div
+              className="note-success-toast"
+              initial={{ opacity: 0, scale: 0.9, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: -10 }}
+              transition={{ duration: 0.2 }}
+            >
+              <p>✉️ 传纸条发送成功！</p>
+              <a href="note-paper-preview.html?from=match&type=song">继续传纸条 →</a>
+            </motion.div>
+          )}
+        </motion.div>
+      );
+    }
+
+    // ============ 渲染应用 ============
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<SongMatchResultPage />);
+  </script>
+
+    <!-- Toast 提示 -->
+    <div id="toast" class="toast"></div>
+</body>
+</html>

@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>账号注销 - 预览</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background-color: #f0f0f0;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 20px;
+    }
+
+    .mobile-preview {
+      width: 100%;
+      max-width: 414px;
+      background-color: #f5f5f5;
+      min-height: 800px;
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
+    }
+
+    /* Account Delete Page Styles */
+    .account-delete-page {
+      min-height: 800px;
+      background-color: #f5f5f5;
+      display: flex;
+      flex-direction: column;
+      transform: translateX(100%);
+      opacity: 0;
+      transition: transform 350ms cubic-bezier(0.4, 0, 0.2, 1),
+                  opacity 350ms cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .account-delete-page.slide-in {
+      transform: translateX(0);
+      opacity: 1;
+    }
+
+    /* Header */
+    .account-delete-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background-color: #ffffff;
+      border-bottom: 1px solid #e0e0e0;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .back-button {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 40px;
+      height: 40px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      border-radius: 50%;
+      transition: background-color 200ms ease;
+      color: #333333;
+    }
+
+    .back-button:hover {
+      background-color: #f0f0f0;
+    }
+
+    .back-button:active {
+      background-color: #e0e0e0;
+    }
+
+    .page-title {
+      font-size: 18px;
+      font-weight: 600;
+      color: #333333;
+      margin: 0;
+      flex: 1;
+      text-align: center;
+    }
+
+    .header-spacer {
+      width: 40px;
+    }
+
+    /* Content */
+    .account-delete-content {
+      flex: 1;
+      padding: 16px;
+      overflow-y: auto;
+    }
+
+    /* Form Section */
+    .form-section {
+      background-color: #ffffff;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    }
+
+    .section-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: #333333;
+      margin: 0 0 16px 0;
+    }
+
+    /* Reason Options */
+    .reason-options {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .reason-option {
+      display: flex;
+      align-items: center;
+      padding: 14px 16px;
+      border: 2px solid #e0e0e0;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 200ms ease;
+      background-color: #ffffff;
+    }
+
+    .reason-option:hover {
+      border-color: #cccccc;
+      background-color: #fafafa;
+    }
+
+    .reason-option.selected {
+      border-color: #ff4d4f;
+      background-color: #fff5f5;
+    }
+
+    .reason-radio {
+      position: absolute;
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .reason-label {
+      flex: 1;
+      font-size: 15px;
+      color: #333333;
+      font-weight: 500;
+    }
+
+    .radio-indicator {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 2px solid #cccccc;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 200ms ease;
+      color: #ff4d4f;
+    }
+
+    .reason-option.selected .radio-indicator {
+      border-color: #ff4d4f;
+      background-color: #ff4d4f;
+      color: #ffffff;
+    }
+
+    /* Warning Section */
+    .warning-section {
+      background-color: #ffffff;
+      border: 2px solid #ff4d4f;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 3px rgba(255, 77, 79, 0.1);
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 300ms ease, transform 300ms ease;
+    }
+
+    .warning-section.fade-in {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @keyframes redPulse {
+      0% {
+        box-shadow: 0 0 0 0 rgba(255, 77, 79, 0.4);
+      }
+      50% {
+        box-shadow: 0 0 0 8px rgba(255, 77, 79, 0);
+      }
+      100% {
+        box-shadow: 0 0 0 0 rgba(255, 77, 79, 0);
+      }
+    }
+
+    .warning-section.pulse {
+      animation: redPulse 300ms ease-out;
+    }
+
+    .warning-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .warning-icon {
+      color: #ff4d4f;
+      flex-shrink: 0;
+    }
+
+    .warning-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: #ff4d4f;
+    }
+
+    .warning-content {
+      color: #666666;
+    }
+
+    .cooling-period {
+      font-size: 14px;
+      line-height: 1.6;
+      margin: 0 0 16px 0;
+      color: #333333;
+    }
+
+    .cooling-period strong {
+      color: #ff4d4f;
+    }
+
+    .data-deletion-list {
+      background-color: #fff5f5;
+      border-radius: 8px;
+      padding: 16px;
+    }
+
+    .deletion-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: #333333;
+      margin: 0 0 12px 0;
+    }
+
+    .deletion-items {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .deletion-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      color: #666666;
+    }
+
+    .deletion-bullet {
+      color: #ff4d4f;
+      font-weight: bold;
+    }
+
+    /* Confirmation Input */
+    .confirm-hint {
+      font-size: 14px;
+      color: #666666;
+      margin: 0 0 12px 0;
+    }
+
+    .confirm-hint strong {
+      color: #ff4d4f;
+    }
+
+    .confirm-input {
+      width: 100%;
+      padding: 14px 16px;
+      font-size: 15px;
+      border: 2px solid #e0e0e0;
+      border-radius: 10px;
+      outline: none;
+      transition: all 200ms ease;
+    }
+
+    .confirm-input:focus {
+      border-color: #ff4d4f;
+      box-shadow: 0 0 0 3px rgba(255, 77, 79, 0.1);
+    }
+
+    .confirm-input.error {
+      border-color: #ff4d4f;
+      background-color: #fff5f5;
+    }
+
+    .confirm-input::placeholder {
+      color: #999999;
+    }
+
+    /* Error Message */
+    .error-message {
+      display: block;
+      font-size: 13px;
+      color: #ff4d4f;
+      margin-top: 8px;
+    }
+
+    /* Footer */
+    .account-delete-footer {
+      padding: 16px;
+      background-color: #ffffff;
+      border-top: 1px solid #e0e0e0;
+    }
+
+    .delete-account-button {
+      width: 100%;
+      padding: 16px 24px;
+      font-size: 16px;
+      font-weight: 600;
+      color: #ffffff;
+      background-color: #ff4d4f;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 200ms ease;
+    }
+
+    .delete-account-button:hover:not(:disabled) {
+      background-color: #ff7875;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(255, 77, 79, 0.3);
+    }
+
+    .delete-account-button:active:not(:disabled) {
+      background-color: #ff1f1f;
+      transform: translateY(0);
+      box-shadow: 0 2px 6px rgba(255, 77, 79, 0.3);
+    }
+
+    .delete-account-button:disabled {
+      background-color: #ffccc7;
+      cursor: not-allowed;
+    }
+
+    /* Toast Notification */
+    .toast {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.9);
+      background-color: rgba(0, 0, 0, 0.8);
+      color: #ffffff;
+      padding: 16px 32px;
+      border-radius: 8px;
+      font-size: 14px;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 200ms ease;
+      z-index: 1000;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+  </style>
+</head>
+<body>
+  <div class="mobile-preview">
+    <div class="account-delete-page" id="accountDeletePage">
+      <!-- Header -->
+      <div class="account-delete-header">
+        <button class="back-button" onclick="handleBack()" aria-label="返回">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M15 18L9 12L15 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+        <h1 class="page-title">账号注销</h1>
+        <div class="header-spacer"></div>
+      </div>
+
+      <!-- Main Content -->
+      <div class="account-delete-content">
+        <!-- Delete Reason Section -->
+        <section class="form-section">
+          <h2 class="section-title">注销原因</h2>
+          <div class="reason-options">
+            <label class="reason-option" data-reason="no-longer-use">
+              <input type="radio" name="deleteReason" value="no-longer-use" class="reason-radio">
+              <span class="reason-label">不再使用该应用</span>
+              <span class="radio-indicator"></span>
+            </label>
+            <label class="reason-option" data-reason="privacy-concern">
+              <input type="radio" name="deleteReason" value="privacy-concern" class="reason-radio">
+              <span class="reason-label">隐私担忧</span>
+              <span class="radio-indicator"></span>
+            </label>
+            <label class="reason-option" data-reason="security-issue">
+              <input type="radio" name="deleteReason" value="security-issue" class="reason-radio">
+              <span class="reason-label">安全问题</span>
+              <span class="radio-indicator"></span>
+            </label>
+            <label class="reason-option" data-reason="other">
+              <input type="radio" name="deleteReason" value="other" class="reason-radio">
+              <span class="reason-label">其他</span>
+              <span class="radio-indicator"></span>
+            </label>
+          </div>
+          <span class="error-message" id="reasonError" style="display: none;">请选择注销原因</span>
+        </section>
+
+        <!-- Warning Section -->
+        <section class="warning-section" id="warningSection">
+          <div class="warning-header">
+            <svg class="warning-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M12 9V13M12 17H12.01M10.615 3.89251L2.39019 18.0983C1.93398 18.8863 1.70588 19.2803 1.73953 19.6017C1.76907 19.8859 1.91677 20.1429 2.14613 20.3088C2.40908 20.5 2.86449 20.5 3.77531 20.5H20.2247C21.1355 20.5 21.5909 20.5 21.8539 20.3088C22.0832 20.1429 22.2309 19.8859 22.2605 19.6017C22.2941 19.2803 22.066 18.8863 21.6098 18.0983L13.385 3.89251C12.9264 3.10215 12.6971 2.70697 12.4063 2.58211C12.1522 2.47354 11.8478 2.47354 11.5937 2.58211C11.3029 2.70697 11.0736 3.10215 10.615 3.89251Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span class="warning-title">注销后果</span>
+          </div>
+          <div class="warning-content">
+            <p class="cooling-period">
+              注销后将有 <strong>15天冷静期</strong>，期间您可以随时取消注销。
+            </p>
+            <div class="data-deletion-list">
+              <p class="deletion-title">以下数据将被永久删除：</p>
+              <ul class="deletion-items">
+                <li class="deletion-item"><span class="deletion-bullet">•</span>个人资料</li>
+                <li class="deletion-item"><span class="deletion-bullet">•</span>好友关系</li>
+                <li class="deletion-item"><span class="deletion-bullet">•</span>聊天记录</li>
+                <li class="deletion-item"><span class="deletion-bullet">•</span>搭搭活动参与记录</li>
+                <li class="deletion-item"><span class="deletion-bullet">•</span>社友圈发布内容</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- Confirmation Input Section -->
+        <section class="form-section">
+          <h2 class="section-title">确认注销</h2>
+          <p class="confirm-hint">
+            请输入 <strong>"确认注销"</strong> 以继续
+          </p>
+          <input
+            type="text"
+            id="confirmInput"
+            placeholder="确认注销"
+            class="confirm-input"
+          />
+          <span class="error-message" id="confirmError" style="display: none;">请输入"确认注销"以继续</span>
+        </section>
+      </div>
+
+      <!-- Footer -->
+      <div class="account-delete-footer">
+        <button class="delete-account-button" id="deleteButton" onclick="handleSubmit()" disabled>
+          注销账号
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // State
+    let selectedReason = '';
+    let confirmText = '';
+
+    // Elements
+    const page = document.getElementById('accountDeletePage');
+    const warningSection = document.getElementById('warningSection');
+    const confirmInput = document.getElementById('confirmInput');
+    const deleteButton = document.getElementById('deleteButton');
+    const reasonError = document.getElementById('reasonError');
+    const confirmError = document.getElementById('confirmError');
+    const toast = document.getElementById('toast');
+
+    // Initialize animations
+    setTimeout(() => {
+      page.classList.add('slide-in');
+    }, 50);
+
+    setTimeout(() => {
+      warningSection.classList.add('fade-in', 'pulse');
+    }, 400);
+
+    // Reason selection
+    document.querySelectorAll('.reason-option').forEach(option => {
+      option.addEventListener('click', function() {
+        // Remove selected from all
+        document.querySelectorAll('.reason-option').forEach(opt => opt.classList.remove('selected'));
+        // Add selected to clicked
+        this.classList.add('selected');
+        // Update radio
+        this.querySelector('.reason-radio').checked = true;
+        // Update state
+        selectedReason = this.dataset.reason;
+        // Clear error
+        reasonError.style.display = 'none';
+        // Update button state
+        updateButtonState();
+      });
+    });
+
+    // Confirm input
+    confirmInput.addEventListener('input', function() {
+      confirmText = this.value;
+      confirmError.style.display = 'none';
+      this.classList.remove('error');
+      updateButtonState();
+    });
+
+    // Update button state
+    function updateButtonState() {
+      deleteButton.disabled = !selectedReason || confirmText !== '确认注销';
+    }
+
+    // Validate form
+    function validateForm() {
+      let isValid = true;
+
+      if (!selectedReason) {
+        reasonError.style.display = 'block';
+        isValid = false;
+      }
+
+      if (confirmText !== '确认注销') {
+        confirmError.style.display = 'block';
+        confirmInput.classList.add('error');
+        isValid = false;
+      }
+
+      return isValid;
+    }
+
+    // Handle submit
+    function handleSubmit() {
+      if (validateForm()) {
+        showToast('账号注销申请已提交，15天冷静期内可随时取消');
+      }
+    }
+
+    // Handle back
+    function handleBack() {
+      showToast('返回上一页');
+    }
+
+    // Show toast
+    function showToast(message) {
+      toast.textContent = message;
+      toast.classList.add('show');
+      setTimeout(() => {
+        toast.classList.remove('show');
+      }, 3000);
+    }
+  </script>
+</body>
+</html>

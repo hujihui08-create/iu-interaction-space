@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>传纸条 - SoulStar</title>
+<style>
+:root {
+  --purple: #B39EEB; --pink: #F1A7C5;
+  --gradient: linear-gradient(135deg, var(--purple), var(--pink));
+  --bg: #0f0e17; --card-bg: rgba(255, 255, 255, 0.08); --card-border: rgba(255, 255, 255, 0.12);
+  --text-primary: #ffffff; --text-secondary: rgba(255, 255, 255, 0.7); --text-hint: rgba(255, 255, 255, 0.5);
+  --radius: 16px; --radius-sm: 10px;
+  --safe-bottom: env(safe-area-inset-bottom, 20px);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: var(--bg); color: var(--text-primary);
+  min-height: 100vh; display: flex; flex-direction: column;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.header {
+  display: flex; align-items: center;
+  padding: 12px 16px; padding-top: calc(12px + env(safe-area-inset-top, 20px));
+  background: rgba(15, 14, 23, 0.95); position: sticky; top: 0; z-index: 100;
+}
+.header-back {
+  width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;
+  color: var(--text-primary); font-size: 20px; border: none; background: transparent;
+  border-radius: 50%; cursor: pointer; transition: transform 0.2s;
+}
+.header-back:active { transform: scale(0.9); }
+.header-title {
+  flex: 1; text-align: center; font-size: 17px; font-weight: 600;
+  background: var(--gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+}
+.header-send {
+  padding: 6px 16px; border-radius: 20px; border: none;
+  background: var(--gradient); color: #fff; font-size: 14px; font-weight: 600;
+  cursor: pointer; transition: all 0.3s;
+}
+.header-send:active { transform: scale(0.95); }
+
+/* ✨ 修复1: 发送按钮禁用状态的视觉反馈 */
+.header-send:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  background: #666; /* 灰色背景，让用户清楚知道不可点击 */
+}
+
+.content {
+  flex: 1; display: flex; flex-direction: column;
+  padding: 16px; padding-bottom: calc(80px + var(--safe-bottom));
+}
+
+/* 预设消息 */
+.preset-section {
+  margin-bottom: 16px;
+}
+.preset-label {
+  font-size: 12px; color: var(--text-hint); margin-bottom: 10px;
+}
+.preset-scroll {
+  display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px;
+}
+.preset-item {
+  padding: 8px 16px; border-radius: 20px; border: 1px solid var(--card-border);
+  background: var(--card-bg); color: var(--text-secondary); font-size: 13px;
+  cursor: pointer; transition: all 0.2s; white-space: nowrap; flex-shrink: 0;
+}
+.preset-item:active { transform: scale(0.95); }
+.preset-item.selected {
+  background: var(--gradient); color: #fff; border-color: transparent;
+}
+
+/* 信纸区域 */
+.paper-section {
+  flex: 1; display: flex; flex-direction: column;
+}
+
+.paper {
+  flex: 1; position: relative;
+  background: linear-gradient(180deg, rgba(179, 158, 235, 0.08) 0%, rgba(241, 167, 197, 0.08) 100%);
+  border-radius: var(--radius); border: 1px solid var(--card-border);
+  overflow: hidden;
+}
+
+.paper::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background-image: repeating-linear-gradient(
+    transparent,
+    transparent 31px,
+    rgba(255,255,255,0.06) 31px,
+    rgba(255,255,255,0.06) 32px
+  );
+  background-position: 0 19px;
+}
+
+.paper-textarea {
+  width: 100%; height: 100%; min-height: 300px;
+  padding: 20px 16px;
+  background: transparent;
+  border: none; outline: none;
+  color: var(--text-primary);
+  font-family: 'Georgia', 'Times New Roman', serif;
+  font-size: 16px; line-height: 32px;
+  resize: none;
+  background-image: repeating-linear-gradient(
+    transparent,
+    transparent 31px,
+    rgba(255,255,255,0.06) 31px,
+    rgba(255,255,255,0.06) 32px
+  );
+  background-position: 0 19px;
+}
+
+.paper-textarea::placeholder {
+  color: var(--text-hint);
+  font-style: italic;
+}
+
+.char-count {
+  text-align: right; padding: 8px 16px; font-size: 12px; color: var(--text-hint);
+}
+
+/* 附件按钮 */
+.attach-bar {
+  display: flex; gap: 16px; padding: 12px 0;
+  margin-top: 12px;
+}
+.attach-btn {
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 16px; border-radius: var(--radius-sm);
+  border: 1px solid var(--card-border); background: var(--card-bg);
+  color: var(--text-secondary); font-size: 13px; cursor: pointer;
+  transition: all 0.2s;
+}
+.attach-btn:active { transform: scale(0.95); background: rgba(255,255,255,0.12); }
+.attach-icon { font-size: 18px; }
+
+/* 发送成功动画 */
+.success-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.8);
+  display: none; align-items: center; justify-content: center; z-index: 1000;
+}
+.success-overlay.active { display: flex; }
+
+.success-anim {
+  text-align: center;
+  animation: successFly 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+@keyframes successFly {
+  0% { opacity: 0; transform: scale(0.3) translateY(50px); }
+  60% { transform: scale(1.1) translateY(-10px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.success-paper {
+  font-size: 64px; margin-bottom: 16px;
+  animation: paperFloat 2s ease-in-out infinite;
+}
+@keyframes paperFloat {
+  0%, 100% { transform: translateY(0) rotate(-5deg); }
+  50% { transform: translateY(-10px) rotate(5deg); }
+}
+
+.success-title {
+  font-size: 22px; font-weight: 700; margin-bottom: 8px;
+  background: var(--gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.success-desc { font-size: 14px; color: var(--text-secondary); margin-bottom: 30px; }
+
+.success-close {
+  padding: 12px 40px; border-radius: 24px; border: none;
+  background: var(--gradient); color: #fff; font-size: 15px;
+  cursor: pointer; transition: transform 0.2s;
+}
+.success-close:active { transform: scale(0.95); }
+
+/* 星星装饰 */
+.stars {
+  position: fixed; inset: 0; pointer-events: none; z-index: 999;
+  display: none;
+}
+.stars.active { display: block; }
+.star {
+  position: absolute; width: 6px; height: 6px; border-radius: 50%;
+  background: var(--gradient);
+}
+
+::-webkit-scrollbar { display: none; }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <button class="header-back" onclick="goBack()">&#x276E;</button>
+  <div class="header-title">
+    <span id="pageTitle">传纸条</span>
+    <span id="targetNameDisplay" style="font-size:13px;font-weight:400;display:none;margin-left:6px;opacity:0.8"></span>
+  </div>
+  <button class="header-send" onclick="sendNote()">发送</button>
+</header>
+
+<div class="content">
+  <!-- 预设消息 -->
+  <div class="preset-section">
+    <div class="preset-label">快捷消息</div>
+    <div class="preset-scroll">
+      <div class="preset-item" onclick="selectPreset(this)">👋 你好呀！</div>
+      <div class="preset-item" onclick="selectPreset(this)">☕ 一起喝杯咖啡吗？</div>
+      <div class="preset-item" onclick="selectPreset(this)">🌟 看了你的主页，很欣赏你</div>
+      <div class="preset-item" onclick="selectPreset(this)">🎵 你也喜欢这个歌手吗？</div>
+      <div class="preset-item" onclick="selectPreset(this)">📸 可以交流一下摄影吗？</div>
+      <div class="preset-item" onclick="selectPreset(this)">🌙 今晚一起看星星吗？</div>
+    </div>
+  </div>
+
+  <!-- 信纸 -->
+  <div class="paper-section">
+    <div class="paper">
+      <textarea class="paper-textarea" id="noteContent" placeholder="在这里写下你想说的话..." maxlength="500" oninput="updateCount()"></textarea>
+    </div>
+    <div class="char-count"><span id="charNum">0</span>/500</div>
+    <div style="text-align:center;color:var(--text-hint);font-size:12px;margin-top:8px;">
+      <!-- ✨ 修复4: 添加次数用尽的提示文字 -->
+      <span id="normalHint">今日剩余可发送 <span id="remainingCount" style="color:#B39EEB;font-weight:600">20</span> 条</span>
+      <span id="exhaustedHint" style="display:none;color:#EF4444;font-weight:500;">🚫 今日发送次数已用尽，明天再来吧~</span>
+    </div>
+  </div>
+
+  <!-- 附件 -->
+  <div class="attach-bar">
+    <button class="attach-btn" onclick="attachImage()">
+      <span class="attach-icon">🖼️</span> 图片
+    </button>
+    <button class="attach-btn" onclick="attachEmoji()">
+      <span class="attach-icon">😊</span> 表情
+    </button>
+  </div>
+</div>
+
+<!-- 发送成功 -->
+<div class="success-overlay" id="successOverlay">
+  <div class="success-anim">
+    <div class="success-paper">✉️</div>
+    <div class="success-title">纸条已发送</div>
+    <div class="success-desc">对方会在打开App时看到你的消息</div>
+    <div style="display:flex;gap:12px;justify-content:center;margin-top:20px;">
+      <button class="success-close" onclick="goBack()">返回</button>
+      <button class="success-close" onclick="viewNotes()" style="background:linear-gradient(135deg,#B39EEB,#F1A7C5)">查看传纸条消息</button>
+    </div>
+  </div>
+</div>
+
+<!-- 星星 -->
+<div class="stars" id="stars"></div>
+
+<script>
+// ==================== 功能1: URL参数解析 ====================
+const DAILY_LIMIT = 20;
+let pageSource = null; // 存储来源信息
+
+/**
+ * 解析URL参数并初始化页面
+ * 支持参数：
+ * - from: 来源页面 (social-circle/encounter/match)
+ * - targetUserId: 目标用户ID
+ * - targetName: 目标用户昵称
+ */
+function parseUrlParams() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    pageSource = params.get('from') || null;
+
+    // 显示目标用户名称
+    const targetName = params.get('targetName');
+    if (targetName) {
+      const displayEl = document.getElementById('targetNameDisplay');
+      displayEl.textContent = `给 ${targetName} 发送`;
+      displayEl.style.display = 'inline';
+    }
+
+    // ✨ 修复3: 解析并日志输出targetUserId（用于调试和未来API集成）
+    const targetUserId = params.get('targetUserId');
+    if (targetUserId) {
+      console.log('[传纸条] 目标用户ID:', targetUserId);
+    }
+
+    console.log('[传纸条] 来源:', pageSource, '目标用户:', targetName);
+  } catch (e) {
+    console.warn('[传纸条] URL解析失败:', e);
+  }
+}
+
+// ==================== 功能3: 发送次数限制 ====================
+/**
+ * 获取今日已发送次数
+ * 使用localStorage存储，按日期自动重置
+ */
+function getTodaySentCount() {
+  try {
+    const today = new Date().toDateString();
+    const data = JSON.parse(localStorage.getItem('noteSentCount') || '{}');
+    if (data.date !== today) return 0;
+    return data.count || 0;
+  } catch (e) {
+    console.warn('[传纸条] 读取发送次数失败:', e);
+    return 0; // localStorage不可用时返回0，不阻止发送
+  }
+}
+
+/**
+ * 增加发送计数
+ */
+function incrementSentCount() {
+  try {
+    const today = new Date().toDateString();
+    const data = JSON.parse(localStorage.getItem('noteSentCount') || '{}');
+    data.date = today;
+    data.count = (data.count || 0) + 1;
+    localStorage.setItem('noteSentCount', JSON.stringify(data));
+    console.log('[传纸条] 发送次数已更新:', data.count);
+  } catch (e) {
+    console.warn('[传纸条] 更新发送次数失败:', e);
+  }
+}
+
+/**
+ * 更新剩余次数显示
+ */
+function updateRemainingCount() {
+  try {
+    const remaining = DAILY_LIMIT - getTodaySentCount();
+    const countEl = document.getElementById('remainingCount');
+
+    // ✨ 修复4: 获取提示元素
+    const normalHint = document.getElementById('normalHint');
+    const exhaustedHint = document.getElementById('exhaustedHint');
+
+    if (countEl) {
+      countEl.textContent = Math.max(0, remaining);
+
+      // 如果剩余次数为0，显示用尽提示
+      if (remaining <= 0) {
+        countEl.style.color = '#EF4444';
+        // 切换显示：隐藏正常提示，显示用尽提示
+        if (normalHint && exhaustedHint) {
+          normalHint.style.display = 'none';
+          exhaustedHint.style.display = 'inline';
+        }
+      } else if (remaining <= 5) {
+        countEl.style.color = '#F59E0B'; // 橙色警告
+        // 切换显示：显示正常提示，隐藏用尽提示
+        if (normalHint && exhaustedHint) {
+          normalHint.style.display = 'inline';
+          exhaustedHint.style.display = 'none';
+        }
+      } else {
+        countEl.style.color = '#B39EEB'; // 正常紫色
+        // 切换显示：显示正常提示，隐藏用尽提示
+        if (normalHint && exhaustedHint) {
+          normalHint.style.display = 'inline';
+          exhaustedHint.style.display = 'none';
+        }
+      }
+    }
+  } catch (e) {
+    console.warn('[传纸条] 更新显示失败:', e);
+  }
+}
+
+// ==================== 预设消息功能 ====================
+function selectPreset(el) {
+  document.querySelectorAll('.preset-item').forEach(p => p.classList.remove('selected'));
+  el.classList.add('selected');
+  const textarea = document.getElementById('noteContent');
+  textarea.value = el.textContent.replace(/^[\s\S]*?\s/, '') || el.textContent;
+  textarea.focus();
+  updateCount();
+}
+
+function updateCount() {
+  const len = document.getElementById('noteContent').value.length;
+  document.getElementById('charNum').textContent = len;
+}
+
+// ==================== 发送功能（增强版）====================
+function sendNote() {
+  const content = document.getElementById('noteContent').value.trim();
+
+  // 验证内容不为空
+  if (!content) {
+    document.getElementById('noteContent').focus();
+    document.getElementById('noteContent').style.outline = '2px solid #EF4444';
+    setTimeout(() => document.getElementById('noteContent').style.outline = '', 1500);
+    return;
+  }
+
+  // 检查每日发送限制
+  const sentCount = getTodaySentCount();
+  if (sentCount >= DAILY_LIMIT) {
+    alert('今日发送次数已用完（' + DAILY_LIMIT + '条），明天再来吧~ ✨');
+    return;
+  }
+
+  // ✨ 修复2: 显示loading状态，提升用户体验
+  const sendBtn = document.querySelector('.header-send');
+  const originalText = sendBtn.textContent;
+  sendBtn.disabled = true;
+  sendBtn.textContent = '发送中...';
+  sendBtn.style.opacity = '0.7';
+
+  // 模拟发送延迟（保持原有的900ms延迟）
+  setTimeout(() => {
+    // 执行发送操作
+    incrementSentCount(); // 增加计数
+    updateRemainingCount(); // 更新显示
+
+    // 恢复按钮状态
+    sendBtn.textContent = originalText;
+    sendBtn.disabled = false;
+    sendBtn.style.opacity = '';
+
+    // 显示成功动画
+    document.getElementById('successOverlay').classList.add('active');
+    createStars();
+
+    console.log('[传纸条] 发送成功，今日已发送:', sentCount + 1, '/', DAILY_LIMIT);
+  }, 900);
+}
+
+// ==================== 导航功能 ====================
+/**
+ * 查看传纸条消息
+ */
+function viewNotes() {
+  document.getElementById('successOverlay').classList.remove('active');
+  window.location.href = 'note-messages-preview.html';
+}
+
+/**
+ * 关闭成功弹窗（保留用于其他场景）
+ */
+function closeSuccess() {
+  document.getElementById('successOverlay').classList.remove('active');
+  document.getElementById('noteContent').value = '';
+  updateCount();
+  document.querySelectorAll('.preset-item').forEach(p => p.classList.remove('selected'));
+}
+
+/**
+ * 智能返回逻辑（功能4）
+ * 根据来源页面跳转到不同位置
+ */
+function goBack() {
+  // 先关闭成功弹窗（如果打开）
+  document.getElementById('successOverlay').classList.remove('active');
+
+  // 根据来源返回不同页面
+  if (pageSource === 'social-circle') {
+    console.log('[传纸条] 返回社友圈详情页');
+    window.location.href = 'social-circle-detail-preview.html';
+  } else if (pageSource === 'encounter') {
+    console.log('[传纸条] 返回迹遇用户主页');
+    window.location.href = 'encounter-user-profile-preview.html';
+  } else if (pageSource === 'match') {
+    console.log('[传纸条] 返回匹配结果页');
+    window.location.href = 'social-space-nav-preview.html';
+  } else {
+    // 默认返回逻辑
+    if (window.history.length > 1) {
+      console.log('[传纸条] 返回上一页');
+      window.history.back();
+    } else {
+      console.log('[传纸条] 返回首页');
+      window.location.href = 'message-center-preview.html';
+    }
+  }
+}
+
+// ==================== 星星动画 ====================
+function createStars() {
+  const stars = document.getElementById('stars');
+  stars.classList.add('active');
+  stars.innerHTML = '';
+  for (let i = 0; i < 20; i++) {
+    const star = document.createElement('div');
+    star.className = 'star';
+    star.style.left = Math.random() * 100 + '%';
+    star.style.top = Math.random() * 100 + '%';
+    star.style.animationDelay = Math.random() * 2 + 's';
+    star.style.animation = `starTwinkle ${2 + Math.random() * 3}s ease-in-out infinite`;
+    stars.appendChild(star);
+  }
+}
+
+// ==================== 附件功能 ====================
+function attachImage() {
+  // 模拟图片附件
+  const textarea = document.getElementById('noteContent');
+  textarea.value += '\n[图片已添加]';
+  updateCount();
+}
+
+function attachEmoji() {
+  const emojis = ['😊','😘','🥰','😍','💕','✨','🌟','⭐','🎉','🌸','🌹','💐','🦋','🌈','💫'];
+  const emoji = emojis[Math.floor(Math.random() * emojis.length)];
+  const textarea = document.getElementById('noteContent');
+  textarea.value += emoji;
+  textarea.focus();
+  updateCount();
+}
+
+// ==================== 页面初始化 ====================
+window.addEventListener('load', function() {
+  // 解析URL参数
+  parseUrlParams();
+
+  // 初始化剩余次数显示
+  updateRemainingCount();
+
+  console.log('[传纸条] 页面初始化完成');
+});
+
+// 添加星星闪烁动画样式
+const style = document.createElement('style');
+style.textContent = `
+@keyframes starTwinkle {
+  0%, 100% { opacity: 0.1; transform: scale(0.8); }
+  50% { opacity: 0.8; transform: scale(1.2); }
+}`;
+document.head.appendChild(style);
+</script>
+</body>
+</html>

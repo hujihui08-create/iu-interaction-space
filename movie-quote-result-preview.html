@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>电影台词匹配结果 - 同频的人</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- React & ReactDOM -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  
+  <!-- Framer Motion -->
+  <script src="https://unpkg.com/framer-motion@10.16.4/dist/framer-motion.js"></script>
+  
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  
+  <!-- Babel for JSX -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: #1E1B38;
+      color: white;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    
+    /* 隐藏滚动条但保持滚动功能 */
+    .hide-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .hide-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    
+    /* 文字截断 */
+    .line-clamp-2 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    
+    .truncate {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .note-success-toast {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 9999;
+      padding: 24px 32px;
+      border-radius: 12pt;
+      background: linear-gradient(135deg, #B39EEB, #F1A7C5);
+      box-shadow: 0 8px 32px rgba(179,158,235,0.4);
+      text-align: center;
+      min-width: 260px;
+    }
+    .note-success-toast p {
+      margin: 0 0 12px;
+      font-size: 16px;
+      font-weight: 600;
+      color: white;
+    }
+    .note-success-toast a {
+      color: white;
+      text-decoration: underline;
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    .toast {
+    .toast {
+      position: fixed; top: 50%; left: 50%;
+      transform: translate(-50%, -50%) scale(0.8);
+      background: rgba(26, 26, 46, 0.85); color: #fff;
+      padding: 14px 28px; border-radius: 12px; font-size: 15px;
+      z-index: 10000; opacity: 0; visibility: hidden;
+      transition: all 0.3s ease; backdrop-filter: blur(8px);
+    }
+    .toast.show { opacity: 1; visibility: visible; transform: translate(-50%, -50%) scale(1); }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+    const { motion, AnimatePresence } = window.Motion || {};
+
+    // ============ 头像工具函数 ============
+    function getAvatarUrl(userId) {
+      if (!userId) return './assets/local-images/pravatar-68.jpg';
+      const hash = userId.split('').reduce((acc, char) => ((acc << 5) - acc) + char.charCodeAt(0), 0);
+      const imgId = (Math.abs(hash) % 70) + 1;
+      return `./assets/local-images/pravatar-${imgId}.jpg`;
+    }
+
+    // ============ 动画配置常量 ============
+    const SPRING_STANDARD = { type: "spring", stiffness: 300, damping: 25 };
+    
+    // ============ 图标组件 ============
+    const ChevronLeft = ({ size = 24, className = "" }) => (
+      <svg 
+        xmlns="http://www.w3.org/2000/svg" 
+        width={size} 
+        height={size} 
+        viewBox="0 0 24 24" 
+        fill="none" 
+        stroke="currentColor" 
+        strokeWidth="2" 
+        strokeLinecap="round" 
+        strokeLinejoin="round"
+        className={className}
+      >
+        <path d="m15 18-6-6 6-6"/>
+      </svg>
+    );
+    
+    const Quote = ({ size = 24, className = "" }) => (
+      <svg 
+        xmlns="http://www.w3.org/2000/svg" 
+        width={size} 
+        height={size} 
+        viewBox="0 0 24 24" 
+        fill="none" 
+        stroke="currentColor" 
+        strokeWidth="2" 
+        strokeLinecap="round" 
+        strokeLinejoin="round"
+        className={className}
+      >
+        <path d="M3 21c3 0 7-1 7-8V5c0-1.25-.756-2.017-2-2H4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V20c0 1 0 1 1 1z"/>
+        <path d="M15 21c3 0 7-1 7-8V5c0-1.25-.757-2.017-2-2h-4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V20c0 1 0 1 1 1z"/>
+      </svg>
+    );
+    
+    const Film = ({ size = 24, className = "" }) => (
+      <svg 
+        xmlns="http://www.w3.org/2000/svg" 
+        width={size} 
+        height={size} 
+        viewBox="0 0 24 24" 
+        fill="none" 
+        stroke="currentColor" 
+        strokeWidth="2" 
+        strokeLinecap="round" 
+        strokeLinejoin="round"
+        className={className}
+      >
+        <rect width="18" height="18" x="3" y="3" rx="2"/>
+        <path d="M7 3v18"/>
+        <path d="M3 7.5h4"/>
+        <path d="M3 12h18"/>
+        <path d="M3 16.5h4"/>
+        <path d="M17 3v18"/>
+        <path d="M17 7.5h4"/>
+        <path d="M17 16.5h4"/>
+      </svg>
+    );
+    
+    const Heart = ({ size = 24, className = "" }) => (
+      <svg 
+        xmlns="http://www.w3.org/2000/svg" 
+        width={size} 
+        height={size} 
+        viewBox="0 0 24 24" 
+        fill={className.includes('fill-') ? 'currentColor' : 'none'} 
+        stroke="currentColor" 
+        strokeWidth="2" 
+        strokeLinecap="round" 
+        strokeLinejoin="round"
+        className={className}
+      >
+        <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
+      </svg>
+    );
+    
+    const MessageSquare = ({ size = 24, className = "" }) => (
+      <svg 
+        xmlns="http://www.w3.org/2000/svg" 
+        width={size} 
+        height={size} 
+        viewBox="0 0 24 24" 
+        fill="none" 
+        stroke="currentColor" 
+        strokeWidth="2" 
+        strokeLinecap="round" 
+        strokeLinejoin="round"
+        className={className}
+      >
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+      </svg>
+    );
+    
+    // ============ UserCard 组件 ============
+    const UserCard = ({
+      id,
+      avatar,
+      username,
+      isOnline = false,
+      matchPercent,
+      bio,
+      tags,
+      onCardClick,
+      onMessageClick,
+      delay = 0,
+    }) => {
+      const handleCardClick = () => {
+        onCardClick?.(id);
+      };
+
+      const handleMessageClick = (e) => {
+        e.stopPropagation();
+        onMessageClick?.(id);
+      };
+
+      const getMatchGradient = (percent) => {
+        if (percent >= 80) return "from-[#22D59C] to-[#A3D9E8]";
+        if (percent >= 60) return "from-[#B39EEB] to-[#A3D9E8]";
+        if (percent >= 40) return "from-[#F1A7C5] to-[#B39EEB]";
+        return "from-[#FDE0A6] to-[#F1A7C5]";
+      };
+
+      const getMatchTextColor = (percent) => {
+        if (percent >= 80) return "text-[#22D59C]";
+        if (percent >= 60) return "text-[#B39EEB]";
+        if (percent >= 40) return "text-[#F1A7C5]";
+        return "text-[#FDE0A6]";
+      };
+
+      return (
+        <motion.div
+          className="relative rounded-[28px] p-5 border border-white/[0.08] cursor-pointer overflow-hidden"
+          style={{
+            background: "linear-gradient(135deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0.01) 100%)",
+            backdropFilter: "blur(20px)",
+          }}
+          initial={{ opacity: 0, y: 30 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay, ...SPRING_STANDARD }}
+          whileHover={{ scale: 1.02, y: -4 }}
+          whileTap={{ scale: 0.95 }}
+          onClick={handleCardClick}
+        >
+          {/* 顶部装饰线 */}
+          <div className="absolute top-0 left-6 right-6 h-px bg-gradient-to-r from-transparent via-white/10 to-transparent" />
+
+          {/* 头部区域：头像 + 用户名 + 匹配度 */}
+          <div className="flex items-start gap-4 mb-4">
+            {/* 头像区域 */}
+            <div className="relative shrink-0">
+              {/* 头像光晕效果 */}
+              <motion.div
+                className="absolute inset-0 rounded-full bg-gradient-to-br from-[#B39EEB] to-[#F1A7C5] blur-lg opacity-30"
+                animate={{ scale: [1, 1.15, 1] }}
+                transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
+              />
+              
+              {/* 头像容器 */}
+              <div className="relative w-16 h-16 rounded-full p-[2px] bg-gradient-to-br from-[#B39EEB] to-[#F1A7C5]">
+                <img
+                  src={avatar}
+                  alt={username}
+                  className="w-full h-full rounded-full object-cover border-2 border-[#1E1B38]"
+                />
+              </div>
+
+              {/* 在线状态指示器 */}
+              {isOnline && (
+                <motion.div
+                  className="absolute -bottom-0.5 -right-0.5 w-4 h-4 bg-[#22D59C] rounded-full border-2 border-[#1E1B38]"
+                  initial={{ scale: 0 }}
+                  animate={{ scale: 1 }}
+                  transition={{ delay: delay + 0.2, type: "spring", stiffness: 500, damping: 25 }}
+                >
+                  {/* 呼吸效果 */}
+                  <motion.div
+                    className="absolute inset-0 bg-[#22D59C] rounded-full"
+                    animate={{ scale: [1, 1.5, 1], opacity: [0.6, 0, 0.6] }}
+                    transition={{ duration: 2, repeat: Infinity }}
+                  />
+                </motion.div>
+              )}
+            </div>
+
+            {/* 用户信息区域 */}
+            <div className="flex-1 min-w-0">
+              {/* 用户名 */}
+              <h3 className="text-base font-bold text-white mb-1 truncate">{username}</h3>
+              
+              {/* 匹配度 */}
+              <div className="flex items-center gap-2">
+                <span className={`text-xs font-bold ${getMatchTextColor(matchPercent)}`}>
+                  {matchPercent}% 匹配
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* 匹配度进度条 */}
+          <div className="mb-4">
+            <div className="h-1.5 w-full rounded-full bg-white/[0.08] overflow-hidden">
+              <motion.div
+                className={`h-full rounded-full bg-gradient-to-r ${getMatchGradient(matchPercent)}`}
+                initial={{ width: 0 }}
+                animate={{ width: `${matchPercent}%` }}
+                transition={{ delay: delay + 0.1, duration: 0.8, ease: "easeOut" }}
+              />
+            </div>
+          </div>
+
+          {/* 个人简介 */}
+          <p className="text-sm text-white/60 mb-4 line-clamp-2 leading-relaxed">
+            {bio}
+          </p>
+
+          {/* 标签列表 */}
+          <div className="flex flex-wrap gap-2 mb-4">
+            {tags.slice(0, 3).map((tag, index) => (
+              <motion.span
+                key={index}
+                className="px-3 py-1 rounded-full text-[11px] font-medium bg-white/[0.04] border border-white/[0.06] text-white/70"
+                initial={{ opacity: 0, scale: 0.8 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: delay + 0.2 + index * 0.05, ...SPRING_STANDARD }}
+              >
+                {tag}
+              </motion.span>
+            ))}
+            {tags.length > 3 && (
+              <span className="px-3 py-1 rounded-full text-[11px] font-medium text-white/40">
+                +{tags.length - 3}
+              </span>
+            )}
+          </div>
+
+          {/* 传纸条按钮 */}
+          <motion.button
+            className="w-full py-3 rounded-full flex items-center justify-center gap-2 text-sm font-semibold text-white"
+            style={{
+              background: "linear-gradient(135deg, rgba(179,158,235,0.2) 0%, rgba(241,167,197,0.2) 100%)",
+              border: "1px solid rgba(255,255,255,0.1)",
+            }}
+            whileHover={{ 
+              scale: 1.02,
+              background: "linear-gradient(135deg, rgba(179,158,235,0.3) 0%, rgba(241,167,197,0.3) 100%)",
+            }}
+            whileTap={{ scale: 0.95 }}
+            onClick={handleMessageClick}
+          >
+            <MessageSquare size={16} className="text-[#B39EEB]" />
+            <span>传纸条</span>
+          </motion.button>
+        </motion.div>
+      );
+    };
+    
+    // ============ 默认电影数据 ============
+    const defaultMovieInfo = {
+      title: "怦然心动",
+      actor: "玛德琳·卡罗尔",
+      quote: "有一天你会遇到一个彩虹般的人，从此以后，其他人不过就是匆匆浮云。",
+      cover: undefined,
+    };
+
+    // ============ 默认用户数据 ============
+    const defaultMatchedUsers = [
+      {
+        id: "1",
+        avatar: getAvatarUrl("mq_user1"),
+        username: "电影迷小雅",
+        isOnline: true,
+        matchPercent: 88,
+        bio: "热爱经典电影，喜欢在周末重温老片",
+        tags: ["电影", "文艺", "INFP"],
+      },
+      {
+        id: "2",
+        avatar: getAvatarUrl("mq_user2"),
+        username: "周末影评人",
+        isOnline: false,
+        matchPercent: 75,
+        bio: "每周至少看三部电影，写影评是我的习惯",
+        tags: ["影评", "剧情片"],
+      },
+      {
+        id: "3",
+        avatar: getAvatarUrl("mq_user3"),
+        username: "胶片收藏家",
+        isOnline: true,
+        matchPercent: 92,
+        bio: "收藏了500+部经典电影，欢迎交流",
+        tags: ["收藏", "经典"],
+      },
+      {
+        id: "4",
+        avatar: getAvatarUrl("mq_user4"),
+        username: "爆米花爱好者",
+        isOnline: false,
+        matchPercent: 68,
+        bio: "喜欢去电影院看大片，享受视听盛宴",
+        tags: ["影院", "动作片"],
+      },
+      {
+        id: "5",
+        avatar: getAvatarUrl("mq_user5"),
+        username: "独立电影人",
+        isOnline: true,
+        matchPercent: 81,
+        bio: "正在拍摄自己的短片，寻找志同道合的伙伴",
+        tags: ["导演", "创作"],
+      },
+    ];
+
+    // ============ 主组件 ============
+    const MovieQuoteResultPage = () => {
+      const [isLiked, setIsLiked] = useState(false);
+      const movieInfo = defaultMovieInfo;
+      const matchedUsers = defaultMatchedUsers;
+      const [noteToast, setNoteToast] = useState(null);
+
+      // 处理返回按钮点击 - 返回到"我的"页面
+      const handleBackClick = () => {
+        window.location.href = "encounter-user-profile-preview.html";
+      };
+
+      // 处理喜欢按钮点击
+      const handleLikeClick = () => {
+        setIsLiked(!isLiked);
+      };
+
+      // 处理用户卡片点击 - 跳转个人资料页
+      const handleUserCardClick = (userId) => {
+        alert(`跳转到用户 ${userId} 的个人资料页`);
+      };
+
+      // 处理传纸条按钮点击 - 跳转到统一发送页面
+      const handleMessageClick = (userId) => {
+        const user = matchedUsers.find(u => u.id === userId);
+        if (user) {
+          window.location.href = `note-paper-preview.html?from=match&type=movie&targetUserId=${user.id}&targetName=${encodeURIComponent(user.username)}`;
+        }
+      };
+
+      return (
+        <motion.div
+          className="relative w-full min-h-screen bg-[#1E1B38] text-white flex flex-col overflow-hidden"
+          initial={{ x: "100%" }}
+          animate={{ x: 0 }}
+          transition={{ duration: 0.35, ease: "easeOut" }}
+        >
+          {/* ========== 全局背景 ========== */}
+          <div className="fixed inset-0 bg-gradient-to-br from-[#1C1936] via-[#2B2455] to-[#16142E] pointer-events-none z-0" />
+
+          {/* 装饰光晕 */}
+          <div className="fixed inset-0 overflow-hidden pointer-events-none z-0">
+            <div className="absolute -top-32 -right-32 w-[500px] h-[500px] bg-[#B39EEB]/10 rounded-full blur-[120px]" />
+            <div className="absolute top-1/3 -left-40 w-[400px] h-[400px] bg-[#F1A7C5]/10 rounded-full blur-[140px]" />
+            <div className="absolute -bottom-40 right-0 w-96 h-96 bg-[#FDE0A6]/10 rounded-full blur-[100px]" />
+          </div>
+
+          {/* ========== 主内容区域 ========== */}
+          <main className="relative z-10 flex-1 flex flex-col overflow-hidden">
+            {/* 顶部导航栏 */}
+            <motion.header
+              className="flex items-center gap-3 px-4 pt-12 pb-4"
+              initial={{ opacity: 0, y: -20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.1, duration: 0.3 }}
+            >
+              {/* 返回按钮 */}
+              <motion.button
+                className="w-10 h-10 rounded-full flex items-center justify-center bg-white/[0.04] border border-white/[0.08]"
+                whileHover={{ scale: 1.05, backgroundColor: "rgba(255,255,255,0.08)" }}
+                whileTap={{ scale: 0.95 }}
+                onClick={handleBackClick}
+              >
+                <ChevronLeft size={24} className="text-white/80" />
+              </motion.button>
+
+              {/* 页面标题 */}
+              <h1 className="text-lg font-bold text-white">同频的人</h1>
+            </motion.header>
+
+            {/* 可滚动内容 */}
+            <div className="flex-1 overflow-y-auto px-4 pb-6 hide-scrollbar">
+              {/* 电影信息区域 */}
+              <motion.div
+                className="mb-6"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.15, duration: 0.35 }}
+              >
+                {/* 电影封面和基本信息 */}
+                <div className="flex items-center gap-4 mb-5">
+                  {/* 电影封面 */}
+                  <motion.div
+                    className="relative w-20 h-20 rounded-2xl overflow-hidden shrink-0"
+                    whileHover={{ scale: 1.05 }}
+                    style={{
+                      background: movieInfo.cover
+                        ? undefined
+                        : "linear-gradient(135deg, #FDE0A6 0%, #F1A7C5 50%, #B39EEB 100%)",
+                    }}
+                  >
+                    {movieInfo.cover ? (
+                      <img
+                        src={movieInfo.cover}
+                        alt={movieInfo.title}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center">
+                        <Film size={32} className="text-white/80" />
+                      </div>
+                    )}
+                    {/* 封面光晕 */}
+                    <div className="absolute inset-0 bg-gradient-to-br from-white/20 to-transparent" />
+                  </motion.div>
+
+                  {/* 电影信息 */}
+                  <div className="flex-1 min-w-0">
+                    <h2 className="text-xl font-bold text-white mb-1 truncate">
+                      {movieInfo.title}
+                    </h2>
+                    <p className="text-sm text-white/50 truncate">{movieInfo.actor}</p>
+                  </div>
+                </div>
+
+                {/* 电影台词展示区域 */}
+                <div className="relative rounded-2xl p-5 border border-white/[0.08] overflow-hidden">
+                  {/* 背景渐变 */}
+                  <div
+                    className="absolute inset-0 opacity-30"
+                    style={{
+                      background:
+                        "linear-gradient(135deg, rgba(253,224,166,0.2) 0%, rgba(241,167,197,0.1) 50%, rgba(179,158,235,0.2) 100%)",
+                    }}
+                  />
+
+                  {/* 装饰引号 */}
+                  <div className="absolute top-3 left-3 opacity-20">
+                    <Quote size={24} className="text-[#FDE0A6]" />
+                  </div>
+                  <div className="absolute bottom-3 right-3 opacity-20 rotate-180">
+                    <Quote size={24} className="text-[#F1A7C5]" />
+                  </div>
+
+                  {/* 台词内容 */}
+                  <div className="relative z-10 text-center">
+                    <p className="text-base text-white/80 leading-relaxed font-medium">
+                      "{movieInfo.quote}"
+                    </p>
+                  </div>
+
+                  {/* 喜欢按钮 */}
+                  <motion.button
+                    className="absolute top-3 right-3 w-9 h-9 rounded-full flex items-center justify-center bg-white/[0.04] border border-white/[0.08] z-20 pointer-events-auto"
+                    animate={isLiked ? { scale: [1, 1.3, 1] } : { scale: 1 }}
+                    transition={{ duration: 0.3 }}
+                    whileHover={{ backgroundColor: "rgba(255,255,255,0.08)" }}
+                    whileTap={{ scale: 0.9 }}
+                    onClick={handleLikeClick}
+                    style={{ pointerEvents: "auto" }}
+                  >
+                    <Heart
+                      size={18}
+                      className={isLiked ? "text-[#F1A7C5] fill-[#F1A7C5]" : "text-white/60"}
+                    />
+                  </motion.button>
+                </div>
+              </motion.div>
+
+              {/* 匹配人数提示 */}
+              <motion.div
+                className="mb-5"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.2, duration: 0.35 }}
+              >
+                <p className="text-sm text-white/60">
+                  同样喜欢这部电影的人
+                  <span className="text-[#FDE0A6] font-bold mx-1">{matchedUsers.length}</span>
+                  位
+                </p>
+              </motion.div>
+
+              {/* 用户卡片列表 */}
+              <div className="flex flex-col gap-4">
+                {matchedUsers.map((user, index) => (
+                  <UserCard
+                    key={user.id}
+                    id={user.id}
+                    avatar={user.avatar}
+                    username={user.username}
+                    isOnline={user.isOnline}
+                    matchPercent={user.matchPercent}
+                    bio={user.bio}
+                    tags={user.tags}
+                    onCardClick={handleUserCardClick}
+                    onMessageClick={handleMessageClick}
+                    delay={0.25 + index * 0.1}
+                  />
+                ))}
+              </div>
+            </div>
+          </main>
+
+          {noteToast && (
+            <motion.div
+              className="note-success-toast"
+              initial={{ opacity: 0, scale: 0.9, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: -10 }}
+              transition={{ duration: 0.2 }}
+            >
+              <p>✉️ 传纸条发送成功！</p>
+              <a href="note-paper-preview.html?from=match&type=movie">继续传纸条 →</a>
+            </motion.div>
+          )}
+        </motion.div>
+      );
+    };
+
+    // 渲染应用
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<MovieQuoteResultPage />);
+  </script>
+
+  <div id="toast" class="toast"></div>
+</body>
+</html>

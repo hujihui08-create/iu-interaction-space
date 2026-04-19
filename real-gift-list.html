@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>现实礼物 - SoulStar</title>
+<style>
+:root {
+  --purple: #B39EEB; --pink: #F1A7C5; --gradient: linear-gradient(135deg, var(--purple), var(--pink));
+  --bg: #1E1B38; --card-bg: rgba(255,255,255,0.05); --border: rgba(255,255,255,0.1);
+  --text: #fff; --text-secondary: rgba(255,255,255,0.6); --text-hint: rgba(255,255,255,0.4);
+  --radius: 16px;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; padding-bottom: 60px; }
+
+.header { display: flex; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 100; background: rgba(30,27,56,0.95); backdrop-filter: blur(20px); }
+.header-back { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; color: var(--text); font-size: 20px; border: none; background: none; cursor: pointer; }
+.header-title { flex: 1; text-align: center; font-size: 17px; font-weight: 700; }
+
+.search-bar { display: flex; align-items: center; gap: 8px; padding: 12px 16px; }
+.search-input { flex: 1; padding: 10px 14px; border-radius: 20px; border: 1px solid var(--border); background: var(--card-bg); color: var(--text); font-size: 13px; outline: none; }
+.search-input::placeholder { color: var(--text-hint); }
+
+.tabs { display: flex; gap: 8px; padding: 0 16px 12px; overflow-x: auto; }
+.tab { padding: 6px 14px; border-radius: 20px; font-size: 13px; white-space: nowrap; border: none; cursor: pointer; background: transparent; color: var(--text-hint); }
+.tab.active { background: rgba(179,158,235,0.2); color: var(--purple); }
+
+.nav-links { padding: 12px 16px; display: flex; gap: 8px; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
+.nav-link { padding: 6px 12px; border-radius: 12px; background: rgba(255,255,255,0.05); border: 1px solid var(--border); font-size: 12px; color: var(--text-hint); text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
+.nav-link:hover { background: rgba(255,255,255,0.1); }
+
+.list { padding: 0 16px; }
+.product-card { display: flex; gap: 12px; padding: 12px; margin-bottom: 12px; border-radius: var(--radius); background: var(--card-bg); border: 1px solid var(--border); cursor: pointer; transition: all 0.2s; opacity: 0; transform: translateY(20px); }
+.product-card.visible { opacity: 1; transform: translateY(0); }
+.product-card:active { transform: scale(0.98); }
+.product-img { width: 80px; height: 80px; border-radius: 12px; background: rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center; font-size: 40px; flex-shrink: 0; }
+.product-info { flex: 1; }
+.product-name { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+.product-price { font-size: 18px; font-weight: 700; color: var(--pink); }
+.product-meta { font-size: 11px; color: var(--text-hint); margin-top: 4px; }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <button class="header-back" onclick="goBack()">&#x276E;</button>
+  <div class="header-title">现实礼物</div>
+</header>
+
+<div class="search-bar">
+  <input class="search-input" placeholder="搜索礼物..." />
+</div>
+
+<div class="tabs" id="categoryTabs"></div>
+
+<div class="nav-links">
+  <a href="virtual-gift-panel.html" class="nav-link">🎀 虚拟礼物</a>
+  <a href="real-gift-list.html" class="nav-link">🛍️ 现实礼物</a>
+  <a href="real-gift-detail.html" class="nav-link">📦 商品详情</a>
+  <a href="gift-record.html" class="nav-link">📋 礼物记录</a>
+  <a href="merchant-register.html" class="nav-link">📝 商家入驻</a>
+  <a href="merchant-backend.html" class="nav-link">🖥️ 商家后台</a>
+  <a href="gift-preview.html" class="nav-link">🔙 旧版礼物</a>
+  <a href="gift-record-preview.html" class="nav-link">📋 旧版记录</a>
+</div>
+
+<div class="list" id="productList"></div>
+
+<script>
+const categories = [{ id: 'all', label: '全部' }, { id: 'flower', label: '鲜花' }, { id: 'beauty', label: '美妆' }, { id: 'food', label: '美食' }, { id: 'daily', label: '日用品' }, { id: 'digital', label: '数码' }];
+const products = [
+  { id: '1', name: '红玫瑰花束', price: 99, sold: 128, rating: 4.8, icon: '🌹', cat: 'flower' },
+  { id: '2', name: '口红礼盒套装', price: 199, sold: 86, rating: 4.9, icon: '💄', cat: 'beauty' },
+  { id: '3', name: '精品巧克力', price: 68, sold: 256, rating: 4.7, icon: '🍫', cat: 'food' },
+  { id: '4', name: '香薰蜡烛套装', price: 88, sold: 67, rating: 4.6, icon: '🕯️', cat: 'daily' },
+  { id: '5', name: '蓝牙耳机', price: 299, sold: 45, rating: 4.5, icon: '🎧', cat: 'digital' },
+  { id: '6', name: '永生花礼盒', price: 158, sold: 92, rating: 4.8, icon: '🌸', cat: 'flower' },
+  { id: '7', name: '护肤套装', price: 258, sold: 73, rating: 4.7, icon: '🧴', cat: 'beauty' },
+  { id: '8', name: '进口零食大礼包', price: 128, sold: 189, rating: 4.6, icon: '🍿', cat: 'food' },
+];
+
+let activeCat = 'all';
+
+function renderTabs() {
+  document.getElementById('categoryTabs').innerHTML = categories.map(c => 
+    `<button class="tab ${activeCat === c.id ? 'active' : ''}" onclick="switchCat('${c.id}')">${c.label}</button>`
+  ).join('');
+}
+
+function renderProducts() {
+  const filtered = activeCat === 'all' ? products : products.filter(p => p.cat === activeCat);
+  const list = document.getElementById('productList');
+  list.innerHTML = filtered.map((p, i) => `
+    <div class="product-card" style="transition-delay:${i*0.05}s" onclick="goToDetail('${p.id}')">
+      <div class="product-img">${p.icon}</div>
+      <div class="product-info">
+        <div class="product-name">${p.name}</div>
+        <div class="product-price">¥${p.price}</div>
+        <div class="product-meta">已售${p.sold} · ★${p.rating}</div>
+      </div>
+    </div>
+  `).join('');
+  requestAnimationFrame(() => document.querySelectorAll('.product-card').forEach(c => c.classList.add('visible')));
+}
+
+function switchCat(id) {
+  activeCat = id;
+  renderTabs();
+  renderProducts();
+}
+
+function goToDetail(id) {
+  window.location.href = `real-gift-detail.html?id=${id}`;
+}
+
+function goBack() {
+  if (window.history.length > 1) window.history.back();
+  else window.location.href = 'index.html';
+}
+
+renderTabs();
+renderProducts();
+</script>
+</body>
+</html>

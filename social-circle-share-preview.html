@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>分享面板 - SharePanel</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+      background: #1E1B38;
+      color: #fff;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* 全局背景渐变 */
+    .global-bg {
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(135deg, #1C1936 0%, #2B2455 50%, #16142E 100%);
+      pointer-events: none;
+      z-index: 0;
+    }
+    .glow-orb {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(120px);
+      pointer-events: none;
+      z-index: 0;
+    }
+    .glow-1 { top: -128px; left: -128px; width: 600px; height: 600px; background: rgba(179,158,235,0.10); }
+    .glow-2 { top: 33%; right: -160px; width: 500px; height: 500px; background: rgba(241,167,197,0.10); }
+
+    /* 面板动画 */
+    #sharePanelOverlay {
+      transition: opacity 0.25s ease;
+    }
+    #sharePanel {
+      transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    #sharePanel.panel-hidden {
+      transform: translateY(100%);
+      pointer-events: none;
+    }
+    #sharePanel.panel-visible {
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+    #sharePanelOverlay.overlay-hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    #sharePanelOverlay.overlay-visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* 渠道按钮点击反馈 */
+    .channel-btn:active {
+      transform: scale(0.93);
+    }
+    .channel-btn {
+      transition: transform 0.15s ease;
+    }
+
+    /* Toast 提示 - 顶部居中 */
+    .toast {
+      position: fixed;
+      top: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-12px);
+      background: rgba(0, 0, 0, 0.8);
+      backdrop-filter: blur(8px);
+      padding: 12px 24px;
+      border-radius: 10px;
+      font-size: 14px;
+      color: white;
+      z-index: 100;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 背景层 -->
+  <div class="global-bg"></div>
+  <div class="glow-orb glow-1"></div>
+  <div class="glow-orb glow-2"></div>
+
+  <!-- 模拟页面内容（触发分享的来源） -->
+  <div class="relative z-10 min-h-screen flex flex-col items-center justify-center p-6">
+    <div class="text-center max-w-sm">
+      <h1 class="text-2xl font-bold text-white mb-2">分享面板预览</h1>
+      <p class="text-white/50 text-sm mb-8">点击下方按钮打开分享面板，体验完整的弹出/关闭动画与渠道选择交互。</p>
+
+      <!-- 触发按钮 -->
+      <button
+        onclick="openSharePanel()"
+        class="px-8 py-3 rounded-full bg-gradient-to-r from-[#B39EEB] to-[#F1A7C5] text-white text-base font-medium hover:opacity-90 active:scale-95 transition-all cursor-pointer shadow-lg shadow-[#B39EEB]/20"
+      >
+        打开分享面板
+      </button>
+
+      <!-- 快捷选项 -->
+      <div class="mt-6 space-y-2">
+        <p class="text-xs text-white/30 uppercase tracking-wider">快捷测试场景</p>
+        <div class="flex gap-2 justify-center flex-wrap">
+          <button onclick="openSharePanel('withImage')" class="px-4 py-1.5 rounded-full bg-white/5 text-xs text-white/70 hover:bg-white/10 active:scale-95 transition-all cursor-pointer">带图片预览</button>
+          <button onclick="openSharePanel('noImage')" class="px-4 py-1.5 rounded-full bg-white/5 text-xs text-white/70 hover:bg-white/10 active:scale-95 transition-all cursor-pointer">无图片预览</button>
+          <button onclick="toggleAutoClose()" id="autoCloseBtn" class="px-4 py-1.5 rounded-full bg-white/5 text-xs text-white/70 hover:bg-white/10 active:scale-95 transition-all cursor-pointer">自动关闭: 关</button>
+        </div>
+      </div>
+
+      <!-- 当前状态显示 -->
+      <div class="mt-8 p-4 rounded-xl bg-white/[0.03] border border-white/[0.06] text-left">
+        <p class="text-xs text-white/40 mb-2">当前状态</p>
+        <div class="space-y-1 text-sm" id="statusLog">
+          <p class="text-white/60">等待操作...</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== 分享面板蒙层 ========== -->
+  <div
+    id="sharePanelOverlay"
+    class="fixed inset-0 z-40 bg-black/40 overlay-hidden"
+    onclick="closeSharePanel()"
+  ></div>
+
+  <!-- ========== 分享面板主体 ========== -->
+  <div
+    id="sharePanel"
+    class="fixed bottom-0 left-0 right-0 z-50 bg-[#1E1B38] rounded-t-2xl overflow-hidden panel-hidden"
+  >
+    <!-- 标题栏 -->
+    <div class="px-6 pt-5 pb-2 flex items-center justify-between">
+      <h3 class="text-base font-semibold text-white">分享到</h3>
+      <button
+        onclick="closeSharePanel()"
+        class="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center hover:bg-white/10 transition-colors cursor-pointer"
+      >
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.60)" stroke-width="2.5" stroke-linecap="round">
+          <path d="M18 6L6 18M6 6l12 12"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- 分享渠道网格：两行3列 grid-cols-3 gap-4 p-6 -->
+    <div class="grid grid-cols-3 gap-4 px-6 py-4">
+
+      <!-- 1. 微信好友 (MessageCircle 绿色) -->
+      <button onclick="selectChannel('wechat')" class="channel-btn flex flex-col items-center gap-2 py-2 cursor-pointer">
+        <div class="w-12 h-12 rounded-full bg-white/5 flex items-center justify-center mb-1" style="border: 1px solid rgba(7,193,96,0.20);">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#07C160" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 11.5a8.38 8.38 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.38 8.38 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.38 8.38 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z"/>
+          </svg>
+        </div>
+        <span class="text-xs text-white/60 text-center leading-tight">微信好友</span>
+      </button>
+
+      <!-- 2. 朋友圈 (Image 绿色) -->
+      <button onclick="selectChannel('moments')" class="channel-btn flex flex-col items-center gap-2 py-2 cursor-pointer">
+        <div class="w-12 h-12 rounded-full bg-white/5 flex items-center justify-center mb-1" style="border: 1px solid rgba(7,193,96,0.20);">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#07C160" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+            <circle cx="8.5" cy="8.5" r="1.5"/>
+            <polyline points="21 15 16 10 5 21"/>
+          </svg>
+        </div>
+        <span class="text-xs text-white/60 text-center leading-tight">朋友圈</span>
+      </button>
+
+      <!-- 3. QQ (MessageSquare 蓝) -->
+      <button onclick="selectChannel('qq')" class="channel-btn flex flex-col items-center gap-2 py-2 cursor-pointer">
+        <div class="w-12 h-12 rounded-full bg-white/5 flex items-center justify-center mb-1" style="border: 1px solid rgba(18,183,245,0.20);">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#12B7F5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>
+          </svg>
+        </div>
+        <span class="text-xs text-white/60 text-center leading-tight">QQ</span>
+      </button>
+
+      <!-- 4. 微博 (Radio 红) -->
+      <button onclick="selectChannel('weibo')" class="channel-btn flex flex-col items-center gap-2 py-2 cursor-pointer">
+        <div class="w-12 h-12 rounded-full bg-white/5 flex items-center justify-center mb-1" style="border: 1px solid rgba(255,106,61,0.20);">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FF6A3D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="2"/>
+            <path d="M16.24 7.76a6 6 0 010 8.49m-8.48-.01a6 6 0 010-8.49m11.31-2.82a10 10 0 010 14.14m-14.14 0a10 10 0 010-14.14"/>
+          </svg>
+        </div>
+        <span class="text-xs text-white/60 text-center leading-tight">微博</span>
+      </button>
+
+      <!-- 5. 复制链接 (Link 灰) -->
+      <button onclick="selectChannel('link')" class="channel-btn flex flex-col items-center gap-2 py-2 cursor-pointer">
+        <div class="w-12 h-12 rounded-full bg-white/5 flex items-center justify-center mb-1" style="border: 1px solid rgba(156,163,175,0.20);">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#9CA3AF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/>
+            <path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/>
+          </svg>
+        </div>
+        <span class="text-xs text-white/60 text-center leading-tight">复制链接</span>
+      </button>
+
+      <!-- 6. 生成海报 (FileText 紫) -->
+      <button onclick="selectChannel('poster')" class="channel-btn flex flex-col items-center gap-2 py-2 cursor-pointer">
+        <div class="w-12 h-12 rounded-full bg-white/5 flex items-center justify-center mb-1" style="border: 1px solid rgba(167,139,250,0.20);">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#A78BFA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+            <line x1="16" y1="13" x2="8" y2="13"/>
+            <line x1="16" y1="17" x2="8" y2="17"/>
+            <polyline points="10 9 9 9 8 9"/>
+          </svg>
+        </div>
+        <span class="text-xs text-white/60 text-center leading-tight">生成海报</span>
+      </button>
+
+    </div>
+
+    <!-- 分享预览卡：bg-[#2A2545] m-4 rounded-xl p-3 -->
+    <div id="sharePreviewCard" class="mx-4 mb-4 bg-[#2A2545] rounded-xl p-3 hidden">
+      <div class="flex gap-3">
+        <!-- 缩略图 w-16 h-16 rounded-lg object-cover -->
+        <img
+          id="previewThumb"
+          src=""
+          alt=""
+          class="w-16 h-16 rounded-lg object-cover shrink-0"
+        />
+        <!-- 文字信息 -->
+        <div class="flex-1 min-w-0">
+          <!-- 标题：取前30字 + ... -->
+          <p id="previewTitle" class="text-sm font-medium text-white line-clamp-1"></p>
+          <!-- 摘要：取前50字 + ... -->
+          <p id="previewSummary" class="text-xs text-white/50 mt-1 line-clamp-2"></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 取消按钮：full width, py-3 -->
+    <button
+      onclick="closeSharePanel()"
+      class="w-full py-3.5 text-sm text-white/60 hover:text-white/80 active:bg-white/5 transition-colors border-t border-white/[0.06] cursor-pointer"
+    >
+      取消
+    </button>
+  </div>
+
+  <!-- Toast 提示 -->
+  <div id="toast" class="toast"></div>
+
+  <!-- ========== JavaScript 交互逻辑 ========== -->
+  <script>
+    const panel = document.getElementById('sharePanel');
+    const overlay = document.getElementById('sharePanelOverlay');
+    const toastEl = document.getElementById('toast');
+    const statusLog = document.getElementById('statusLog');
+
+    let autoCloseEnabled = false;
+    let autoCloseTimer = null;
+
+    // 日志记录
+    function log(msg) {
+      const time = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+      statusLog.innerHTML = `<p class="text-[#8BB5FF]">[${time}] ${msg}</p>` + statusLog.innerHTML;
+      if (statusLog.children.length > 8) {
+        statusLog.removeChild(statusLog.lastChild);
+      }
+    }
+
+    // Toast
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      setTimeout(() => toastEl.classList.remove('show'), 2000);
+    }
+
+    // 打开面板
+    function openSharePanel(mode) {
+      mode = mode || 'withImage';
+
+      // 设置预览卡数据
+      const previewCard = document.getElementById('sharePreviewCard');
+      const thumb = document.getElementById('previewThumb');
+      const title = document.getElementById('previewTitle');
+      const summary = document.getElementById('previewSummary');
+
+      if (mode === 'withImage') {
+        previewCard.classList.remove('hidden');
+        title.textContent = '上周末和朋友们去了华山看日出！凌晨四点开始爬...';
+        summary.textContent = '虽然腿都要断了，但看到日出的那一刻一切都值了。附上沿途风景照~';
+        thumb.src = './assets/local-images/cover-default.jpg';
+        thumb.classList.remove('hidden');
+      } else if (mode === 'noImage') {
+        previewCard.classList.remove('hidden');
+        title.textContent = '今天在书店待了一整个下午，翻到了一本很久以前就想读的书...';
+        summary.textContent = '有时候觉得，慢下来的时光才是最珍贵的。大家最近在读什么书呀？';
+        thumb.classList.add('hidden');
+      } else {
+        previewCard.classList.remove('hidden');
+        title.textContent = '今天的日落也太美了吧！下班路上随手拍了一张...';
+        summary.textContent = '分享给大家~ 西安·曲江池的日落确实是一绝，光线太好啦';
+        thumb.src = './assets/local-images/cover-default.jpg';
+        thumb.classList.remove('hidden');
+      }
+
+      overlay.classList.remove('overlay-hidden');
+      overlay.classList.add('overlay-visible');
+      panel.classList.remove('panel-hidden');
+      panel.classList.add('panel-visible');
+
+      log('面板已打开 (' + mode + ')');
+
+      // 自动关闭计时器
+      if (autoCloseEnabled && autoCloseTimer) {
+        clearTimeout(autoCloseTimer);
+      }
+      if (autoCloseEnabled) {
+        autoCloseTimer = setTimeout(() => {
+          closeSharePanel();
+          log('自动关闭（定时器触发）');
+        }, 5000);
+      }
+    }
+
+    // 关闭面板
+    function closeSharePanel() {
+      overlay.classList.add('overlay-hidden');
+      overlay.classList.remove('overlay-visible');
+      panel.classList.add('panel-hidden');
+      panel.classList.remove('panel-visible');
+      log('面板已关闭');
+
+      if (autoCloseTimer) {
+        clearTimeout(autoCloseTimer);
+        autoCloseTimer = null;
+      }
+    }
+
+    // 选择渠道
+    function selectChannel(channelId) {
+      const channelNames = {
+        wechat: '微信好友',
+        moments: '朋友圈',
+        qq: 'QQ',
+        weibo: '微博',
+        link: '复制链接',
+        poster: '生成海报'
+      };
+      const name = channelNames[channelId] || channelId;
+
+      // 特殊处理：复制链接
+      if (channelId === 'link') {
+        // 模拟复制
+        const dummyUrl = 'https://iu.space/topic/weekend-outing/post/abc123';
+        navigator.clipboard?.writeText(dummyUrl).then(() => {
+          showToast('链接已复制到剪贴板');
+        }).catch(() => {
+          showToast('链接已复制（模拟）');
+        });
+      } else {
+        showToast('已选择: ' + name);
+      }
+
+      log('选择了分享渠道: ' + name + ' (' + channelId + ')');
+
+      // 选择后关闭面板
+      setTimeout(closeSharePanel, 300);
+    }
+
+    // 切换自动关闭
+    function toggleAutoClose() {
+      autoCloseEnabled = !autoCloseEnabled;
+      const btn = document.getElementById('autoCloseBtn');
+      btn.textContent = '自动关闭: ' + (autoCloseEnabled ? '开' : '关');
+      log('自动关闭功能: ' + (autoCloseEnabled ? '开启' : '关闭'));
+    }
+
+    // 键盘支持：ESC关闭
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (panel.classList.contains('panel-visible')) {
+          closeSharePanel();
+          log('ESC 键关闭面板');
+        }
+      }
+    });
+
+    // 初始化日志
+    log('页面加载完成，等待用户操作');
+  </script>
+
+</body>
+</html>

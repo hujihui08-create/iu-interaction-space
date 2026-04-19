@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>商品详情 - SoulStar</title>
+<style>
+:root {
+  --purple: #B39EEB; --pink: #F1A7C5; --gradient: linear-gradient(135deg, var(--purple), var(--pink));
+  --bg: #1E1B38; --card-bg: rgba(255,255,255,0.05); --border: rgba(255,255,255,0.1);
+  --text: #fff; --text-secondary: rgba(255,255,255,0.6); --text-hint: rgba(255,255,255,0.4);
+  --green: #22D59C; --orange: #FF9500; --red: #FF3B30;
+  --radius: 16px;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; padding-bottom: 80px; }
+
+.header { display: flex; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 100; background: rgba(30,27,56,0.95); backdrop-filter: blur(20px); }
+.header-back { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; color: var(--text); font-size: 20px; border: none; background: none; cursor: pointer; }
+.header-title { flex: 1; text-align: center; font-size: 17px; font-weight: 700; }
+
+.hero { height: 280px; background: rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center; font-size: 100px; position: relative; }
+.hero-badge { position: absolute; bottom: 12px; right: 12px; padding: 4px 8px; border-radius: 8px; background: rgba(0,0,0,0.6); font-size: 11px; color: var(--text-hint); }
+
+.content { padding: 20px; }
+.product-title { font-size: 20px; font-weight: 700; margin-bottom: 8px; }
+.product-price { font-size: 24px; font-weight: 700; color: var(--pink); }
+.product-price span { font-size: 13px; color: var(--text-hint); font-weight: 400; margin-left: 8px; }
+
+.section-title { font-size: 14px; font-weight: 600; color: var(--text-secondary); margin: 20px 0 12px; }
+
+.skus { display: flex; gap: 8px; flex-wrap: wrap; }
+.sku { padding: 10px 16px; border-radius: 12px; border: 2px solid var(--border); background: transparent; color: var(--text); cursor: pointer; font-size: 13px; text-align: center; min-width: 90px; }
+.sku.selected { border-color: var(--purple); background: rgba(179,158,235,0.1); }
+.sku:active { transform: scale(0.95); }
+
+.delivery-option { padding: 12px 16px; border-radius: 12px; border: 2px solid var(--border); background: transparent; color: var(--text); cursor: pointer; text-align: left; width: 100%; margin-bottom: 8px; }
+.delivery-option.selected { border-color: var(--purple); background: rgba(179,158,235,0.1); }
+.delivery-label { font-size: 14px; font-weight: 600; }
+.delivery-desc { font-size: 12px; color: var(--text-hint); margin-top: 4px; }
+
+.bottom-bar { position: fixed; bottom: 0; left: 0; right: 0; padding: 12px 16px; background: rgba(30,27,56,0.95); backdrop-filter: blur(20px); border-top: 1px solid var(--border); }
+.btn-send { width: 100%; padding: 14px; border-radius: 24px; border: none; background: var(--gradient); color: white; font-weight: 700; font-size: 15px; cursor: pointer; }
+.btn-send:active { transform: scale(0.97); }
+
+.nav-links { padding: 12px 16px; display: flex; gap: 8px; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
+.nav-link { padding: 6px 12px; border-radius: 12px; background: rgba(255,255,255,0.05); border: 1px solid var(--border); font-size: 12px; color: var(--text-hint); text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
+.nav-link:hover { background: rgba(255,255,255,0.1); }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <button class="header-back" onclick="goBack()">&#x276E;</button>
+  <div class="header-title">商品详情</div>
+</header>
+
+<div class="hero">🌹<div class="hero-badge">1/5</div></div>
+
+<div class="nav-links">
+  <a href="virtual-gift-panel.html" class="nav-link">🎀 虚拟礼物</a>
+  <a href="real-gift-list.html" class="nav-link">🛍️ 现实礼物</a>
+  <a href="real-gift-detail.html" class="nav-link">📦 商品详情</a>
+  <a href="order-confirm.html" class="nav-link">📝 订单确认</a>
+  <a href="qr-code.html" class="nav-link">📱 核销码</a>
+  <a href="gift-record.html" class="nav-link">📋 礼物记录</a>
+  <a href="merchant-register.html" class="nav-link">📝 商家入驻</a>
+  <a href="merchant-audit.html" class="nav-link">⏳ 审核状态</a>
+</div>
+
+<div class="content">
+  <div class="product-title">红玫瑰花束</div>
+  <div class="product-price">¥<span id="priceDisplay">159</span><span>已售128 · ★4.8</span></div>
+
+  <div class="section-title">规格选择</div>
+  <div class="skus" id="skuList"></div>
+
+  <div class="section-title">配送方式</div>
+  <button class="delivery-option selected" id="delExpress" onclick="selectDelivery('express')">
+    <div class="delivery-label">快递邮寄</div>
+    <div class="delivery-desc">免运费</div>
+  </button>
+  <button class="delivery-option" id="delPickup" onclick="selectDelivery('pickup')">
+    <div class="delivery-label">到店自提</div>
+    <div class="delivery-desc">上海市静安区南京西路XX号 · 10:00-22:00</div>
+  </button>
+</div>
+
+<div class="bottom-bar">
+  <button class="btn-send" onclick="goToOrder()">赠送</button>
+</div>
+
+<script>
+const skus = [
+  { id: 's1', name: '小束', sub: '11朵', price: 99 },
+  { id: 's2', name: '中束', sub: '19朵', price: 159 },
+  { id: 's3', name: '大束', sub: '33朵', price: 259 },
+];
+
+let selectedSKU = skus[1];
+let deliveryType = 'express';
+
+function renderSKUs() {
+  document.getElementById('skuList').innerHTML = skus.map(s => `
+    <button class="sku ${selectedSKU.id === s.id ? 'selected' : ''}" onclick="selectSKU('${s.id}')">
+      <div>${s.name}</div>
+      <div style="font-size:11px;color:var(--text-hint);margin-top:2px;">${s.sub}</div>
+      <div style="color:var(--purple);font-size:11px;margin-top:4px;">¥${s.price}</div>
+    </button>
+  `).join('');
+}
+
+function selectSKU(id) {
+  selectedSKU = skus.find(s => s.id === id);
+  document.getElementById('priceDisplay').textContent = selectedSKU.price;
+  renderSKUs();
+}
+
+function selectDelivery(type) {
+  deliveryType = type;
+  document.getElementById('delExpress').classList.toggle('selected', type === 'express');
+  document.getElementById('delPickup').classList.toggle('selected', type === 'pickup');
+}
+
+function goToOrder() {
+  window.location.href = 'order-confirm.html';
+}
+
+function goBack() {
+  if (window.history.length > 1) window.history.back();
+  else window.location.href = 'real-gift-list.html';
+}
+
+renderSKUs();
+</script>
+</body>
+</html>

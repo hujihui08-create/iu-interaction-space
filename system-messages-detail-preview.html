@@ -1,0 +1,1426 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>系统消息总览 - M09 Preview</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  background: #1E1B38;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+.app-container {
+  width: 100%;
+  min-height: 100vh;
+  background: #1E1B38;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ========== Status Bar ========== */
+.status-bar {
+  height: 44px;
+  background: #1E1B38;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255,255,255,0.6);
+  font-size: 14px;
+  font-weight: 500;
+  flex-shrink: 0;
+}
+
+/* ========== Top Navigation Bar ========== */
+.nav-bar {
+  background: #1E1B38;
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  position: relative;
+  z-index: 100;
+  flex-shrink: 0;
+}
+.nav-back {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255,255,255,0.25);
+  color: #fff;
+  font-size: 18px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 200ms;
+  flex-shrink: 0;
+}
+.nav-back:hover { background: rgba(255,255,255,0.4); }
+.nav-back:active { transform: scale(0.92); }
+.nav-title {
+  flex: 1;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 600;
+  color: #fff;
+  letter-spacing: 0.5px;
+}
+/* Enhanced "全部已读" button - gradient style */
+.nav-read-all-enhanced {
+  white-space: nowrap;
+  border: none;
+  background: linear-gradient(135deg, #B39EEB, #F1A7C5);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 14px;
+  border-radius: 18px;
+  cursor: pointer;
+  transition: all 250ms ease;
+  flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(179,158,235,0.35);
+  letter-spacing: 0.3px;
+}
+.nav-read-all-enhanced:hover {
+  box-shadow: 0 4px 14px rgba(179,158,235,0.5);
+  transform: translateY(-1px);
+}
+.nav-read-all-enhanced:active {
+  transform: scale(0.95) translateY(0);
+  box-shadow: 0 2px 6px rgba(179,158,235,0.3);
+}
+.nav-read-all-enhanced.done {
+  background: linear-gradient(135deg, #4CAF50, #66BB6A);
+  box-shadow: 0 2px 8px rgba(76,175,80,0.35);
+}
+
+/* ========== Category Filter Tabs ========== */
+.filter-tabs-wrapper {
+  padding: 4px 12px 0;
+  flex-shrink: 0;
+  z-index: 90;
+}
+.filter-tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding-bottom: 10px;
+}
+.filter-tabs::-webkit-scrollbar { display: none; }
+.filter-tab {
+  flex-shrink: 0;
+  border: none;
+  background: rgba(255,255,255,0.06);
+  color: rgba(255,255,255,0.55);
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 6px 14px;
+  border-radius: 20px;
+  cursor: pointer;
+  transition: all 200ms ease;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.filter-tab:hover { background: rgba(255,255,255,0.11); }
+.filter-tab:active { transform: scale(0.94); }
+.filter-tab.active {
+  background: linear-gradient(135deg, rgba(179,158,235,0.25), rgba(241,167,197,0.25));
+  color: #fff;
+  font-weight: 600;
+  border: 1px solid rgba(179,158,235,0.3);
+}
+.filter-tab .tab-badge {
+  font-size: 10px;
+  font-weight: 700;
+  background: rgba(255,59,48,0.85);
+  color: #fff;
+  padding: 1px 5px;
+  border-radius: 8px;
+  line-height: 1.3;
+  min-width: 16px;
+  text-align: center;
+}
+.filter-tab.active .tab-badge {
+  background: linear-gradient(135deg, #FF6B6B, #FF3B30);
+}
+
+/* ========== Statistics Cards Grid ========== */
+.stats-section {
+  padding: 8px 14px 4px;
+  flex-shrink: 0;
+}
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.stats-card {
+  background: rgba(255,255,255,0.05);
+  border-radius: 12px;
+  padding: 12px 10px;
+  cursor: pointer;
+  transition: all 220ms ease;
+  border: 1px solid rgba(255,255,255,0.04);
+  position: relative;
+  overflow: hidden;
+}
+.stats-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  opacity: 0.7;
+  transition: opacity 200ms;
+}
+.stats-card:hover {
+  background: rgba(255,255,255,0.09);
+  border-color: rgba(255,255,255,0.08);
+  transform: translateY(-1px);
+}
+.stats-card:active {
+  transform: scale(0.97) translateY(0);
+  background: rgba(255,255,255,0.07);
+}
+/* Type-specific top accent bars */
+.stats-card[data-type="activity"]::before   { background: #FF9800; }
+.stats-card[data-type="announcement"]::before { background: #2196F3; }
+.stats-card[data-type="security"]::before    { background: #FFC107; }
+.stats-card[data-type="friend"]::before      { background: #4CAF50; }
+.stats-card[data-type="review"]::before      { background: #E91E63; }
+.stats-card[data-type="payment"]::before     { background: #9C27B0; }
+
+.stats-card-icon {
+  font-size: 22px;
+  margin-bottom: 6px;
+  line-height: 1;
+}
+.stats-card-label {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: rgba(255,255,255,0.55);
+  margin-bottom: 6px;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stats-card-numbers {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.stats-unread {
+  font-size: 18px;
+  font-weight: 700;
+  color: rgba(255,255,255,0.28);
+  transition: color 300ms ease;
+  line-height: 1;
+}
+.stats-unread.has-unread {
+  color: #FF3B30;
+}
+.stats-separator {
+  font-size: 11px;
+  color: rgba(255,255,255,0.2);
+  font-weight: 400;
+}
+.stats-total {
+  font-size: 12px;
+  font-weight: 500;
+  color: rgba(255,255,255,0.35);
+  line-height: 1;
+}
+.stats-card.active-filter {
+  border-color: rgba(179,158,235,0.4);
+  background: rgba(179,158,235,0.08);
+  box-shadow: 0 0 0 1px rgba(179,158,235,0.15);
+}
+
+/* Stats section divider */
+.stats-divider {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.06), transparent);
+  margin: 10px 20px 0;
+}
+
+/* ========== Pull-to-Refresh ========== */
+.ptr-wrapper {
+  position: relative;
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.ptr-wrapper::-webkit-scrollbar { display: none; }
+.ptr-indicator {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%) translateY(-100%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: rgba(179,158,235,0.7);
+  font-size: 13px;
+  padding: 12px 0;
+  z-index: 50;
+  pointer-events: none;
+  transition: transform 300ms ease-out;
+}
+.ptr-indicator.visible {
+  transform: translateX(-50%) translateY(0);
+}
+.ptr-spinner {
+  width: 20px;
+  height: 20px;
+  border: 2px solid rgba(179,158,235,0.3);
+  border-top-color: #B39EEB;
+  border-radius: 50%;
+  animation: spin 800ms linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ========== Message List ========== */
+.message-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 16px 16px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.message-list::-webkit-scrollbar { display: none; }
+
+/* Empty state for filter */
+.empty-state {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 24px;
+  text-align: center;
+}
+.empty-state.visible { display: flex; }
+.empty-state-icon {
+  font-size: 48px;
+  margin-bottom: 16px;
+  opacity: 0.4;
+}
+.empty-state-text {
+  font-size: 15px;
+  color: rgba(255,255,255,0.4);
+  font-weight: 500;
+}
+.empty-state-sub {
+  font-size: 13px;
+  color: rgba(255,255,255,0.25);
+  margin-top: 6px;
+}
+
+/* ========== System Message Card (same as original) ========== */
+.system-msg-card {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 14px;
+  margin: 8px 12px;
+  padding: 16px;
+  position: relative;
+  cursor: pointer;
+  transition: transform 200ms ease-out;
+  opacity: 0;
+  animation: fadeInUp 500ms ease forwards;
+}
+.system-msg-card:hover {
+  background: rgba(255,255,255,0.08);
+}
+.system-msg-card:active {
+  background: rgba(255,255,255,0.06);
+}
+
+.system-msg-card:nth-child(1) { animation-delay: 0ms; }
+.system-msg-card:nth-child(2) { animation-delay: 60ms; }
+.system-msg-card:nth-child(3) { animation-delay: 120ms; }
+.system-msg-card:nth-child(4) { animation-delay: 180ms; }
+.system-msg-card:nth-child(5) { animation-delay: 240ms; }
+.system-msg-card:nth-child(6) { animation-delay: 300ms; }
+.system-msg-card:nth-child(7) { animation-delay: 360ms; }
+.system-msg-card:nth-child(8) { animation-delay: 420ms; }
+.system-msg-card:nth-child(9) { animation-delay: 480ms; }
+.system-msg-card:nth-child(10) { animation-delay: 540ms; }
+.system-msg-card:nth-child(11) { animation-delay: 600ms; }
+.system-msg-card:nth-child(12) { animation-delay: 660ms; }
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Unread dot */
+.system-msg-card .unread-dot {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #FF3B30;
+  flex-shrink: 0;
+  animation: pulseDot 2s ease-in-out infinite;
+}
+@keyframes pulseDot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.6; transform: scale(1.2); }
+}
+
+/* Type label colors */
+.system-msg-card.type-activity   .card-icon { color: #FF9800; }
+.system-msg-card.type-announcement .card-icon { color: #2196F3; }
+.system-msg-card.type-security    .card-icon { color: #FFC107; }
+.system-msg-card.type-friend      .card-icon { color: #4CAF50; }
+.system-msg-card.type-review      .card-icon { color: #E91E63; }
+.system-msg-card.type-payment     .card-icon { color: #9C27B0; }
+
+.system-msg-card.type-activity   .card-type-label { color: #FF9800; }
+.system-msg-card.type-announcement .card-type-label { color: #2196F3; }
+.system-msg-card.type-security    .card-type-label { color: #FFC107; }
+.system-msg-card.type-friend      .card-type-label { color: #4CAF50; }
+.system-msg-card.type-review      .card-type-label { color: #E91E63; }
+.system-msg-card.type-payment     .card-type-label { color: #9C27B0; }
+
+.card-icon-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.card-icon {
+  font-size: 24px;
+  line-height: 1;
+}
+.card-type-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.6);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.card-divider {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.08);
+  margin: 10px 0;
+}
+.card-body-text {
+  font-size: 14px;
+  line-height: 1.65;
+  color: rgba(255, 255, 255, 0.82);
+  word-break: break-word;
+}
+.card-body-text.collapsed {
+  max-height: 66px;
+  overflow: hidden;
+  position: relative;
+}
+.card-body-text.collapsed::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 28px;
+  background: linear-gradient(transparent, rgba(255,255,255,0.03));
+  pointer-events: none;
+}
+.expand-hint {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.4);
+  margin-top: 6px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  user-select: none;
+}
+.expand-hint .arrow {
+  transition: transform 200ms;
+  display: inline-block;
+}
+.expanded .expand-hint .arrow { transform: rotate(180deg); }
+
+/* Activity-specific fields */
+.activity-meta {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.activity-meta-item {
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.5);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.activity-meta-item strong {
+  color: rgba(255, 255, 255, 0.8);
+  font-weight: 600;
+}
+.activity-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 12px;
+  padding: 8px 24px;
+  border: 1.5px solid rgba(179,158,235,0.5);
+  border-radius: 20px;
+  background: transparent;
+  color: #B39EEB;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 200ms;
+  width: fit-content;
+}
+.activity-action-btn:active {
+  background: rgba(179,158,235,0.15);
+  transform: scale(0.97);
+}
+
+/* Card footer (time) */
+.card-time {
+  margin-top: 10px;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.3);
+  text-align: right;
+}
+
+/* ========== Skeleton Loading ========== */
+.skeleton-card {
+  margin-bottom: 12pt;
+  border-radius: 12pt;
+  padding: 16pt;
+  background: #2A2645;
+  position: relative;
+  overflow: hidden;
+}
+.skeleton-line {
+  height: 14px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #332F52 40%, #3D3860 60%, #332F52 80%);
+  background-size: 300% 100%;
+  animation: shimmer 1.5s infinite;
+  margin-bottom: 10pt;
+}
+.skeleton-line.short { width: 40%; }
+.skeleton-line.medium { width: 70%; }
+.skeleton-line.long { width: 95%; }
+.skeleton-line.tiny { width: 25%; height: 10px; margin-top: 8pt; }
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -100% 0; }
+}
+.loading-more {
+  display: none;
+  padding: 20px 0;
+  text-align: center;
+}
+.loading-more.visible { display: block; }
+.loading-more-text {
+  font-size: 13px;
+  color: rgba(255,255,255,0.35);
+}
+
+/* ========== Toast ========== */
+.toast {
+  position: fixed;
+  top: 80px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-20px);
+  background: rgba(0,0,0,0.82);
+  color: #fff;
+  padding: 10px 22px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  z-index: 1100;
+  opacity: 0;
+  transition: all 300ms ease;
+  pointer-events: none;
+  white-space: nowrap;
+  backdrop-filter: blur(8px);
+}
+.toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* ========== Slide-in Page (activity detail) ========== */
+.slide-page-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(0,0,0,0.3);
+  animation: fadeInOverlay 350ms ease forwards;
+}
+.slide-page-overlay.visible { display: block; }
+.slide-page-overlay.closing {
+  animation: fadeOutOverlay 250ms ease forwards;
+}
+@keyframes fadeInOverlay { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fadeOutOverlay { from { opacity: 1; } to { opacity: 0; } }
+
+.slide-page {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 100%;
+  background: #fff;
+  margin-left: auto;
+  transform: translateX(100%);
+  animation: slideInRight 350ms ease forwards;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.slide-page-overlay.closing .slide-page {
+  animation: slideOutRight 250ms ease forwards;
+}
+@keyframes slideInRight { from { transform: translateX(100%); } to { transform: translateX(0); } }
+@keyframes slideOutRight { from { transform: translateX(0); } to { transform: translateX(100%); } }
+
+.slide-nav-bar {
+  background: #1E1B38;
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+.slide-nav-title {
+  flex: 1;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 600;
+  color: #fff;
+}
+.slide-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 16px;
+  background: #f8f8f8;
+}
+.slide-detail-section {
+  background: #fff;
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 12px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+}
+.slide-detail-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: #333;
+  margin-bottom: 12px;
+}
+.slide-detail-field {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 14px;
+}
+.slide-detail-field-label {
+  color: #888;
+  white-space: nowrap;
+  min-width: 70px;
+}
+.slide-detail-field-value {
+  color: #333;
+  flex: 1;
+}
+.participant-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.participant-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+}
+
+/* Safe area bottom */
+.safe-area-bottom {
+  height: 34px;
+  flex-shrink: 0;
+}
+
+</style>
+</head>
+<body>
+
+<div class="app-container">
+
+  <!-- Status Bar -->
+  <div class="status-bar">9:41</div>
+
+  <!-- Navigation Bar -->
+  <div class="nav-bar">
+    <button class="nav-back" id="navBack" onclick="window.location.href='system-message-preview.html'">← 返回</button>
+    <div class="nav-title">🔔 系统消息</div>
+    <button class="nav-read-all-enhanced" id="readAllBtn">全部已读</button>
+  </div>
+
+  <!-- Category Filter Tabs -->
+  <div class="filter-tabs-wrapper" id="filterTabsWrapper">
+    <div class="filter-tabs" id="filterTabs"></div>
+  </div>
+
+  <!-- Statistics Cards Grid -->
+  <div class="stats-section" id="statsSection">
+    <div class="stats-grid" id="statsGrid"></div>
+  </div>
+  <div class="stats-divider"></div>
+
+  <!-- Pull-to-Refresh + Scroll Area -->
+  <div class="ptr-wrapper" id="ptrWrapper">
+    <div class="ptr-indicator" id="ptrIndicator">
+      <div class="ptr-spinner"></div>
+      <span>刷新中...</span>
+    </div>
+    <div class="message-list" id="messageList"></div>
+
+    <!-- Empty State for Filter -->
+    <div class="empty-state" id="emptyState">
+      <div class="empty-state-icon">📭</div>
+      <div class="empty-state-text">暂无此类消息</div>
+      <div class="empty-state-sub">切换其他分类查看更多内容</div>
+    </div>
+
+    <!-- Load More Skeleton -->
+    <div class="loading-more" id="loadingMore">
+      <div class="skeleton-card">
+        <div class="skeleton-line short"></div>
+        <div class="skeleton-line medium"></div>
+        <div class="skeleton-line long"></div>
+        <div class="skeleton-line tiny"></div>
+      </div>
+      <div class="skeleton-card">
+        <div class="skeleton-line short"></div>
+        <div class="skeleton-line medium"></div>
+        <div class="skeleton-line long"></div>
+        <div class="skeleton-line tiny"></div>
+      </div>
+      <div class="loading-more-text">正在加载更多...</div>
+    </div>
+
+    <!-- Safe Area -->
+    <div class="safe-area-bottom"></div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <!-- Slide-in Activity Detail Page -->
+  <div class="slide-page-overlay" id="slideOverlay">
+    <div class="slide-page">
+      <div class="slide-nav-bar">
+        <button class="nav-back" id="slideBack">←</button>
+        <div class="slide-nav-title">活动详情</div>
+        <div style="width:36px"></div>
+      </div>
+      <div class="slide-content" id="slideContent"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ==================== Data ====================
+function timeAgo(minutesAgo) { return new Date(Date.now() - minutesAgo * 60 * 1000); }
+
+const systemMessages = [
+  {
+    id: 'sys-001',
+    type: 'activity',
+    icon: 'bell',
+    typeName: '活动通知',
+    title: '搭搭报名通知',
+    content: '您发布的搭搭「一起吃火锅呀！」已有新用户报名参与。',
+    activityTitle: '一起吃火锅呀！',
+    participantCount: 2,
+    maxParticipants: 4,
+    registerTime: timeAgo(30),
+    hasAction: true,
+    isRead: false,
+    timestamp: timeAgo(30),
+  },
+  {
+    id: 'sys-002',
+    type: 'activity',
+    icon: 'bell',
+    typeName: '活动通知',
+    title: '活动即将开始提醒',
+    content: '您报名的「周末城市骑行」活动将在明天上午9:00开始，请准时参加！记得携带好骑行装备和水壶哦~',
+    activityTitle: '周末城市骑行',
+    participantCount: 18,
+    maxParticipants: 20,
+    registerTime: timeAgo(4320),
+    hasAction: true,
+    isRead: false,
+    timestamp: timeAgo(90),
+  },
+
+  {
+    id: 'sys-003',
+    type: 'announcement',
+    icon: 'megaphone',
+    typeName: '平台公告',
+    title: 'V1.0版本已正式上线！',
+    content: '亲爱的用户，IU交互空间V1.0版本已正式上线！新增歌曲匹配、电影台词匹配、搭搭活动、传纸条等精彩功能，快来体验吧~我们还将持续优化产品体验，感谢您的支持与陪伴！如有任何问题或建议，欢迎通过系统消息反馈给我们，我们会认真阅读每一条建议。让我们一起打造更好的社交空间吧！',
+    publishTime: '2026-03-26',
+    expandable: true,
+    isRead: true,
+    timestamp: timeAgo(180),
+  },
+  {
+    id: 'sys-004',
+    type: 'announcement',
+    icon: 'megaphone',
+    typeName: '平台公告',
+    title: '春节活动预告：积分翻倍福利来啦',
+    content: '春节期间（1月28日-2月4日），参与搭搭活动和社友圈互动可获得双倍积分奖励！同时上线限定春节主题头像框和表情包，数量有限先到先得~ 更多活动详情请关注后续公告，祝大家新年快乐，万事如意！',
+    publishTime: '2026-01-20',
+    expandable: true,
+    isRead: true,
+    timestamp: timeAgo(1440),
+  },
+
+  {
+    id: 'sys-005',
+    type: 'security',
+    icon: 'shield-alert',
+    typeName: '安全提醒',
+    title: '异地登录提醒',
+    content: '检测到您的账号在新设备上登录，设备信息：iPhone 17 Pro / 北京市朝阳区。如非本人操作，请立即修改密码并开启二次验证以保护账号安全。',
+    loginTime: timeAgo(480),
+    isRead: true,
+    timestamp: timeAgo(480),
+  },
+  {
+    id: 'sys-006',
+    type: 'security',
+    icon: 'shield-alert',
+    typeName: '安全提醒',
+    title: '密码修改成功',
+    content: '您的账号密码已于今天 10:23 成功修改。如果这不是您本人的操作，请联系客服进行处理。为了您的账户安全，建议定期更换密码并开启二次验证。',
+    changeTime: timeAgo(240),
+    isRead: false,
+    timestamp: timeAgo(240),
+  },
+
+  {
+    id: 'sys-007',
+    type: 'friend',
+    icon: 'users',
+    typeName: '好友通知',
+    title: '好友请求已通过',
+    content: '小明 已同意你的好友请求，你们现在可以开始聊天了~ 快去打个招呼吧！',
+    friendName: '小明',
+    friendAvatar: './assets/local-images/pravatar-11.jpg',
+    isRead: false,
+    timestamp: timeAgo(150),
+  },
+  {
+    id: 'sys-008',
+    type: 'friend',
+    icon: 'users',
+    typeName: '好友通知',
+    title: '好友请求已发送',
+    content: '你已向 阿杰 发送好友请求，等待对方确认中。对方同意后你们就可以开始聊天啦~',
+    friendName: '阿杰',
+    friendAvatar: './assets/local-images/pravatar-13.jpg',
+    isRead: true,
+    timestamp: timeAgo(720),
+  },
+
+  {
+    id: 'sys-009',
+    type: 'review',
+    icon: 'clipboard-list',
+    typeName: '审核通知',
+    title: '内容审核未通过',
+    content: '您发布的动态「今天的日落也太美了吧」因包含违规内容未通过审核，请修改后重新发布。多次违规可能会影响您的账号使用权限，请仔细阅读社区规范。',
+    reviewResult: 'rejected',
+    isRead: true,
+    timestamp: timeAgo(360),
+  },
+  {
+    id: 'sys-010',
+    type: 'review',
+    icon: 'clipboard-list',
+    typeName: '审核通知',
+    title: '内容审核通过',
+    content: '恭喜！您发布的动态「周末徒步招募队友」已通过内容审核，现已公开显示在社友圈中。快去看看有多少人感兴趣吧~',
+    reviewResult: 'approved',
+    isRead: false,
+    timestamp: timeAgo(60),
+  },
+
+  {
+    id: 'sys-011',
+    type: 'payment',
+    icon: 'wallet',
+    typeName: '支付通知',
+    title: '支付成功',
+    content: '您已成功支付 50 积分，用于参与「周末徒步」活动的报名费用。订单号：TXN202604181234567890',
+    amount: 50,
+    orderType: '活动报名',
+    orderName: '周末徒步',
+    isRead: true,
+    timestamp: timeAgo(1080),
+  },
+  {
+    id: 'sys-012',
+    type: 'payment',
+    icon: 'wallet',
+    typeName: '支付通知',
+    title: '退款到账通知',
+    content: '由于「火锅聚餐」活动已取消，您支付的 30 积分已原路退回至您的账户余额中，请注意查收~',
+    refundAmount: 30,
+    refundReason: '活动取消',
+    isRead: false,
+    timestamp: timeAgo(2880),
+  },
+];
+
+let messages = JSON.parse(JSON.stringify(systemMessages));
+
+// Current filter state
+let currentFilter = 'all';
+
+// Category definitions for tabs and stats cards
+const categoryDefs = [
+  { key: 'all',       label: '全部',     icon: '', iconColor: '' },
+  { key: 'activity',   label: '活动通知', icon: 'bell', iconColor: '#81C784' },
+  { key: 'announcement', label: '平台公告', icon: 'megaphone', iconColor: '#64B5F6' },
+  { key: 'security',   label: '安全提醒', icon: 'shield-alert', iconColor: '#FFB74D' },
+  { key: 'friend',     label: '好友通知', icon: 'users', iconColor: '#B39EEB' },
+  { key: 'review',     label: '审核通知', icon: 'clipboard-list', iconColor: '#CE93D8' },
+  { key: 'payment',    label: '支付通知', icon: 'wallet', iconColor: '#4DB6AC' },
+];
+
+// Stats card definitions (excluding "all")
+const statsCardDefs = [
+  { key: 'activity',   icon: 'bell', iconColor: '#81C784', label: '活动通知' },
+  { key: 'announcement', icon: 'megaphone', iconColor: '#64B5F6', label: '平台公告' },
+  { key: 'security',   icon: 'shield-alert', iconColor: '#FFB74D', label: '安全提醒' },
+  { key: 'friend',     icon: 'users', iconColor: '#B39EEB', label: '好友通知' },
+  { key: 'review',     icon: 'clipboard-list', iconColor: '#CE93D8', label: '审核通知' },
+  { key: 'payment',    icon: 'wallet', iconColor: '#4DB6AC', label: '支付通知' },
+];
+
+// ==================== Time Format ====================
+function formatTime(dateStr) {
+  const date = new Date(dateStr);
+  if (isNaN(date.getTime())) return '';
+  const now = new Date();
+  const diff = now - date;
+  const minutes = Math.floor(diff / 60000);
+
+  if (minutes < 1) return '刚刚';
+  if (minutes < 60) return `今天 ${date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}`;
+
+  const yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (date.toDateString() === yesterday.toDateString()) {
+    return `昨天 ${date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}`;
+  }
+  if (date.getFullYear() === now.getFullYear()) {
+    return `${date.getMonth() + 1}-${String(date.getDate()).padStart(2,'0')} ${date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}`;
+  }
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+}
+
+// ==================== Get filtered messages ====================
+function getFilteredMessages() {
+  if (currentFilter === 'all') return messages;
+  return messages.filter(m => m.type === currentFilter);
+}
+
+// ==================== Compute statistics per category ====================
+function computeStats() {
+  const stats = {};
+  statsCardDefs.forEach(def => {
+    const typeMsgs = messages.filter(m => m.type === def.key);
+    const unread = typeMsgs.filter(m => !m.isRead).length;
+    stats[def.key] = { unread, total: typeMsgs.length };
+  });
+  return stats;
+}
+
+// ==================== Render Filter Tabs ====================
+function renderFilterTabs() {
+  const container = document.getElementById('filterTabs');
+  const stats = computeStats();
+  let totalUnread = 0;
+
+  Object.values(stats).forEach(s => { totalUnread += s.unread; });
+
+  let html = '';
+  categoryDefs.forEach(cat => {
+    const isActive = cat.key === currentFilter ? ' active' : '';
+    let badgeHtml = '';
+
+    if (cat.key === 'all') {
+      if (totalUnread > 0) {
+        badgeHtml = `<span class="tab-badge">${totalUnread}</span>`;
+      }
+    } else {
+      const s = stats[cat.key];
+      if (s && s.unread > 0) {
+        badgeHtml = `<span class="tab-badge">${s.unread}</span>`;
+      }
+    }
+    const iconHtml = cat.icon ? `<i data-lucide="${cat.icon}" style="width:14px;height:14px;color:${cat.iconColor}"></i>` : '';
+    html += `<button class="filter-tab${isActive}" data-filter="${cat.key}" onclick="setFilter('${cat.key}')">${iconHtml} ${cat.label}${badgeHtml}</button>`;
+  });
+
+  container.innerHTML = html;
+  if (typeof lucide !== 'undefined') { lucide.createIcons(); }
+}
+
+// ==================== Render Statistics Cards ====================
+function renderStatsCards() {
+  const container = document.getElementById('statsGrid');
+  const stats = computeStats();
+
+  let html = '';
+  statsCardDefs.forEach(def => {
+    const s = stats[def.key];
+    const unreadClass = s && s.unread > 0 ? ' has-unread' : '';
+    const activeClass = def.key === currentFilter && currentFilter !== 'all' ? ' active-filter' : '';
+
+    html += `
+      <div class="stats-card${activeClass}" data-type="${def.key}" onclick="scrollToType('${def.key}')">
+        <div class="stats-card-icon"><i data-lucide="${def.icon}" style="width:24px;height:24px;color:${def.iconColor}"></i></div>
+        <div class="stats-card-label">${def.label}</div>
+        <div class="stats-card-numbers">
+          <span class="stats-unread${unreadClass}" data-stat-unread="${def.key}">${s ? s.unread : 0}</span>
+          <span class="stats-separator">/</span>
+          <span class="stats-total" data-stat-total="${def.key}">共${s ? s.total : 0}条</span>
+        </div>
+      </div>`;
+  });
+
+  containerStats.innerHTML = html;
+  if (typeof lucide !== 'undefined') { lucide.createIcons(); }
+}
+
+// ==================== Render Messages ====================
+function renderMessages() {
+  const listEl = document.getElementById('messageList');
+  const emptyEl = document.getElementById('emptyState');
+  const filtered = getFilteredMessages();
+
+  if (filtered.length === 0) {
+    listEl.innerHTML = '';
+    emptyEl.classList.add('visible');
+    return;
+  }
+
+  emptyEl.classList.remove('visible');
+
+  let html = '';
+  filtered.forEach(msg => {
+    const unreadDot = !msg.isRead ? '<div class="unread-dot"></div>' : '';
+    const expandedClass = msg._expanded ? ' expanded' : '';
+    const collapsedClass = (msg.expandable && !msg._expanded) ? ' collapsed' : '';
+
+    let bodyHtml = `<div class="card-body-text${collapsedClass}">${msg.content}</div>`;
+
+    if (msg.expandable && !msg._expanded) {
+      bodyHtml += `<div class="expand-hint ${expandedClass}" onclick="event.stopPropagation();toggleExpand('${msg.id}')"><span>展开全文</span><span class="arrow">▼</span></div>`;
+    } else if (msg.expandable && msg._expanded) {
+      bodyHtml += `<div class="expand-hint ${expandedClass}" onclick="event.stopPropagation();toggleExpand('${msg.id}')"><span>收起</span><span class="arrow">▲</span></div>`;
+    }
+
+    let metaHtml = '';
+    if (msg.type === 'activity') {
+      metaHtml = `
+        <div class="activity-meta">
+          <div class="activity-meta-item">当前参与: <strong>${msg.participantCount}/${msg.maxParticipants}人</strong></div>
+          <div class="activity-meta-item">报名时间: <strong>${formatTime(msg.registerTime)}</strong></div>
+        </div>`;
+      if (msg.hasAction) {
+        metaHtml += `<button class="activity-action-btn" onclick="event.stopPropagation();openActivityDetail('${msg.id}')">查看活动详情 ›</button>`;
+      }
+    } else if (msg.type === 'announcement') {
+      metaHtml = `<div style="margin-top:10px;font-size:13px;color:rgba(255,255,255,0.45)">发布时间: <strong style="color:rgba(255,255,255,0.7)">${msg.publishTime}</strong></div>`;
+    } else if (msg.type === 'security') {
+      const timeLabel = msg.loginTime ? formatTime(msg.loginTime) : (msg.changeTime ? formatTime(msg.changeTime) : '');
+      metaHtml = `<div style="margin-top:10px;font-size:13px;color:rgba(255,255,255,0.45)">时间: <strong style="color:rgba(255,255,255,0.7)">${timeLabel}</strong></div>`;
+    } else if (msg.type === 'friend') {
+      metaHtml = `
+        <div style="margin-top:10px;display:flex;align-items:center;gap:8px">
+          <img src="${msg.friendAvatar}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;border:1.5px solid rgba(255,255,255,0.1)" alt="">
+          <span style="font-size:13px;color:rgba(255,255,255,0.5)">时间: <strong style="color:rgba(255,255,255,0.8)">${formatTime(msg.timestamp)}</strong></span>
+        </div>`;
+    } else if (msg.type === 'review') {
+      const statusText = msg.reviewResult === 'approved' ? '已通过' : '未通过';
+      const statusColor = msg.reviewResult === 'approved' ? '#4CAF50' : '#FF5722';
+      metaHtml = `
+        <div style="margin-top:10px;font-size:13px;color:rgba(255,255,255,0.45)">
+          审核结果: <strong style="color:${statusColor}">${statusText}</strong>
+          <span style="margin-left:12px">时间: <strong style="color:rgba(255,255,255,0.7)">${formatTime(msg.timestamp)}</strong></span>
+        </div>`;
+    } else if (msg.type === 'payment') {
+      if (msg.refundAmount !== undefined) {
+        metaHtml = `
+          <div style="margin-top:10px;font-size:13px;color:rgba(255,255,255,0.45)">
+            退款金额: <strong style="color:#4CAF50">${msg.refundAmount} 积分</strong>
+            <span style="margin-left:12px">原因: <strong style="color:rgba(255,255,255,0.7)">${msg.refundReason}</strong></span>
+          </div>`;
+      } else {
+        metaHtml = `
+          <div style="margin-top:10px;font-size:13px;color:rgba(255,255,255,0.45)">
+            支付金额: <strong style="color:#B39EEB">${msg.amount} 积分</strong>
+            <span style="margin-left:12px">用途: <strong style="color:rgba(255,255,255,0.7)">${msg.orderType}-${msg.orderName}</strong></span>
+          </div>`;
+      }
+    }
+
+    html += `
+      <div class="system-msg-card type-${msg.type}" data-id="${msg.id}" data-type="${msg.type}" onclick="handleCardClick(event, '${msg.id}')">
+        ${unreadDot}
+        <div class="card-icon-row">
+          <span class="card-icon"><i data-lucide="${msg.icon}" style="width:28px;height:28px;color:${msg.iconColor || 'rgba(255,255,255,0.6)'}"></i></span>
+          <span class="card-type-label">${msg.typeName}</span>
+        </div>
+        <div class="card-divider"></div>
+        ${bodyHtml}
+        ${metaHtml}
+        <div class="card-time">${formatTime(msg.timestamp)}</div>
+      </div>`;
+  });
+
+  listEl.innerHTML = html;
+  if (typeof lucide !== 'undefined') { lucide.createIcons(); }
+
+  updateUnreadCount();
+}
+
+// ==================== Set Filter ====================
+function setFilter(filterKey) {
+  currentFilter = filterKey;
+  renderFilterTabs();
+  renderStatsCards();
+  renderMessages();
+
+  // Scroll to top of message list after filter change
+  const wrapper = document.getElementById('ptrWrapper');
+  wrapper.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ==================== Click stats card -> scroll or filter ====================
+function scrollToType(typeKey) {
+  // If already filtering this type, scroll to first match in full list
+  if (currentFilter === typeKey) {
+    setFilter(typeKey);
+    return;
+  }
+  // Otherwise switch filter to that type
+  setFilter(typeKey);
+}
+
+// ==================== Interactions ====================
+
+function toggleExpand(id) {
+  const msg = messages.find(m => m.id === id);
+  if (msg && msg.expandable) {
+    msg._expanded = !msg._expanded;
+    renderMessages();
+  }
+}
+
+function handleCardClick(e, id) {
+  const msg = messages.find(m => m.id === id);
+  if (!msg) return;
+
+  if (msg.type === 'activity' && msg.hasAction) {
+    setTimeout(() => openActivityDetail(id), 200);
+  } else if (msg.type === 'announcement' && msg.expandable) {
+    setTimeout(() => toggleExpand(id), 200);
+  }
+
+  if (!msg.isRead) {
+    msg.isRead = true;
+    setTimeout(() => {
+      renderMessages();
+      renderFilterTabs();
+      renderStatsCards();
+    }, 300);
+  }
+}
+
+function openActivityDetail(id) {
+  const msg = messages.find(m => m.id === id);
+  if (!msg || msg.type !== 'activity') return;
+
+  const overlay = document.getElementById('slideOverlay');
+  const content = document.getElementById('slideContent');
+
+  const participants = [];
+  for (let i = 0; i < msg.participantCount; i++) {
+    participants.push(`<img class="participant-avatar" src="./assets/local-images/pravatar-${30 + i}.jpg" alt="">`);
+  }
+
+  content.innerHTML = `
+    <div class="slide-detail-section">
+      <div class="slide-detail-title">${msg.activityTitle || msg.title}</div>
+      <div class="slide-detail-field">
+        <span class="slide-detail-field-label">活动状态</span>
+        <span class="slide-detail-field-value" style="color:#4CAF50;font-weight:600">● 报名中</span>
+      </div>
+      <div class="slide-detail-field">
+        <span class="slide-detail-field-label">参与人数</span>
+        <span class="slide-detail-field-value">${msg.participantCount}/${msg.maxParticipants} 人</span>
+      </div>
+      <div class="slide-detail-field">
+        <span class="slide-detail-field-label">报名时间</span>
+        <span class="slide-detail-field-value">${formatTime(msg.registerTime)}</span>
+      </div>
+      <div class="slide-detail-field">
+        <span class="slide-detail-field-label">已报名成员</span>
+        <div class="participant-list">${participants.join('')}</div>
+      </div>
+    </div>
+    <div class="slide-detail-section">
+      <div style="font-size:15px;font-weight:600;color:#333;margin-bottom:10px">活动描述</div>
+      <p style="font-size:14px;line-height:1.7;color:#555">${msg.content}</p>
+    </div>
+    <div class="slide-detail-section">
+      <div style="font-size:15px;font-weight:600;color:#333;margin-bottom:10px">操作</div>
+      <button class="activity-action-btn" style="width:100%;justify:center;padding:12px;background:linear-gradient(135deg,#B39EEB,#F1A7C5);color:#fff;border:none;" onclick="showToast('已跳转至活动管理页面')">管理活动</button>
+    </div>
+  `;
+
+  overlay.classList.add('visible');
+  overlay.classList.remove('closing');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeSlidePage() {
+  const overlay = document.getElementById('slideOverlay');
+  overlay.classList.add('closing');
+  document.body.style.overflow = '';
+  setTimeout(() => {
+    overlay.classList.remove('visible', 'closing');
+  }, 280);
+}
+
+// ==================== Enhanced Mark All as Read ====================
+function markAllAsRead() {
+  const btn = document.getElementById('readAllBtn');
+  let changed = 0;
+
+  messages.forEach(msg => {
+    if (!msg.isRead) {
+      msg.isRead = true;
+      changed++;
+    }
+  });
+
+  // Button visual feedback
+  btn.classList.add('done');
+  btn.textContent = '✓ 已完成';
+
+  // Show toast
+  showToast('已全部标记为已读');
+
+  // Update UI
+  renderMessages();
+  renderFilterTabs();
+  renderStatsCards();
+
+  // Restore button text after delay
+  setTimeout(() => {
+    btn.classList.remove('done');
+    updateUnreadButtonText();
+  }, 2000);
+
+  if (changed === 0) {
+    showToast('所有消息均已读');
+  }
+}
+
+// ==================== Toast ====================
+function showToast(text) {
+  const toast = document.getElementById('toast');
+  toast.textContent = text;
+  toast.classList.add('show');
+  clearTimeout(toast._timer);
+  toast._timer = setTimeout(() => toast.classList.remove('show'), 2000);
+}
+
+// ==================== Unread Count Badge & Button Text ====================
+function updateUnreadCount() {
+  const count = messages.filter(m => !m.isRead).length;
+  const badge = document.getElementById('navBadgeCount');
+  if (badge) {
+    badge.textContent = count > 0 ? count : '';
+    badge.style.display = count > 0 ? 'flex' : 'none';
+  }
+  updateUnreadButtonText();
+}
+
+function updateUnreadButtonText() {
+  const btn = document.getElementById('readAllBtn');
+  const count = messages.filter(m => !m.isRead).length;
+  if (btn && !btn.classList.contains('done')) {
+    btn.textContent = count > 0 ? `全部已读(${count})` : '全部已读';
+  }
+}
+
+// ==================== Pull-to-Refresh ====================
+const ptrWrapper = document.getElementById('ptrWrapper');
+const ptrIndicator = document.getElementById('ptrIndicator');
+let ptrStartY = 0;
+let ptrPulling = false;
+let ptrThreshold = 60;
+
+ptrWrapper.addEventListener('touchstart', (e) => {
+  if (ptrWrapper.scrollTop <= 0) {
+    ptrStartY = e.touches[0].clientY;
+    ptrPulling = true;
+  }
+}, { passive: true });
+
+ptrWrapper.addEventListener('touchmove', (e) => {
+  if (!ptrPulling) return;
+  const diff = e.touches[0].clientY - ptrStartY;
+  if (diff > 0 && ptrWrapper.scrollTop <= 0) {
+    e.preventDefault();
+    const pullDist = Math.min(diff * 0.5, 100);
+    ptrWrapper.style.paddingTop = pullDist + 'px';
+    if (pullDist >= ptrThreshold) {
+      ptrIndicator.classList.add('visible');
+    }
+  }
+}, { passive: false });
+
+ptrWrapper.addEventListener('touchend', () => {
+  if (!ptrPulling) return;
+  ptrPulling = false;
+  ptrWrapper.style.paddingTop = '';
+  if (ptrIndicator.classList.contains('visible')) {
+    doRefresh();
+  }
+  ptrIndicator.classList.remove('visible');
+}, { passive: true });
+
+// Mouse fallback for desktop
+let mousePtrStartY = 0;
+let mousePtrPulling = false;
+ptrWrapper.addEventListener('mousedown', (e) => {
+  if (ptrWrapper.scrollTop <= 0) {
+    mousePtrStartY = e.clientY;
+    mousePtrPulling = true;
+  }
+});
+document.addEventListener('mousemove', (e) => {
+  if (!mousePtrPulling) return;
+  const diff = e.clientY - mousePtrStartY;
+  if (diff > 0 && ptrWrapper.scrollTop <= 0) {
+    const pullDist = Math.min(diff * 0.5, 100);
+    ptrWrapper.style.paddingTop = pullDist + 'px';
+    if (pullDist >= ptrThreshold) {
+      ptrIndicator.classList.add('visible');
+    }
+  }
+});
+document.addEventListener('mouseup', () => {
+  if (!mousePtrPulling) return;
+  mousePtrPulling = false;
+  ptrWrapper.style.paddingTop = '';
+  if (ptrIndicator.classList.contains('visible')) {
+    doRefresh();
+  }
+  ptrIndicator.classList.remove('visible');
+});
+
+function doRefresh() {
+  ptrIndicator.classList.add('visible');
+  showToast('刷新成功');
+  setTimeout(() => {
+    ptrIndicator.classList.remove('visible');
+  }, 800);
+}
+
+// ==================== Load More (Scroll to Bottom) ====================
+let loadingMoreTriggered = false;
+ptrWrapper.addEventListener('scroll', () => {
+  const scrollHeight = ptrWrapper.scrollHeight;
+  const scrollTop = ptrWrapper.scrollTop;
+  const clientHeight = ptrWrapper.clientHeight;
+
+  if (scrollHeight - scrollTop - clientHeight < 80 && !loadingMoreTriggered) {
+    loadingMoreTriggered = true;
+    loadMoreMessages();
+  }
+});
+
+function loadMoreMessages() {
+  const loadingEl = document.getElementById('loadingMore');
+  loadingEl.classList.add('visible');
+
+  setTimeout(() => {
+    loadingEl.classList.remove('visible');
+    loadingMoreTriggered = false;
+    showToast('没有更多消息了');
+  }, 2000);
+}
+
+// ==================== Event Bindings ====================
+document.getElementById('readAllBtn').addEventListener('click', markAllAsRead);
+document.getElementById('slideBack').addEventListener('click', closeSlidePage);
+document.getElementById('slideOverlay').addEventListener('click', (e) => {
+  if (e.target === e.currentTarget) closeSlidePage();
+});
+
+// ==================== Init ====================
+window.addEventListener('load', () => {
+  renderFilterTabs();
+  renderStatsCards();
+  renderMessages();
+  if (typeof lucide !== 'undefined') { lucide.createIcons(); }
+});
+
+</script>
+</body>
+</html>

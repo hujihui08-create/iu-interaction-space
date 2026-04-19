@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>紧急联系人 - SoulStar</title>
+<style>
+:root {
+  --purple: #B39EEB; --pink: #F1A7C5;
+  --gradient: linear-gradient(135deg, var(--purple), var(--pink));
+  --bg: #0f0e17; --card-bg: rgba(255, 255, 255, 0.08); --card-border: rgba(255, 255, 255, 0.12);
+  --text-primary: #ffffff; --text-secondary: rgba(255, 255, 255, 0.7); --text-hint: rgba(255, 255, 255, 0.5);
+  --radius: 16px; --radius-sm: 10px;
+  --safe-bottom: env(safe-area-inset-bottom, 20px);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: var(--bg); color: var(--text-primary);
+  min-height: 100vh; padding-bottom: var(--safe-bottom);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.header {
+  display: flex; align-items: center;
+  padding: 12px 16px; padding-top: calc(12px + env(safe-area-inset-top, 20px));
+  background: rgba(15, 14, 23, 0.95); position: sticky; top: 0; z-index: 100;
+}
+.header-back {
+  width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;
+  color: var(--text-primary); font-size: 20px; border: none; background: transparent;
+  border-radius: 50%; cursor: pointer; transition: transform 0.2s;
+}
+.header-back:active { transform: scale(0.9); }
+.header-title {
+  flex: 1; text-align: center; font-size: 17px; font-weight: 600;
+  background: var(--gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+}
+.header-add {
+  width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;
+  color: var(--text-primary); font-size: 22px; border: none; background: transparent;
+  cursor: pointer; transition: transform 0.2s;
+}
+.header-add:active { transform: scale(0.9) rotate(90deg); }
+
+.content { padding: 16px; padding-bottom: calc(80px + var(--safe-bottom)); }
+
+.limit-hint {
+  font-size: 12px; color: var(--text-hint); padding: 0 4px 12px;
+  display: flex; align-items: center; gap: 4px;
+}
+.limit-hint .current { color: var(--purple); font-weight: 600; }
+
+.contact-card {
+  background: var(--card-bg); border-radius: var(--radius);
+  border: 1px solid var(--card-border); padding: 16px;
+  margin-bottom: 12px; transition: transform 0.2s;
+  opacity: 0; transform: translateY(20px);
+}
+.contact-card.visible { opacity: 1; transform: translateY(0); }
+
+.contact-header {
+  display: flex; align-items: center; margin-bottom: 12px;
+}
+.contact-avatar {
+  width: 44px; height: 44px; border-radius: 50%;
+  background: var(--gradient); display: flex; align-items: center; justify-content: center;
+  font-size: 18px; margin-right: 12px; flex-shrink: 0;
+}
+.contact-name { font-size: 16px; font-weight: 600; }
+.contact-relation { font-size: 12px; color: var(--text-hint); margin-top: 2px; }
+.contact-default {
+  margin-left: auto; padding: 4px 10px; border-radius: 12px;
+  background: rgba(179, 158, 235, 0.2); color: var(--purple);
+  font-size: 11px;
+}
+
+.contact-info {
+  display: flex; flex-direction: column; gap: 8px;
+  padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.06);
+}
+.contact-row {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 14px;
+}
+.contact-label { color: var(--text-hint); }
+.contact-value { color: var(--text-primary); }
+.contact-actions {
+  display: flex; gap: 8px; margin-top: 12px;
+}
+.contact-action-btn {
+  flex: 1; padding: 10px; border-radius: var(--radius-sm); border: none;
+  font-size: 13px; cursor: pointer; transition: all 0.2s;
+}
+.contact-action-btn:active { transform: scale(0.95); }
+.contact-action-btn.edit { background: var(--card-bg); color: var(--text-secondary); }
+.contact-action-btn.delete { background: rgba(239, 68, 68, 0.15); color: #EF4444; }
+.contact-action-btn.primary { background: var(--gradient); color: #fff; }
+
+/* 弹窗 */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+  display: none; align-items: center; justify-content: center; z-index: 1000;
+}
+.modal-overlay.active { display: flex; }
+.modal {
+  background: #1e1c2e; border-radius: var(--radius);
+  padding: 24px 20px; width: 85%; max-width: 360px;
+  animation: modalIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+@keyframes modalIn {
+  from { opacity: 0; transform: scale(0.9) translateY(20px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+.modal-title {
+  font-size: 17px; font-weight: 600; margin-bottom: 20px; text-align: center;
+  background: var(--gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+}
+.form-group { margin-bottom: 16px; }
+.form-label { font-size: 13px; color: var(--text-secondary); margin-bottom: 6px; display: block; }
+.form-input {
+  width: 100%; padding: 12px 14px; border-radius: var(--radius-sm);
+  border: 1px solid var(--card-border); background: var(--card-bg);
+  color: var(--text-primary); font-size: 15px; outline: none;
+  transition: border-color 0.25s, box-shadow 0.25s;
+}
+.form-input:focus { border-color: var(--purple); box-shadow: 0 0 0 3px rgba(179, 158, 235, 0.2); }
+.form-input.error { border-color: #EF4444; }
+.error-msg { font-size: 12px; color: #EF4444; margin-top: 4px; display: none; }
+.error-msg.visible { display: block; }
+
+.modal-btns { display: flex; gap: 12px; margin-top: 20px; }
+.modal-btn {
+  flex: 1; padding: 12px; border-radius: var(--radius-sm); border: none;
+  font-size: 14px; font-weight: 600; cursor: pointer; transition: transform 0.2s;
+}
+.modal-btn:active { transform: scale(0.95); }
+.modal-btn-cancel { background: var(--card-bg); color: var(--text-secondary); }
+.modal-btn-confirm { background: var(--gradient); color: #fff; }
+
+/* Toast */
+.toast {
+  position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%) translateY(20px);
+  background: var(--gradient); color: #fff; padding: 10px 24px; border-radius: 24px;
+  font-size: 14px; opacity: 0; pointer-events: none; transition: all 0.3s; z-index: 999;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+::-webkit-scrollbar { display: none; }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <button class="header-back" onclick="goBack()">&#x276E;</button>
+  <div class="header-title">紧急联系人</div>
+  <button class="header-add" onclick="showAddModal()" id="addBtn">+</button>
+</header>
+
+<div class="content">
+  <div class="limit-hint">
+    已设置 <span class="current" id="contactCount">2</span>/3 位紧急联系人
+  </div>
+  <div id="contactList"></div>
+</div>
+
+<!-- 添加/编辑弹窗 -->
+<div class="modal-overlay" id="contactModal">
+  <div class="modal">
+    <div class="modal-title" id="modalTitle">添加紧急联系人</div>
+    <div class="form-group">
+      <label class="form-label">姓名</label>
+      <input class="form-input" type="text" id="nameInput" placeholder="请输入联系人姓名" maxlength="20">
+      <div class="error-msg" id="nameError">请输入姓名</div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">关系</label>
+      <select class="form-input" id="relationInput">
+        <option value="">请选择关系</option>
+        <option value="父亲">父亲</option>
+        <option value="母亲">母亲</option>
+        <option value="配偶">配偶</option>
+        <option value="兄弟">兄弟</option>
+        <option value="姐妹">姐妹</option>
+        <option value="朋友">朋友</option>
+        <option value="其他">其他</option>
+      </select>
+      <div class="error-msg" id="relationError">请选择关系</div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">电话号码</label>
+      <input class="form-input" type="tel" id="phoneInput" placeholder="请输入手机号码" maxlength="11">
+      <div class="error-msg" id="phoneError">请输入有效的手机号码</div>
+    </div>
+    <div class="form-group">
+      <label class="form-label" style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+        <input type="checkbox" id="defaultCheck" style="width:16px;height:16px;accent-color:var(--purple);">
+        设为默认联系人
+      </label>
+    </div>
+    <div class="modal-btns">
+      <button class="modal-btn modal-btn-cancel" onclick="hideModal()">取消</button>
+      <button class="modal-btn modal-btn-confirm" onclick="saveContact()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 删除确认 -->
+<div class="modal-overlay" id="deleteModal">
+  <div class="modal">
+    <div class="modal-title">删除联系人</div>
+    <div style="font-size:14px;color:var(--text-secondary);text-align:center;line-height:1.6;margin-bottom:20px;">
+      确定要删除联系人 <span id="deleteName"></span> 吗？
+    </div>
+    <div class="modal-btns">
+      <button class="modal-btn modal-btn-cancel" onclick="document.getElementById('deleteModal').classList.remove('active')">取消</button>
+      <button class="modal-btn modal-btn-confirm" style="background:#EF4444;" onclick="confirmDelete()">删除</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const avatars = ['👨','👩','👦','👧','👴','👵','🧑','👫','🤝','🦸'];
+let contacts = [
+  { id: 1, name: '张三', relation: '父亲', phone: '138****1234', isDefault: true, avatar: '👨' },
+  { id: 2, name: '李四', relation: '朋友', phone: '159****5678', isDefault: false, avatar: '🧑' },
+];
+let editingId = null;
+let deleteId = null;
+let nextId = 3;
+
+function renderContacts() {
+  const list = document.getElementById('contactList');
+  const count = document.getElementById('contactCount');
+  const addBtn = document.getElementById('addBtn');
+  
+  count.textContent = contacts.length;
+  if (contacts.length >= 3) {
+    addBtn.style.display = 'none';
+  } else {
+    addBtn.style.display = '';
+  }
+
+  if (contacts.length === 0) {
+    list.innerHTML = '<div style="text-align:center;padding:60px 20px;"><div style="font-size:48px;">👥</div><div style="font-size:14px;color:var(--text-hint);margin-top:16px;">暂无紧急联系人<br>点击右上角添加</div></div>';
+    return;
+  }
+
+  list.innerHTML = contacts.map((c, i) => `
+    <div class="contact-card" style="transition-delay: ${i * 0.1}s">
+      <div class="contact-header">
+        <div class="contact-avatar">${c.avatar}</div>
+        <div>
+          <div class="contact-name">${c.name}</div>
+          <div class="contact-relation">${c.relation}</div>
+        </div>
+        ${c.isDefault ? '<div class="contact-default">默认</div>' : ''}
+      </div>
+      <div class="contact-info">
+        <div class="contact-row">
+          <span class="contact-label">电话</span>
+          <span class="contact-value">${c.phone}</span>
+        </div>
+      </div>
+      <div class="contact-actions">
+        <button class="contact-action-btn edit" onclick="showEditModal(${c.id})">编辑</button>
+        ${!c.isDefault ? `<button class="contact-action-btn primary" onclick="setAsDefault(${c.id})">设为默认</button>` : ''}
+        <button class="contact-action-btn delete" onclick="showDeleteModal(${c.id})">删除</button>
+      </div>
+    </div>
+  `).join('');
+
+  requestAnimationFrame(() => {
+    document.querySelectorAll('.contact-card').forEach(card => card.classList.add('visible'));
+  });
+}
+
+function showAddModal() {
+  editingId = null;
+  document.getElementById('modalTitle').textContent = '添加紧急联系人';
+  document.getElementById('nameInput').value = '';
+  document.getElementById('relationInput').value = '';
+  document.getElementById('phoneInput').value = '';
+  document.getElementById('defaultCheck').checked = false;
+  clearErrors();
+  document.getElementById('contactModal').classList.add('active');
+}
+
+function showEditModal(id) {
+  const c = contacts.find(x => x.id === id);
+  if (!c) return;
+  editingId = id;
+  document.getElementById('modalTitle').textContent = '编辑联系人';
+  document.getElementById('nameInput').value = c.name;
+  document.getElementById('relationInput').value = c.relation;
+  document.getElementById('phoneInput').value = c.phone;
+  document.getElementById('defaultCheck').checked = c.isDefault;
+  clearErrors();
+  document.getElementById('contactModal').classList.add('active');
+}
+
+function hideModal() {
+  document.getElementById('contactModal').classList.remove('active');
+}
+
+function clearErrors() {
+  document.querySelectorAll('.error-msg').forEach(e => e.classList.remove('visible'));
+  document.querySelectorAll('.form-input').forEach(e => e.classList.remove('error'));
+}
+
+function validateForm() {
+  clearErrors();
+  let valid = true;
+
+  const name = document.getElementById('nameInput').value.trim();
+  if (!name) {
+    document.getElementById('nameError').classList.add('visible');
+    document.getElementById('nameInput').classList.add('error');
+    valid = false;
+  }
+
+  const relation = document.getElementById('relationInput').value;
+  if (!relation) {
+    document.getElementById('relationError').classList.add('visible');
+    document.getElementById('relationInput').classList.add('error');
+    valid = false;
+  }
+
+  const phone = document.getElementById('phoneInput').value.trim();
+  if (!/^1[3-9]\d{9}$/.test(phone)) {
+    document.getElementById('phoneError').classList.add('visible');
+    document.getElementById('phoneInput').classList.add('error');
+    valid = false;
+  }
+
+  return valid;
+}
+
+function saveContact() {
+  if (!validateForm()) return;
+
+  const name = document.getElementById('nameInput').value.trim();
+  const relation = document.getElementById('relationInput').value;
+  const phone = document.getElementById('phoneInput').value.trim();
+  const isDefault = document.getElementById('defaultCheck').checked;
+
+  if (editingId) {
+    const c = contacts.find(x => x.id === editingId);
+    if (c) {
+      c.name = name;
+      c.relation = relation;
+      c.phone = phone;
+      c.isDefault = isDefault;
+    }
+    showToast('联系人已更新');
+  } else {
+    if (contacts.length >= 3) {
+      showToast('最多只能添加3个联系人');
+      return;
+    }
+    contacts.push({
+      id: nextId++,
+      name,
+      relation,
+      phone,
+      isDefault: contacts.length === 0 ? true : isDefault,
+      avatar: avatars[Math.floor(Math.random() * avatars.length)]
+    });
+    showToast('联系人已添加');
+  }
+
+  hideModal();
+  renderContacts();
+}
+
+function showDeleteModal(id) {
+  deleteId = id;
+  const c = contacts.find(x => x.id === id);
+  document.getElementById('deleteName').textContent = c ? c.name : '';
+  document.getElementById('deleteModal').classList.add('active');
+}
+
+function confirmDelete() {
+  contacts = contacts.filter(c => c.id !== deleteId);
+  document.getElementById('deleteModal').classList.remove('active');
+  renderContacts();
+  showToast('联系人已删除');
+}
+
+function setAsDefault(id) {
+  contacts.forEach(c => c.isDefault = (c.id === id));
+  renderContacts();
+  showToast('已设为默认联系人');
+}
+
+function showToast(msg) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 2000);
+}
+
+function goBack() {
+  if (window.history.length > 1) window.history.back();
+  else window.location.href = 'index.html';
+}
+
+renderContacts();
+</script>
+</body>
+</html>

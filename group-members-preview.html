@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>群成员列表 - M09 Preview</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  background: #1E1B38;
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+}
+.app-container {
+  width: 100%;
+  min-height: 100vh;
+  background: #1E1B38;
+  position: relative;
+  overflow-x: hidden;
+}
+
+/* ========== Navigation Bar (简化) ========== */
+.nav-bar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: #1E1B38;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.nav-back-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255,255,255,0.25);
+  color: #fff;
+  font-size: 18px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 200ms;
+  flex-shrink: 0;
+}
+.nav-back-btn:hover { background: rgba(255,255,255,0.35); }
+.nav-back-btn:active { transform: scale(0.92); }
+.nav-title {
+  flex: 1;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 600;
+  color: #fff;
+  letter-spacing: 0.5px;
+}
+.nav-placeholder { width: 36px; }
+
+/* ========== Member List Area ========== */
+.member-area {
+  overflow-y: auto;
+  height: calc(100vh - 56px - 70px);
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 20px;
+  position: relative;
+  z-index: 10;
+}
+
+/* Member Card (简化) */
+.member-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 20px;
+  margin: 6px 14px;
+  cursor: pointer;
+  transition: background 200ms ease-out;
+  position: relative;
+  border-radius: 14px;
+  background: rgba(255,255,255,0.05);
+}
+.member-card:hover {
+  background: rgba(255,255,255,0.08);
+}
+.member-card:active { transform: scale(0.98); }
+.member-avatar {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 2px solid rgba(179,158,235,0.25);
+  position: relative;
+}
+.member-avatar-placeholder {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  border: 2px solid rgba(179,158,235,0.25);
+}
+.member-info {
+  flex: 1;
+  min-width: 0;
+}
+.member-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.member-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: #fff;
+}
+.role-badge-owner {
+  font-size: 10px;
+  font-weight: 700;
+  color: #FFD700;
+  background: rgba(255,215,0,0.1);
+  padding: 2px 8px;
+  border-radius: 8px;
+  letter-spacing: 0.5px;
+}
+.role-badge-admin {
+  font-size: 10px;
+  font-weight: 700;
+  color: #64B5F6;
+  background: rgba(100,181,246,0.1);
+  padding: 2px 8px;
+  border-radius: 8px;
+  letter-spacing: 0.5px;
+}
+.member-role-text {
+  font-size: 12px;
+  color: rgba(255,255,255,0.35);
+  margin-top: 3px;
+}
+.friend-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  color: #34C759;
+  background: rgba(52,199,89,0.12);
+  padding: 3px 10px;
+  border-radius: 10px;
+  margin-top: 4px;
+  cursor: pointer;
+  transition: all 200ms ease-out;
+  border: 1px solid rgba(52,199,89,0.2);
+  width: fit-content;
+}
+.friend-tag i { flex-shrink: 0; }
+.friend-tag:hover {
+  background: rgba(52,199,89,0.2);
+  transform: scale(1.05);
+}
+.friend-tag:active { transform: scale(0.95); }
+
+/* @ Button (简化) */
+.btn-at {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: none;
+  background: #B39EEB;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: all 200ms ease-out;
+}
+.btn-at:hover { opacity: 0.85; }
+.btn-at:active { transform: scale(0.92); }
+
+/* @ Animation */
+@keyframes atPop {
+  0% { transform: scale(0.7); opacity: 0; }
+  60% { transform: scale(1.15); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.at-pop-anim { animation: atPop 300ms ease-out forwards; }
+
+/* Divider */
+.member-divider {
+  height: 1px;
+  background: rgba(255,255,255,0.04);
+  margin: 0 28px;
+}
+
+/* ========== Fixed Footer (简化) ========== */
+.footer-fixed {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  width: 100%;
+  z-index: 99;
+  background: #1E1B38;
+  border-top: 1px solid rgba(255,255,255,0.08);
+  padding: 16px 20px;
+  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+}
+.btn-exit-group {
+  width: 100%;
+  padding: 14px;
+  border-radius: 14px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1.5px solid rgba(255,59,48,0.4);
+  background: rgba(255,59,48,0.08);
+  color: #FF3B30;
+  transition: all 200ms ease-out;
+  letter-spacing: 0.5px;
+}
+.btn-exit-group:hover {
+  background: rgba(255,59,48,0.15);
+  border-color: rgba(255,59,48,0.6);
+}
+.btn-exit-group:active { transform: scale(0.97); }
+
+/* ========== Confirm Modal ========== */
+.modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.55);
+  z-index: 999;
+  align-items: center;
+  justify-content: center;
+  animation: fadeIn 200ms ease-out;
+}
+.modal-overlay.visible { display: flex; }
+.modal-overlay.fade-out { animation: fadeOut 200ms ease-out forwards; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fadeOut { from { opacity: 1; } to { opacity: 0; } }
+.modal-dialog {
+  background: #2D2A4A;
+  border-radius: 16px;
+  padding: 28px 24px 22px;
+  width: 300px;
+  text-align: center;
+  animation: modalIn 220ms ease-out;
+  border: 1px solid rgba(255,255,255,0.08);
+}
+@keyframes modalIn { from { transform: scale(0.92) translateY(10px); opacity: 0; } to { transform: scale(1) translateY(0); opacity: 1; } }
+.modal-icon { font-size: 36px; margin-bottom: 12px; }
+.modal-title { font-size: 16px; font-weight: 600; color: #fff; margin-bottom: 8px; }
+.modal-desc { font-size: 13px; color: rgba(255,255,255,0.45); margin-bottom: 24px; line-height: 1.6; }
+.modal-buttons { display: flex; gap: 12px; justify-content: center; }
+.modal-btn {
+  padding: 9px 26px;
+  border-radius: 22px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  transition: all 200ms;
+}
+.modal-btn-cancel { background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.7); }
+.modal-btn-cancel:hover { background: rgba(255,255,255,0.12); }
+.modal-btn-confirm { background: #FF3B30; color: #fff; }
+.modal-btn-confirm:hover { background: #E53329; }
+.modal-btn:active { transform: scale(0.95); }
+
+/* ========== Toast ========== */
+.toast {
+  position: fixed;
+  top: 80px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-20px);
+  background: rgba(0,0,0,0.78);
+  color: #fff;
+  padding: 10px 22px;
+  border-radius: 10px;
+  font-size: 13px;
+  z-index: 1100;
+  opacity: 0;
+  transition: all 300ms ease;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.toast.at-toast { background: linear-gradient(135deg, #B39EEB 0%, #F1A7C5 100%); }
+
+/* ========== Bottom Navigation Bar ========== */
+.bottom-nav{position:fixed;bottom:0;left:0;right:0;z-index:1000;background:#1E1B38;border-top:1px solid rgba(255,255,255,0.08);padding:12px 16px 24px;border-radius:16px 16px 0 0}
+.nav-items{display:flex;align-items:center;justify-content:space-around}
+.nav-item{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 16px;background:none;border:none;cursor:pointer;transition:all 200ms ease}
+.nav-item:active{transform:scale(0.9)}
+.nav-icon-wrapper{position:relative}
+.nav-icon{width:24px;height:24px;color:rgba(255,255,255,0.5);transition:color 200ms ease}
+.nav-item.active .nav-icon{color:#B39EEB}
+.nav-badge{position:absolute;top:-4px;right:-4px;width:16px;height:16px;background:#F1A7C5;border-radius:50%;font-size:10px;font-weight:700;color:#fff;display:flex;align-items:center;justify-content:center;line-height:1}
+.nav-label{font-size:10px;font-weight:500;color:rgba(255,255,255,0.5);transition:color 200ms ease}
+.nav-item.active .nav-label{color:#fff}
+.nav-indicator{position:absolute;bottom:-4px;left:50%;transform:translateX(-50%);width:4px;height:4px;border-radius:50%;background:#B39EEB}
+.app-container{padding-bottom:80px!important}
+</style>
+</head>
+<body>
+<div class="app-container">
+
+  <!-- Navigation Bar -->
+  <div class="nav-bar">
+    <button class="nav-back-btn" onclick="window.location.href='chat-detail-preview.html'"><i data-lucide="arrow-left" style="width:20px;height:20px;color:#fff"></i></button>
+    <div class="nav-title">徒步活动群 (8人)</div>
+    <div class="nav-placeholder"></div>
+  </div>
+
+  <!-- Member List -->
+  <div class="member-area" id="memberArea"></div>
+
+  <!-- Fixed Footer -->
+  <div class="footer-fixed">
+    <button class="btn-exit-group" id="btnExitGroup">退出群聊</button>
+  </div>
+
+  <!-- Exit Group Confirm Modal -->
+  <div class="modal-overlay" id="exitModal">
+    <div class="modal-dialog">
+      <div class="modal-icon"><i data-lucide="alert-triangle" style="width:36px;height:36px"></i></div>
+      <div class="modal-title">确定退出群聊？</div>
+      <div class="modal-desc">退出后将无法查看群消息，群聊中的历史记录将不再可见。</div>
+      <div class="modal-buttons">
+        <button class="modal-btn modal-btn-cancel" id="exitCancel">取消</button>
+        <button class="modal-btn modal-btn-confirm" id="exitConfirm">确认退出</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <!-- ========== Bottom Navigation Bar ========== -->
+  <nav class="bottom-nav" id="bottomNav">
+    <div class="nav-items">
+      <button class="nav-item" data-nav="home" onclick="handleBottomNav('home')">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        <span class="nav-label">首页</span>
+      </button>
+      <button class="nav-item" data-nav="community" onclick="handleBottomNav('community')">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg>
+        <span class="nav-label">社友圈</span>
+      </button>
+      <button class="nav-item active" data-nav="message" onclick="handleBottomNav('message')">
+        <div class="nav-icon-wrapper">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span class="nav-badge">1</span>
+        </div>
+        <span class="nav-label">消息</span>
+        <div class="nav-indicator"></div>
+      </button>
+      <button class="nav-item" data-nav="profile" onclick="handleBottomNav('profile')">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        <span class="nav-label">我的</span>
+      </button>
+    </div>
+  </nav>
+</div>
+
+<script>
+// ==================== Data ====================
+const members = [
+  { id: 1, name: '小明', avatarColor: '#B39EEB', role: 'owner', isFriend: false },
+  { id: 2, name: '阿杰', avatarColor: '#F1A7C5', role: 'member', isFriend: true },
+  { id: 3, name: '小红', avatarColor: '#6EC6FF', role: 'admin', isFriend: true },
+  { id: 4, name: '小李', avatarColor: '#81D4FA', role: 'member', isFriend: false },
+  { id: 5, name: '小王', avatarColor: '#A5D6A7', role: 'member', isFriend: true },
+  { id: 6, name: '小张', avatarColor: '#FFCC80', role: 'member', isFriend: false },
+  { id: 7, name: '小刘', avatarColor: '#CE93D8', role: 'member', isFriend: true },
+  { id: 8, name: '小陈', avatarColor: '#90CAF9', role: 'member', isFriend: false },
+];
+
+// ==================== Render ====================
+function renderMembers() {
+  const area = document.getElementById('memberArea');
+  let html = '';
+
+  members.forEach((m, idx) => {
+    const roleBadge = m.role === 'owner'
+      ? '<span class="role-badge-owner">组织者</span>'
+      : m.role === 'admin'
+        ? '<span class="role-badge-admin">管理员</span>'
+        : '';
+    const roleText = m.role === 'owner' ? '群主' : m.role === 'admin' ? '管理员' : '';
+
+    const friendTag = m.isFriend
+      ? `<div class="friend-tag" onclick="event.stopPropagation(); handleChatPrivate('${m.name}')"><i data-lucide="user" style="width:13px;height:13px"></i> 好友</div>`
+      : '';
+
+    html += `
+      <div class="member-card" data-id="${m.id}">
+        <div class="member-avatar-placeholder" style="background:${m.avatarColor}">${m.name[0]}</div>
+        <div class="member-info">
+          <div class="member-header">
+            <span class="member-name">${m.name}</span>${roleBadge}
+          </div>
+          ${roleText ? `<div class="member-role-text">${roleText}</div>` : ''}
+          ${friendTag}
+        </div>
+        <button class="btn-at" onclick="event.stopPropagation(); handleAtMember('${m.name}', this)">@</button>
+      </div>
+      ${idx < members.length - 1 ? '<div class="member-divider"></div>' : ''}`;
+  });
+
+  area.innerHTML = html;
+}
+
+// ==================== Actions ====================
+function handleAtMember(name, btnEl) {
+  btnEl.classList.remove('at-pop-anim');
+  void btnEl.offsetWidth;
+  btnEl.classList.add('at-pop-anim');
+
+  showToast(`已@ ${name}`, true);
+
+  setTimeout(() => {
+    btnEl.classList.remove('at-pop-anim');
+  }, 350);
+}
+
+function handleChatPrivate(name) {
+  showToast(`正在与 ${name} 私聊...`);
+}
+
+function showToast(msg, isAt) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.className = 'toast show' + (isAt ? ' at-toast' : '');
+  clearTimeout(toast._timer);
+  toast._timer = setTimeout(() => toast.classList.remove('show', 'at-toast'), 1800);
+}
+
+// ==================== Exit Group Modal ====================
+const exitModal = document.getElementById('exitModal');
+document.getElementById('btnExitGroup').addEventListener('click', () => {
+  exitModal.classList.add('visible');
+  exitModal.classList.remove('fade-out');
+});
+document.getElementById('exitCancel').addEventListener('click', closeExitModal);
+document.getElementById('exitConfirm').addEventListener('click', () => {
+  closeExitModal();
+  showToast('已退出群聊');
+});
+exitModal.addEventListener('click', e => {
+  if (e.target === exitModal) closeExitModal();
+});
+
+function closeExitModal() {
+  exitModal.classList.add('fade-out');
+  setTimeout(() => {
+    exitModal.classList.remove('visible', 'fade-out');
+  }, 200);
+}
+
+// ==================== Init ====================
+window.addEventListener('load', renderMembers);
+
+// ==================== Bottom Navigation ====================
+function handleBottomNav(navId) {
+  const routeMap = { 'home': 'home-preview.html', 'community': 'community-preview.html', 'message': 'message-center-preview.html', 'profile': 'encounter-user-profile-preview.html' };
+  document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
+  const activeItem = document.querySelector(`.nav-item[data-nav="${navId}"]`);
+  if (activeItem) activeItem.classList.add('active');
+  const targetRoute = routeMap[navId];
+  if (targetRoute && navId !== 'message') window.location.href = targetRoute;
+}
+</script>
+</body>
+</html>

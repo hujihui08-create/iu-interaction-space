@@ -1,0 +1,1118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>IU 交互空间 - 完整流程演示</title>
+    
+    <!-- PWA Meta Tags -->
+    <meta name="theme-color" content="#1E1B38">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="IU 空间">
+    <link rel="manifest" href="./manifest.json">
+    <link rel="apple-touch-icon" href="./assets/local-images/pwa-icon-192.png">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+        
+        * {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            margin: 0;
+            padding: 0;
+            background: #1E1B38;
+            color: white;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .container {
+            max-width: 420px;
+            margin: 0 auto;
+            padding: 40px 20px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        .header h1 {
+            font-size: 28px;
+            font-weight: 800;
+            background: linear-gradient(135deg, #B39EEB, #F1A7C5);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 8px;
+        }
+
+        .header p {
+            color: rgba(255, 255, 255, 0.5);
+            font-size: 14px;
+        }
+
+        .flow-diagram {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 24px;
+            padding: 24px;
+            margin-bottom: 32px;
+        }
+
+        .flow-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: rgba(255, 255, 255, 0.8);
+        }
+
+        .flow-step {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 12px;
+            padding: 12px;
+            background: rgba(255, 255, 255, 0.02);
+            border-radius: 12px;
+            transition: all 0.3s ease;
+        }
+
+        .flow-step:hover {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .flow-step:last-child {
+            margin-bottom: 0;
+        }
+
+        .step-number {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #B39EEB, #F1A7C5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: 700;
+            flex-shrink: 0;
+        }
+
+        .step-content {
+            flex: 1;
+        }
+
+        .step-name {
+            font-size: 14px;
+            font-weight: 500;
+            color: white;
+            margin-bottom: 2px;
+        }
+
+        .step-desc {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.4);
+        }
+
+        .arrow {
+            text-align: center;
+            color: rgba(255, 255, 255, 0.2);
+            font-size: 20px;
+            margin: -6px 0;
+            padding-left: 40px;
+        }
+
+        .section {
+            margin-bottom: 32px;
+        }
+
+        .section-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: rgba(255, 255, 255, 0.6);
+            margin-bottom: 16px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .page-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
+
+        .page-card {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 16px;
+            padding: 16px;
+            text-decoration: none;
+            color: white;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .page-card:hover {
+            background: rgba(255, 255, 255, 0.06);
+            border-color: rgba(179, 158, 235, 0.3);
+            transform: translateY(-2px);
+        }
+
+        .page-card.primary {
+            background: linear-gradient(135deg, rgba(179, 158, 235, 0.15), rgba(241, 167, 197, 0.15));
+            border-color: rgba(179, 158, 235, 0.3);
+        }
+
+        .page-card.primary:hover {
+            background: linear-gradient(135deg, rgba(179, 158, 235, 0.25), rgba(241, 167, 197, 0.25));
+        }
+
+        .page-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.05);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 12px;
+            font-size: 20px;
+        }
+
+        .page-card.primary .page-icon {
+            background: linear-gradient(135deg, #B39EEB, #F1A7C5);
+        }
+
+        .page-name {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .page-status {
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.4);
+        }
+
+        .page-status.completed {
+            color: #22D59C;
+        }
+
+        .start-btn {
+            display: block;
+            width: 100%;
+            padding: 16px;
+            background: linear-gradient(135deg, #B39EEB, #F1A7C5);
+            border: none;
+            border-radius: 16px;
+            color: white;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            text-align: center;
+        }
+
+        .start-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 32px rgba(179, 158, 235, 0.4);
+        }
+
+        .info-box {
+            background: rgba(34, 213, 156, 0.1);
+            border: 1px solid rgba(34, 213, 156, 0.2);
+            border-radius: 12px;
+            padding: 16px;
+            margin-top: 24px;
+        }
+
+        .info-box h3 {
+            font-size: 14px;
+            font-weight: 600;
+            color: #22D59C;
+            margin-bottom: 8px;
+        }
+
+        .info-box p {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.6);
+            line-height: 1.6;
+        }
+
+        .feature-list {
+            list-style: none;
+            margin-top: 12px;
+        }
+
+        .feature-list li {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.5);
+            padding: 4px 0;
+            padding-left: 16px;
+            position: relative;
+        }
+
+        .feature-list li::before {
+            content: "✓";
+            position: absolute;
+            left: 0;
+            color: #22D59C;
+        }
+
+        /* M09 Secondary Feature Card Styles */
+        .feature-card {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 16px;
+            padding: 20px;
+            margin-top: 12px;
+        }
+
+        .feature-card.secondary {
+            background: rgba(255,255,255,0.03);
+            border-left: 3px solid rgba(179,158,235,0.3);
+        }
+
+        .feature-card.secondary h4 {
+            color: rgba(255,255,255,0.7);
+            font-size: 14px;
+            margin-bottom: 12px;
+            font-weight: 600;
+        }
+
+        .feature-card.secondary .feature-list {
+            margin-top: 0;
+        }
+
+        .feature-card.secondary .feature-list li {
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.6);
+            padding: 8px 0;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .feature-card.secondary .feature-list li::before {
+            display: none;
+        }
+
+        .feature-card.secondary .feature-list li a {
+            color: #B39EEB;
+            text-decoration: none;
+            font-weight: 500;
+            transition: color 0.2s ease;
+        }
+
+        .feature-card.secondary .feature-list li a:hover {
+            color: #D4C5F5;
+        }
+
+        .feature-card.secondary .feature-list li span {
+            font-size: 11px;
+            color: rgba(255,255,255,0.4);
+            padding-left: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>IU交互空间</h1>
+            <p>模块间关联与页面连接演示</p>
+        </div>
+
+        <div class="flow-diagram">
+            <div class="flow-title">📱 完整用户流程</div>
+            
+            <div class="flow-step">
+                <div class="step-number">1</div>
+                <div class="step-content">
+                    <div class="step-name">登录页面</div>
+                    <div class="step-desc">验证码/密码登录、第三方登录</div>
+                </div>
+            </div>
+            <div class="arrow">↓</div>
+            
+            <div class="flow-step">
+                <div class="step-number">2</div>
+                <div class="step-content">
+                    <div class="step-name">首次引导</div>
+                    <div class="step-desc">4页功能介绍轮播</div>
+                </div>
+            </div>
+            <div class="arrow">↓</div>
+            
+            <div class="flow-step">
+                <div class="step-number">3</div>
+                <div class="step-content">
+                    <div class="step-name">完善资料</div>
+                    <div class="step-desc">头像、昵称、性别、生日、兴趣标签</div>
+                </div>
+            </div>
+            <div class="arrow">↓</div>
+            
+            <div class="flow-step">
+                <div class="step-number">4</div>
+                <div class="step-content">
+                    <div class="step-name">首页</div>
+                    <div class="step-desc">功能卡片、社交空间、底部导航</div>
+                </div>
+            </div>
+            <div class="arrow">↓</div>
+
+            <div class="flow-step">
+                <div class="step-number">5</div>
+                <div class="step-content">
+                    <div class="step-name">社交空间</div>
+                    <div class="step-desc">地图选点、活动发布、搭搭创建、迹遇打卡</div>
+                </div>
+            </div>
+            <div class="arrow">↓</div>
+
+            <div class="flow-step">
+                <div class="step-number">6</div>
+                <div class="step-content">
+                    <div class="step-name">附近发现</div>
+                    <div class="step-desc">位置搜索、结果筛选</div>
+                </div>
+            </div>
+            <div class="arrow">↓</div>
+
+            <div class="flow-step">
+                <div class="step-number">7</div>
+                <div class="step-content">
+                    <div class="step-name">兴趣匹配</div>
+                    <div class="step-desc">歌曲/电影/条件匹配、迹遇邂逅动态</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <div class="section-title">核心页面</div>
+            <div class="page-grid">
+                <a href="login-preview.html" class="page-card primary">
+                    <div class="page-icon">🔐</div>
+                    <div class="page-name">登录页</div>
+                    <div class="page-status completed">已完成</div>
+                </a>
+                <a href="onboarding-preview.html" class="page-card primary">
+                    <div class="page-icon">📖</div>
+                    <div class="page-name">引导页</div>
+                    <div class="page-status completed">已完成</div>
+                </a>
+                <a href="profile-setup-preview.html" class="page-card primary">
+                    <div class="page-icon">👤</div>
+                    <div class="page-name">完善资料</div>
+                    <div class="page-status completed">已完成</div>
+                </a>
+                <a href="home-preview.html" class="page-card primary">
+                    <div class="page-icon">🏠</div>
+                    <div class="page-name">首页</div>
+                    <div class="page-status completed">已完成</div>
+                </a>
+            </div>
+        </div>
+
+        <div class="section">
+            <div class="section-title">其他页面</div>
+            <div class="page-grid">
+                <a href="forgot-password-preview.html" class="page-card">
+                    <div class="page-icon">🔑</div>
+                    <div class="page-name">密码找回</div>
+                    <div class="page-status">已连接</div>
+                </a>
+                <a href="phone-bind-preview.html" class="page-card">
+                    <div class="page-icon">📱</div>
+                    <div class="page-name">手机号绑定</div>
+                    <div class="page-status">已连接</div>
+                </a>
+                <a href="other-user-profile-preview.html" class="page-card">
+                    <div class="page-icon">🔗</div>
+                    <div class="page-name">他人资料页(全局统一)</div>
+                    <div class="page-status">⭐ M03/M04/M05/M06共享</div>
+                </a>
+                <a href="encounter-user-profile-preview.html" class="page-card">
+                    <div class="page-icon">👤</div>
+                    <div class="page-name">迹遇用户资料</div>
+                    <div class="page-status">兼容旧版</div>
+                </a>
+                <a href="personal-center-preview.html" class="page-card primary">
+                    <div class="page-icon">👤</div>
+                    <div class="page-name">我的(个人中心)</div>
+                    <div class="page-status">底部Tab第4个</div>
+                </a>
+                <a href="profile-edit-preview.html" class="page-card">
+                    <div class="page-icon">✏️</div>
+                    <div class="page-name">个人资料编辑</div>
+                    <div class="page-status">M10</div>
+                </a>
+                <a href="settings-preview.html" class="page-card">
+                    <div class="page-icon">⚙️</div>
+                    <div class="page-name">设置</div>
+                    <div class="page-status">M10</div>
+                </a>
+                <a href="friend-list-preview.html" class="page-card">
+                    <div class="page-icon">👥</div>
+                    <div class="page-name">好友管理</div>
+                    <div class="page-status">M10</div>
+                </a>
+                <a href="follow-list-preview.html" class="page-card">
+                    <div class="page-icon">❤️</div>
+                    <div class="page-name">关注/粉丝</div>
+                    <div class="page-status">M10</div>
+                </a>
+                <a href="visitor-record-preview.html" class="page-card">
+                    <div class="page-icon">👁️</div>
+                    <div class="page-name">访客记录</div>
+                    <div class="page-status">M10</div>
+                </a>
+                <a href="recharge-preview.html" class="page-card primary">
+                    <div class="page-icon">💰</div>
+                    <div class="page-name">充值功能</div>
+                    <div class="page-status">M10/M07关联</div>
+                </a>
+                <a href="sos-preview.html" class="page-card">
+                    <div class="page-icon">🚨</div>
+                    <div class="page-name">一键报警</div>
+                    <div class="page-status">M10</div>
+                </a>
+                <a href="emergency-contact-preview.html" class="page-card">
+                    <div class="page-icon">📞</div>
+                    <div class="page-name">紧急联系人</div>
+                    <div class="page-status">M10</div>
+                </a>
+                <a href="gift-record-preview.html" class="page-card">
+                    <div class="page-icon">🎁</div>
+                    <div class="page-name">收赠记录</div>
+                    <div class="page-status">M10/M11关联</div>
+                </a>
+                <a href="customer-service-preview.html" class="page-card">
+                    <div class="page-icon">🎧</div>
+                    <div class="page-name">在线客服</div>
+                    <div class="page-status">M10</div>
+                </a>
+                <a href="address-manage-preview.html" class="page-card">
+                    <div class="page-icon">📍</div>
+                    <div class="page-name">收货地址管理</div>
+                    <div class="page-status">M10</div>
+                </a>
+                <a href="note-paper-preview.html" class="page-card">
+                    <div class="page-icon">📝</div>
+                    <div class="page-name">传纸条</div>
+                    <div class="page-status">M10</div>
+                </a>
+                <a href="account-delete-preview.html" class="page-card">
+                    <div class="page-icon">🗑️</div>
+                    <div class="page-name">账号注销</div>
+                    <div class="page-status">已连接</div>
+                </a>
+                <a href="message-center-preview.html" class="page-card">
+                    <div class="page-icon">💬</div>
+                    <div class="page-name">消息中心</div>
+                    <div class="page-status">已连接</div>
+                </a>
+            </div>
+        </div>
+
+        <!-- 🗺️ 社交空间模块 (7个) -->
+        <div class="section">
+            <div class="section-title">🗺️ 社交空间模块</div>
+            <div class="page-grid">
+                <a href="social-space-preview.html" class="page-card primary">
+                    <div class="page-icon">🗺️</div>
+                    <div class="page-name">社交空间主页</div>
+                    <div class="page-status completed">地图+列表</div>
+                </a>
+                <a href="social-space-nav-preview.html" class="page-card">
+                    <div class="page-icon">🧭</div>
+                    <div class="page-name">空间导航</div>
+                    <div class="page-status">底部Tab</div>
+                </a>
+                <a href="social-space-map-preview.html" class="page-card">
+                    <div class="page-icon">📍</div>
+                    <div class="page-name">地图选点</div>
+                    <div class="page-status">选址定位</div>
+                </a>
+                <a href="social-space-detail-preview.html" class="page-card">
+                    <div class="page-icon">📋</div>
+                    <div class="page-name">详情页</div>
+                    <div class="page-status">活动详情</div>
+                </a>
+                <a href="social-space-dada-publish-preview.html" class="page-card">
+                    <div class="page-icon">✏️</div>
+                    <div class="page-name">发布搭搭</div>
+                    <div class="page-status">搭搭创建</div>
+                </a>
+                <a href="social-space-activity-publish-preview.html" class="page-card">
+                    <div class="page-icon">📝</div>
+                    <div class="page-name">发布活动</div>
+                    <div class="page-status">活动创建</div>
+                </a>
+                <a href="social-space-checkin-preview.html" class="page-card">
+                    <div class="page-icon">📸</div>
+                    <div class="page-name">迹遇打卡</div>
+                    <div class="page-status">打卡发布</div>
+                </a>
+                <a href="social-space-payment-preview.html" class="page-card primary">
+                    <div class="page-icon">💳</div>
+                    <div class="page-name">报名支付</div>
+                    <div class="page-status completed">积分支付</div>
+                </a>
+            </div>
+        </div>
+
+        <!-- 🔍 附近发现模块 (3个) -->
+        <div class="section">
+            <div class="section-title">🔍 附近发现模块</div>
+            <div class="page-grid">
+                <a href="nearby-preview.html" class="page-card primary">
+                    <div class="page-icon">🌍</div>
+                    <div class="page-name">附近发现</div>
+                    <div class="page-status completed">主页</div>
+                </a>
+                <a href="nearby-search-preview.html" class="page-card">
+                    <div class="page-icon">🔍</div>
+                    <div class="page-name">附近搜索</div>
+                    <div class="page-status">搜索页</div>
+                </a>
+                <a href="nearby-result-preview.html" class="page-card">
+                    <div class="page-icon">📊</div>
+                    <div class="page-name">搜索结果</div>
+                    <div class="page-status">结果列表</div>
+                </a>
+            </div>
+        </div>
+
+        <!-- 💔 烦恼粉碎机模块 (1个) -->
+        <div class="section">
+            <div class="section-title">💔 烦恼粉碎机</div>
+            <div class="page-grid">
+                <a href="worry-crusher-preview.html" class="page-card primary">
+                    <div class="page-icon">💔</div>
+                    <div class="page-name">烦恼粉碎机</div>
+                    <div class="page-status completed">主页</div>
+                </a>
+            </div>
+        </div>
+
+        <!-- 🎵 歌曲匹配模块 (2个) -->
+        <div class="section">
+            <div class="section-title">🎵 歌曲匹配</div>
+            <div class="page-grid">
+                <a href="song-match-search-preview.html" class="page-card primary">
+                    <div class="page-icon">🎵</div>
+                    <div class="page-name">歌曲搜索</div>
+                    <div class="page-status completed">搜索页</div>
+                </a>
+                <a href="song-match-result-preview.html" class="page-card">
+                    <div class="page-icon">🎶</div>
+                    <div class="page-name">匹配结果</div>
+                    <div class="page-status">结果列表</div>
+                </a>
+            </div>
+        </div>
+
+        <!-- 🎬 电影台词模块 (2个) -->
+        <div class="section">
+            <div class="section-title">🎬 电影台词</div>
+            <div class="page-grid">
+                <a href="movie-quote-search-preview.html" class="page-card primary">
+                    <div class="page-icon">🎬</div>
+                    <div class="page-name">台词搜索</div>
+                    <div class="page-status completed">搜索页</div>
+                </a>
+                <a href="movie-quote-result-preview.html" class="page-card">
+                    <div class="page-icon">📽️</div>
+                    <div class="page-name">台词结果</div>
+                    <div class="page-status">结果列表</div>
+                </a>
+            </div>
+        </div>
+
+        <!-- 💫 迹遇(邂逅)模块 (5个) -->
+        <div class="section">
+            <div class="section-title">💫 迹遇(邂逅)</div>
+            <div class="page-grid">
+                <a href="encounter-preview.html" class="page-card primary">
+                    <div class="page-icon">💫</div>
+                    <div class="page-name">迹遇主页</div>
+                    <div class="page-status completed">首页</div>
+                </a>
+                <a href="encounter-feed-preview.html" class="page-card">
+                    <div class="page-icon">📰</div>
+                    <div class="page-name">迹遇动态</div>
+                    <div class="page-status">动态流</div>
+                </a>
+                <a href="encounter-checkin-preview.html" class="page-card">
+                    <div class="page-icon">✨</div>
+                    <div class="page-name">迹遇打卡</div>
+                    <div class="page-status">打卡页</div>
+                </a>
+                <a href="encounter-user-profile-preview.html" class="page-card">
+                    <div class="page-icon">👤</div>
+                    <div class="page-name">迹遇用户资料</div>
+                    <div class="page-status">个人页</div>
+                </a>
+                <a href="encounter-map-picker-preview.html" class="page-card">
+                    <div class="page-icon">🗺️</div>
+                    <div class="page-name">迹遇地图选点</div>
+                    <div class="page-status">选址</div>
+                </a>
+            </div>
+        </div>
+
+        <!-- ⚖️ 条件匹配模块 (2个) -->
+        <div class="section">
+            <div class="section-title">⚖️ 条件匹配</div>
+            <div class="page-grid">
+                <a href="condition-match-search-preview.html" class="page-card primary">
+                    <div class="page-icon">⚖️</div>
+                    <div class="page-name">条件搜索</div>
+                    <div class="page-status completed">搜索页</div>
+                </a>
+                <a href="condition-match-result-preview.html" class="page-card">
+                    <div class="page-icon">🎯</div>
+                    <div class="page-name">条件结果</div>
+                    <div class="page-status">结果列表</div>
+                </a>
+            </div>
+        </div>
+
+        <!-- ⚙️ 设置与弹窗模块 (2个) -->
+        <div class="section">
+            <div class="section-title">⚙️ 设置与弹窗</div>
+            <div class="page-grid">
+                <a href="permission-modal-preview.html" class="page-card primary">
+                    <div class="page-icon">🔐</div>
+                    <div class="page-name">权限说明</div>
+                    <div class="page-status completed">弹窗</div>
+                </a>
+                <a href="agreement-modal-preview.html" class="page-card">
+                    <div class="page-icon">📜</div>
+                    <div class="page-name">用户协议</div>
+                    <div class="page-status">协议页</div>
+                </a>
+            </div>
+        </div>
+
+        <div class="section">
+            <div class="section-title">📋 M08 状态管理与打卡模块</div>
+            <div class="page-grid">
+                <a href="social-space-records-preview.html" class="page-card primary">
+                    <div class="page-icon">📝</div>
+                    <div class="page-name">相关记录</div>
+                    <div class="page-status completed">三Tab列表</div>
+                </a>
+                <a href="social-space-checkin-v3-preview.html" class="page-card primary">
+                    <div class="page-icon">📍</div>
+                    <div class="page-name">V3打卡</div>
+                    <div class="page-status completed">GPS定位验证</div>
+                </a>
+                <a href="social-space-group-manage-preview.html" class="page-card primary">
+                    <div class="page-icon">💬</div>
+                    <div class="page-name">群聊管理</div>
+                    <div class="page-status completed">成员+规则</div>
+                </a>
+                <a href="social-space-qr-checkin-preview.html" class="page-card">
+                    <div class="page-icon">📱</div>
+                    <div class="page-name">二维码打卡</div>
+                    <div class="page-status completed">扫码验证</div>
+                </a>
+                <a href="social-space-gps-guide-preview.html" class="page-card">
+                    <div class="page-icon">🛰️</div>
+                    <div class="page-name">GPS引导</div>
+                    <div class="page-status completed">精度引导</div>
+                </a>
+                <a href="social-space-refund-preview.html" class="page-card">
+                    <div class="page-icon">💰</div>
+                    <div class="page-name">退款申请</div>
+                    <div class="page-status completed">退款流程</div>
+                </a>
+                <a href="social-space-group-add-member-preview.html" class="page-card">
+                    <div class="page-icon">👥</div>
+                    <div class="page-name">添加成员</div>
+                    <div class="page-status">子页面</div>
+                </a>
+                <a href="social-space-group-announcement-preview.html" class="page-card">
+                    <div class="page-icon">📢</div>
+                    <div class="page-name">群公告</div>
+                    <div class="page-status">子页面</div>
+                </a>
+                <a href="social-space-group-rules-preview.html" class="page-card">
+                    <div class="page-icon">📋</div>
+                    <div class="page-name">群规则</div>
+                    <div class="page-status">子页面</div>
+                </a>
+                <a href="social-space-group-members-preview.html" class="page-card">
+                    <div class="page-icon">👤</div>
+                    <div class="page-name">群成员列表</div>
+                    <div class="page-status">子页面</div>
+                </a>
+            </div>
+        </div>
+
+        <!-- 💬 消息中心模块 (M09) -->
+        <div class="section">
+            <div class="section-title">💬 消息中心模块(M09)</div>
+            <div class="page-grid">
+                <a href="message-center-preview.html" class="page-card primary">
+                    <div class="page-icon">💬</div>
+                    <div class="page-name">消息列表主页</div>
+                    <div class="page-status completed">5类Tab+搜索+左滑</div>
+                </a>
+                <a href="chat-detail-preview.html" class="page-card primary">
+                    <div class="page-icon">💭</div>
+                    <div class="page-name">聊天详情页</div>
+                    <div class="page-status completed">7种消息类型+长按菜单</div>
+                </a>
+                <a href="system-message-preview.html" class="page-card primary">
+                    <div class="page-icon">🔔</div>
+                    <div class="page-name">系统消息详情</div>
+                    <div class="page-status completed">6种类型+全部已读</div>
+                </a>
+                <a href="friend-verify-preview.html" class="page-card">
+                    <div class="page-icon">👥</div>
+                    <div class="page-name">好友验证列表</div>
+                    <div class="page-status">收到的请求/已发送</div>
+                </a>
+                <a href="forward-select-preview.html" class="page-card">
+                    <div class="page-icon">↪️</div>
+                    <div class="page-name">消息转发选择</div>
+                    <div class="page-status">会话选择+搜索</div>
+                </a>
+                <a href="group-members-preview.html" class="page-card">
+                    <div class="page-icon">👥</div>
+                    <div class="page-name">群成员列表</div>
+                    <div class="page-status">角色标签+@成员</div>
+                </a>
+            </div>
+
+            <!-- M09 消息中心 - Tab详情页（新增） -->
+            <div class="feature-card secondary">
+                <h4>📋 Tab独立详情页</h4>
+                <ul class="feature-list">
+                    <li>
+                        <a href="dada-messages-preview.html">🍽️ 搭搭消息详情页</a>
+                        <span>搭搭活动会话列表</span>
+                    </li>
+                    <li>
+                        <a href="activity-messages-preview.html">🏃 活动消息详情页</a>
+                        <span>活动/群聊会话列表</span>
+                    </li>
+                    <li>
+                        <a href="friend-messages-preview.html">👥 好友消息详情页</a>
+                        <span>好友私聊会话列表</span>
+                    </li>
+                    <li>
+                        <a href="note-messages-preview.html">📝 传纸条消息详情页</a>
+                        <span>匿名传纸条会话列表</span>
+                    </li>
+                    <li>
+                        <a href="system-messages-detail-preview.html">🔔 系统消息总览页(增强)</a>
+                        <span>6类统计+分类筛选</span>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- 📱 社友圈模块 (M05) -->
+        <div class="section">
+            <div class="section-title">📱 社友圈模块(M05)</div>
+            <div class="page-grid">
+                <a href="social-circle-main-preview.html" class="page-card primary">
+                    <div class="page-icon">📱</div>
+                    <div class="page-name">社友圈主页</div>
+                    <div class="page-status completed">瀑布流动态</div>
+                </a>
+                <a href="social-circle-publish-preview.html" class="page-card primary">
+                    <div class="page-icon">✏️</div>
+                    <div class="page-name">发布动态</div>
+                    <div class="page-status completed">图文发布</div>
+                </a>
+                <a href="social-circle-detail-preview.html" class="page-card primary">
+                    <div class="page-icon">📄</div>
+                    <div class="page-name">动态详情</div>
+                    <div class="page-status completed">详情+互动</div>
+                </a>
+                <a href="social-circle-comment-preview.html" class="page-card">
+                    <div class="page-icon">💬</div>
+                    <div class="page-name">评论面板</div>
+                    <div class="page-status">二级回复</div>
+                </a>
+                <a href="social-circle-note-preview.html" class="page-card">
+                    <div class="page-icon">✉️</div>
+                    <div class="page-name">传纸条</div>
+                    <div class="page-status">预设消息</div>
+                </a>
+                <a href="social-circle-report-preview.html" class="page-card">
+                    <div class="page-icon">🚨</div>
+                    <div class="page-name">举报屏蔽</div>
+                    <div class="page-status">举报+屏蔽</div>
+                </a>
+                <a href="social-circle-search-preview.html" class="page-card primary">
+                    <div class="page-icon">🔍</div>
+                    <div class="page-name">搜索页</div>
+                    <div class="page-status completed">分类搜索</div>
+                </a>
+                <a href="social-circle-topic-preview.html" class="page-card">
+                    <div class="page-icon">#️⃣</div>
+                    <div class="page-name">话题聚合</div>
+                    <div class="page-status">话题+关注</div>
+                </a>
+                <a href="social-circle-share-preview.html" class="page-card">
+                    <div class="page-icon">🔗</div>
+                    <div class="page-name">分享面板</div>
+                    <div class="page-status">多渠道分享</div>
+                </a>
+                <a href="social-circle-edit-preview.html" class="page-card">
+                    <div class="page-icon">✍️</div>
+                    <div class="page-name">编辑动态</div>
+                    <div class="page-status">24h编辑</div>
+                </a>
+            </div>
+        </div>
+
+        <!-- 🎁 M11/M12 礼物与商城模块 -->
+        <div class="section">
+            <div class="section-title">🎁 M11 礼物赠送模块</div>
+            <div class="page-grid">
+                <a href="gift-preview.html" class="page-card primary">
+                    <div class="page-icon">🎁</div>
+                    <div class="page-name">礼物赠送(旧)</div>
+                    <div class="page-status completed">M10静态页</div>
+                </a>
+                <a href="gift-record-preview.html" class="page-card">
+                    <div class="page-icon">📋</div>
+                    <div class="page-name">收赠记录(旧)</div>
+                    <div class="page-status">M10静态页</div>
+                </a>
+            </div>
+            <div class="page-grid" style="margin-top: 12px;">
+                <a href="virtual-gift-panel.html" class="page-card primary">
+                    <div class="page-icon">🎀</div>
+                    <div class="page-name">虚拟礼物面板</div>
+                    <div class="page-status completed">静态页</div>
+                </a>
+                <a href="real-gift-list.html" class="page-card primary">
+                    <div class="page-icon">🛍️</div>
+                    <div class="page-name">现实礼物列表</div>
+                    <div class="page-status completed">静态页</div>
+                </a>
+                <a href="real-gift-detail.html" class="page-card">
+                    <div class="page-icon">📦</div>
+                    <div class="page-name">商品详情</div>
+                    <div class="page-status">SKU+配送</div>
+                </a>
+                <a href="order-confirm.html" class="page-card">
+                    <div class="page-icon">📝</div>
+                    <div class="page-name">订单确认</div>
+                    <div class="page-status">费用明细</div>
+                </a>
+                <a href="qr-code.html" class="page-card">
+                    <div class="page-icon">📱</div>
+                    <div class="page-name">动态二维码</div>
+                    <div class="page-status">24h有效</div>
+                </a>
+                <a href="gift-record.html" class="page-card primary">
+                    <div class="page-icon">📋</div>
+                    <div class="page-name">礼物记录(新)</div>
+                    <div class="page-status completed">3Tab列表</div>
+                </a>
+            </div>
+        </div>
+
+        <!-- 🏪 M12 商家入驻模块 -->
+        <div class="section">
+            <div class="section-title">🏪 M12 商家入驻模块</div>
+            <div class="page-grid">
+                <a href="merchant-preview.html" class="page-card primary">
+                    <div class="page-icon">🏪</div>
+                    <div class="page-name">商家入驻(旧)</div>
+                    <div class="page-status completed">M12静态页</div>
+                </a>
+                <a href="merchant-register.html" class="page-card primary">
+                    <div class="page-icon">📝</div>
+                    <div class="page-name">入驻申请</div>
+                    <div class="page-status completed">4步流程</div>
+                </a>
+                <a href="merchant-audit.html" class="page-card">
+                    <div class="page-icon">⏳</div>
+                    <div class="page-name">审核状态</div>
+                    <div class="page-status">3种状态</div>
+                </a>
+                <a href="merchant-backend.html" class="page-card primary">
+                    <div class="page-icon">🖥️</div>
+                    <div class="page-name">商家后台</div>
+                    <div class="page-status completed">4Tab管理</div>
+                </a>
+            </div>
+        </div>
+
+        <div class="section">
+             <div class="section-title">🔄 快速跳转(新旧功能对比)</div>
+             <div class="page-grid">
+                 <a href="gift-preview.html" class="page-card">
+                     <div class="page-icon">🎁</div>
+                     <div class="page-name">旧版礼物</div>
+                     <div class="page-status">静态页</div>
+                 </a>
+                 <a href="virtual-gift-panel.html" class="page-card">
+                     <div class="page-icon">🎀</div>
+                     <div class="page-name">新版虚拟礼物</div>
+                     <div class="page-status">静态页</div>
+                 </a>
+                 <a href="gift-record-preview.html" class="page-card">
+                     <div class="page-icon">📋</div>
+                     <div class="page-name">旧版收赠记录</div>
+                     <div class="page-status">静态页</div>
+                 </a>
+                 <a href="gift-record.html" class="page-card">
+                     <div class="page-icon">📋</div>
+                     <div class="page-name">新版礼物记录</div>
+                     <div class="page-status">静态页</div>
+                 </a>
+                 <a href="merchant-preview.html" class="page-card">
+                     <div class="page-icon">🏪</div>
+                     <div class="page-name">旧版商家入驻</div>
+                     <div class="page-status">静态页</div>
+                 </a>
+                 <a href="merchant-register.html" class="page-card">
+                     <div class="page-icon">📝</div>
+                     <div class="page-name">新版商家入驻</div>
+                     <div class="page-status">静态页</div>
+                 </a>
+                 <a href="merchant-audit.html" class="page-card">
+                     <div class="page-icon">⏳</div>
+                     <div class="page-name">审核状态</div>
+                     <div class="page-status">静态页</div>
+                 </a>
+                 <a href="merchant-backend.html" class="page-card">
+                     <div class="page-icon">🖥️</div>
+                     <div class="page-name">商家后台</div>
+                     <div class="page-status">静态页</div>
+                 </a>
+             </div>
+         </div>
+
+        <a href="login-preview.html" class="start-btn">开始体验完整流程 →</a>
+
+        <div class="info-box">
+            <h3>✨ 已实现功能</h3>
+            <p>本次更新完成了以下模块间关联：</p>
+            <ul class="feature-list">
+                <li>登录页 → 引导页/首页（新老用户区分）</li>
+                <li>登录页 → 密码找回页</li>
+                <li>登录页 → 手机号绑定页（第三方登录）</li>
+                <li>引导页 → 完善资料页</li>
+                <li>完善资料页 → 首页</li>
+                <li>首页功能卡片跳转</li>
+                <li>首页底部导航切换</li>
+                <li>烦恼粉碎机按钮跳转</li>
+                <li>社交空间地图跳转</li>
+                <li>🗺️ 社交空间模块：主页/导航/地图选点/详情/发布搭搭/发布活动/迹遇打卡</li>
+                <li>🔍 附近发现模块：主页/搜索/结果列表</li>
+                <li>💔 烦恼粉碎机：主页功能</li>
+                <li>🎵 歌曲匹配：搜索/匹配结果</li>
+                <li>🎬 电影台词：搜索/结果列表</li>
+                <li>💫 迹遇邂逅：主页/动态流/打卡/用户资料/地图选点</li>
+                <li>⚖️ 条件匹配：搜索/结果列表</li>
+                <li>⚙️ 设置与弹窗：权限说明/用户协议</li>
+                <li>M08状态管理模块：相关记录/V3打卡/群聊管理/二维码/GPS引导/退款</li>
+                <li>群聊子系统：添加成员/群公告/群规则/成员列表/移除确认</li>
+                <li>V3.0规范确认弹窗：蒙层不可关闭/支付拦截/三级解散提醒</li>
+                <li>💳 报名支付功能：详情页→支付页→确认弹窗→成功返回（完整流程）</li>
+                <li>💳 创建支付功能：发布搭搭/活动→支付页→确认发布→成功跳转（完整流程）</li>
+                <li>💬 消息中心模块(M09)：5类消息分类管理(搭搭/活动/好友/系统/传纸条) + 完整聊天详情(7种消息类型) + 系统消息(6种类型) + 好友验证流程 + 消息转发/群成员管理</li>
+                <li><strong>新增：</strong>5个Tab独立详情页(搭搭/活动/好友/传纸条/系统增强) + 好友验证完整交互 + Emoji收藏 + 置顶限制 + 审核反馈 + WebSocket提示 + 视频多选 + @成员增强</li>
+                <li>📱 社友圈模块(M05)：主页瀑布流/发布动态/详情评论/传纸条/举报屏蔽/搜索话题/分享编辑</li>
+                <li>👤 M10个人中心模块：我的主页(底部Tab4)/他人资料页(全局统一M03/M04/M05/M06共享)/个人资料编辑/设置/好友管理/关注/访客记录/充值/一键报警/收赠记录/在线客服/地址管理/传纸条</li>
+                <li>🎁 M11礼物赠送模块(M11)：虚拟礼物面板(8种+惊喜礼物)/现实礼物列表(5分类)/商品详情(SKU+配送方式)/订单确认/动态二维码(24小时有效)/收赠记录(3Tab)/防诈骗风控</li>
+                <li>🏪 M12商家入驻模块(M12)：4步入驻申请(基本信息→资质上传→协议签署→保证金缴纳)/审核状态页(审核中/通过/拒绝)/商家后台(H5)</li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- PWA Service Worker Registration -->
+    <script>
+        // 注册 Service Worker
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js')
+                    .then(registration => {
+                        console.log('Service Worker 注册成功:', registration.scope);
+                    })
+                    .catch(error => {
+                        console.log('Service Worker 注册失败:', error);
+                    });
+            });
+        }
+
+        // PWA 安装提示
+        let deferredPrompt;
+        let installButton = null;
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            console.log('PWA 安装事件触发');
+            e.preventDefault();
+            deferredPrompt = e;
+            
+            // 可以在此显示自定义安装按钮
+            // showInstallPrompt();
+        });
+
+        // 监听安装成功
+        window.addEventListener('appinstalled', () => {
+            console.log('PWA 已安装');
+            deferredPrompt = null;
+        });
+
+        // 显示安装提示函数（可选）
+        function showInstallPrompt() {
+            const installBtn = document.createElement('div');
+            installBtn.innerHTML = `
+                <div style="position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: linear-gradient(135deg, #B39EEB, #F1A7C5); padding: 16px 24px; border-radius: 16px; box-shadow: 0 8px 32px rgba(179, 158, 235, 0.4); z-index: 9999; display: flex; align-items: center; gap: 12px; animation: slideUp 0.3s ease;">
+                    <span style="color: white; font-weight: 600;">📱 安装 IU 交互空间</span>
+                    <button onclick="installPWA()" style="background: white; color: #B39EEB; border: none; padding: 8px 16px; border-radius: 8px; font-weight: 600; cursor: pointer;">立即安装</button>
+                    <button onclick="this.parentElement.parentElement.remove()" style="background: transparent; color: white; border: 1px solid rgba(255,255,255,0.5); padding: 8px 16px; border-radius: 8px; font-weight: 600; cursor: pointer;">稍后</button>
+                </div>
+                <style>@keyframes slideUp { from { transform: translateX(-50%) translateY(100px); opacity: 0; } to { transform: translateX(-50%) translateY(0); opacity: 1; } }</style>
+            `;
+            document.body.appendChild(installBtn);
+            installButton = installBtn;
+        }
+
+        // 安装 PWA 函数
+        async function installPWA() {
+            if (!deferredPrompt) {
+                alert('当前环境不支持安装，请在浏览器菜单中选择"添加到主屏幕"');
+                return;
+            }
+            
+            deferredPrompt.prompt();
+            const { outcome } = await deferredPrompt.userChoice;
+            console.log('用户选择:', outcome);
+            
+            if (installButton && installButton.parentElement) {
+                installButton.parentElement.remove();
+            }
+            deferredPrompt = null;
+        }
+
+        // 自动显示安装提示（仅在支持的浏览器）
+        // setTimeout(() => {
+        //     if (deferredPrompt) {
+        //         showInstallPrompt();
+        //     }
+        // }, 3000);
+    </script>
+
+</body>
+</html>

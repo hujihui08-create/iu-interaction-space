@@ -1,0 +1,1478 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>消息中心 - M09 Preview</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; margin: 0; padding: 0; }
+body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; overflow-x: hidden; }
+::-webkit-scrollbar { width: 0px; background: transparent; }
+.app-container {
+  width: 100%;
+  min-height: 100vh;
+  background: #1E1B38;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ========== Top Navigation Bar - 统一透明背景样式 ========== */
+.nav-bar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: transparent;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.nav-bar .search-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255,255,255,0.05);
+  color: rgba(255,255,255,0.7);
+  font-size: 18px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 200ms;
+  flex-shrink: 0;
+}
+.nav-bar .search-btn:hover { background: rgba(255,255,255,0.1); }
+.nav-bar .search-btn.hidden { display: none; }
+.nav-bar .nav-title.hidden { display: none; }
+.nav-title {
+  flex: 1;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 600;
+  color: #fff;
+  letter-spacing: 0.5px;
+}
+.nav-search-box {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+}
+.nav-search-box.active { display: flex; }
+.nav-search-box .nav-title.hidden { display: none; }
+.nav-search-box .search-input-wrapper {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  background: rgba(255,255,255,0.9);
+  border-radius: 20px;
+  padding: 0 12px;
+  height: 36px;
+}
+.nav-search-box .search-input-wrapper input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 14px;
+  color: #333;
+  font-family: inherit;
+}
+.nav-search-box .search-input-wrapper .clear-btn {
+  display: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ccc;
+  color: #fff;
+  border: none;
+  font-size: 11px;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  line-height: 18px;
+}
+.nav-search-box .search-input-wrapper .clear-btn.visible { display: flex; }
+.nav-search-box .cancel-btn {
+  white-space: nowrap;
+  border: none;
+  background: transparent;
+  color: #fff;
+  font-size: 14px;
+  cursor: pointer;
+  font-weight: 500;
+}
+
+/* ========== Message List Area ========== */
+.message-list {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  position: relative;
+  z-index: 10;
+}
+.message-list::-webkit-scrollbar { display: none; }
+
+/* Message Item Base - 统一卡片样式 */
+.msg-item {
+  display: flex;
+  align-items: center;
+  padding: 14px 16px;
+  margin: 8px 12px;
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+  transition: background-color 150ms;
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 14px;
+  touch-action: pan-y;
+  animation: fadeInUp 0.3s ease-out both;
+}
+.msg-item.pinned-bg {
+  background: rgba(179, 158, 235, 0.08);
+}
+.msg-item.swiped { transform: translateX(-160px); }
+
+/* 入场动画 - 简洁淡入 */
+@keyframes fadeInUp {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.msg-item-inner {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 2;
+}
+
+.msg-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  object-fit: cover;
+  flex-shrink: 0;
+  margin-right: 12px;
+}
+.msg-avatar.system-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  background: rgba(179,158,235,0.15);
+  border-radius: 12px;
+}
+.pin-icon-left {
+  position: absolute;
+  left: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 14px;
+  z-index: 2;
+}
+
+.msg-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.msg-header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.msg-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.msg-name-muted { color: rgba(255,255,255,0.85) !important; }
+.msg-member-count {
+  font-size: 11px;
+  color: rgba(255,255,255,0.4);
+  white-space: nowrap;
+}
+.msg-type-tag {
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 10px;
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.msg-type-tag.dada { background: rgba(179,158,235,0.2); color: #B39EEB; }
+.msg-type-tag.activity { background: rgba(241,167,197,0.2); color: #F1A7C5; }
+.msg-type-tag.friend { background: rgba(78,205,196,0.2); color: #4ECDC4; }
+.msg-type-tag.system { background: rgba(255,217,61,0.2); color: #FFD93D; }
+.msg-type-tag.note { background: rgba(108,92,231,0.2); color: #6C5CE7; }
+.mute-icon {
+  font-size: 13px;
+  opacity: 0.6;
+  flex-shrink: 0;
+}
+.msg-preview {
+  font-size: 13px;
+  color: rgba(255,255,255,0.45);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.msg-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex-shrink: 0;
+  margin-left: 8px;
+}
+.msg-time {
+  font-size: 11px;
+  color: rgba(255,255,255,0.35);
+  white-space: nowrap;
+}
+.unread-badge {
+  min-width: 18px;
+  height: 18px;
+  border-radius: 9px;
+  background: #FF3B30;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 5px;
+  line-height: 1;
+}
+.unread-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #FF3B30;
+}
+
+/* Swipe Action Buttons：未展开时不参与点击检测，避免挡住列表轻触；展开后才可点删除/置顶 */
+.swipe-actions {
+  position: absolute;
+  right: -160px;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  width: 160px;
+  z-index: 1;
+  pointer-events: none;
+}
+.msg-item.swiped .swipe-actions {
+  pointer-events: auto;
+}
+.swipe-actions .action-btn {
+  width: 80px;
+  border: none;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 200ms;
+}
+.swipe-actions .btn-delete { background: #FF3B30; }
+.swipe-actions .btn-pin { background: #4A90E9; }
+
+/* ========== Empty State ========== */
+.empty-state {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 80px 40px;
+  text-align: center;
+  position: relative;
+  z-index: 10;
+}
+.empty-state.visible { display: flex; }
+.empty-icon {
+  margin-bottom: 16px;
+  opacity: 0.6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.empty-icon i {
+  color: rgba(255,255,255,0.5);
+}
+.empty-text {
+  font-size: 15px;
+  color: rgba(255,255,255,0.5);
+  line-height: 1.6;
+}
+.empty-subtext {
+  font-size: 13px;
+  color: rgba(255,255,255,0.35);
+  margin-top: 8px;
+}
+.empty-action-btn {
+  margin-top: 24px;
+  padding: 10px 28px;
+  border: none;
+  border-radius: 20px;
+  background: linear-gradient(135deg, #B39EEB 0%, #F1A7C5 100%);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 200ms;
+}
+.empty-action-btn:hover { opacity: 0.85; }
+
+/* ========== Delete Confirm Modal ========== */
+.modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.5);
+  z-index: 999;
+  align-items: center;
+  justify-content: center;
+  animation: fadeIn 200ms ease-out;
+}
+.modal-overlay.visible { display: flex; }
+.modal-overlay.fade-out { animation: fadeOut 200ms ease-out forwards; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fadeOut { from { opacity: 1; } to { opacity: 0; } }
+.modal-dialog {
+  background: #fff;
+  border-radius: 12pt;
+  padding: 28px 24px 20px;
+  width: 280px;
+  text-align: center;
+  animation: modalIn 200ms ease-out;
+}
+@keyframes modalIn { from { transform: scale(0.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.modal-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #333;
+  margin-bottom: 8px;
+}
+.modal-desc {
+  font-size: 13px;
+  color: #888;
+  margin-bottom: 24px;
+}
+.modal-buttons {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+}
+.modal-btn {
+  padding: 8px 24px;
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  border: none;
+  transition: opacity 200ms;
+}
+.modal-btn-cancel {
+  background: #f0f0f0;
+  color: #666;
+}
+.modal-btn-confirm {
+  background: #FF3B30;
+  color: #fff;
+}
+.modal-btn:hover { opacity: 0.8; }
+
+/* ========== Search Highlight ========== */
+.highlight-keyword {
+  background: rgba(255, 241, 118, 0.35);
+  color: #fff;
+  border-radius: 2px;
+  padding: 0 2px;
+}
+
+/* ========== Toast ========== */
+.toast {
+  position: fixed;
+  top: 80px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-20px);
+  background: rgba(0,0,0,0.75);
+  color: #fff;
+  padding: 10px 20px;
+  border-radius: 8px;
+  font-size: 13px;
+  z-index: 1100;
+  opacity: 0;
+  transition: all 300ms ease;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* ========== Bottom Navigation Bar ========== */
+.bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 1000;
+  background: rgba(30, 27, 56, 0.92);
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  padding: 12px 16px max(24px, env(safe-area-inset-bottom, 24px));
+}
+.nav-items {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  margin: 0 auto;
+}
+.nav-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 16px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  transition: transform 200ms ease, color 200ms ease;
+  color: rgba(255, 255, 255, 0.5);
+}
+.nav-item:active { transform: scale(0.9); }
+.nav-item.active { color: #fff; }
+.nav-item.active .nav-icon { color: #B39EEB; }
+.nav-icon-wrapper { position: relative; }
+.nav-icon {
+  width: 24px;
+  height: 24px;
+  display: block;
+  stroke: currentColor;
+  fill: none;
+  transition: color 200ms ease;
+}
+.nav-item.active .nav-icon {
+  fill: rgba(179, 158, 235, 0.2);
+  color: #B39EEB;
+}
+.nav-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  background: #F1A7C5;
+  border-radius: 8px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+.nav-badge:empty,
+.nav-badge[hidden] {
+  display: none !important;
+}
+.nav-label {
+  font-size: 10px;
+  font-weight: 500;
+  transition: color 200ms ease;
+  color: rgba(255, 255, 255, 0.5);
+}
+.nav-item.active .nav-label { color: #fff; }
+.nav-indicator {
+  position: absolute;
+  bottom: -4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #B39EEB;
+}
+.app-container {
+  padding-bottom: 80px !important;
+}
+
+/* URL ?tab= 分类进入时的提示条 */
+.tab-filter-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.7);
+  background: rgba(179, 158, 235, 0.12);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.tab-filter-banner[hidden] {
+  display: none !important;
+}
+.tab-filter-all {
+  flex-shrink: 0;
+  color: #B39EEB;
+  font-weight: 600;
+  text-decoration: none;
+}
+.tab-filter-all:hover {
+  text-decoration: underline;
+}
+</style>
+</head>
+<body>
+<div class="app-container">
+
+  <!-- 顶部导航：渐变栏 + 搜索 -->
+  <header class="nav-bar" id="topNavBar" style="position: relative; z-index: 100;">
+    <button type="button" class="search-btn" id="searchBtn" aria-label="搜索"><i data-lucide="search" style="width:18px;height:18px;color:rgba(255,255,255,0.6)"></i></button>
+    <div class="nav-title" id="navTitle">消息中心</div>
+    <div class="nav-search-box" id="searchBox">
+      <div class="search-input-wrapper">
+        <input type="text" id="searchInput" placeholder="搜索联系人或消息内容..." autocomplete="off">
+        <button type="button" class="clear-btn" id="clearBtn">✕</button>
+      </div>
+      <button type="button" class="cancel-btn" id="cancelSearchBtn">取消</button>
+    </div>
+  </header>
+
+  <!-- 从其它页带 ?tab=note 等进入时：提示当前为分类视图 -->
+  <div id="tabFilterBanner" class="tab-filter-banner" hidden>
+    <span id="tabFilterLabel"></span>
+    <a href="message-center-preview.html" class="tab-filter-all">查看全部消息</a>
+  </div>
+
+  <!-- 消息列表区域 -->
+  <div class="message-list" id="messageList"></div>
+
+  <!-- Empty State -->
+  <div class="empty-state" id="emptyState">
+    <div class="empty-icon" id="emptyIcon"><i data-lucide="message-circle" style="width:64px;height:64px;color:rgba(255,255,255,0.5)"></i></div>
+    <div class="empty-text" id="emptyText">暂无消息</div>
+    <div class="empty-subtext" id="emptySubtext">消息会显示在这里</div>
+    <button class="empty-action-btn" id="emptyActionBtn" style="display:none">去发起</button>
+  </div>
+
+  <!-- Delete Confirmation Modal -->
+  <div class="modal-overlay" id="deleteModal">
+    <div class="modal-dialog">
+      <div class="modal-title">确定删除该聊天记录？</div>
+      <div class="modal-desc">删除后不可恢复</div>
+      <div class="modal-buttons">
+        <button class="modal-btn modal-btn-cancel" id="modalCancel">取消</button>
+        <button class="modal-btn modal-btn-confirm" id="modalConfirm">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <nav class="bottom-nav" id="bottomNav" aria-label="主导航">
+    <div class="nav-items">
+      <button type="button" class="nav-item" data-nav="home" onclick="handleBottomNav('home')">
+        <svg class="nav-icon" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+          <polyline points="9 22 9 12 15 12 15 22"/>
+        </svg>
+        <span class="nav-label">首页</span>
+      </button>
+      <button type="button" class="nav-item" data-nav="community" onclick="handleBottomNav('community')">
+        <svg class="nav-icon" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"/>
+          <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>
+        </svg>
+        <span class="nav-label">社友圈</span>
+      </button>
+      <button type="button" class="nav-item active" data-nav="message" onclick="handleBottomNav('message')">
+        <div class="nav-icon-wrapper">
+          <svg class="nav-icon" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>
+          </svg>
+          <span class="nav-badge" id="messageNavBadge"></span>
+        </div>
+        <span class="nav-label">消息</span>
+        <div class="nav-indicator"></div>
+      </button>
+      <button type="button" class="nav-item" data-nav="profile" onclick="handleBottomNav('profile')">
+        <svg class="nav-icon" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/>
+          <circle cx="12" cy="7" r="4"/>
+        </svg>
+        <span class="nav-label">我的</span>
+      </button>
+    </div>
+  </nav>
+
+</div>
+
+<script>
+// ==================== Data ====================
+var ASSET_BUST = '20260419b';
+function pickAvatarFallbackByKey(key) {
+  var s = String(key == null ? '' : key);
+  var h = 0;
+  for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  var n = (h % 4) + 1;
+  var rel = './assets/local-images/avatar-fallback-' + n + '.png?v=' + ASSET_BUST;
+  try {
+    return new URL(rel, document.baseURI || window.location.href).href;
+  } catch (e) {
+    return rel;
+  }
+}
+
+function avatar(seed) {
+  return pickAvatarFallbackByKey(seed);
+}
+function timeAgo(minutesAgo) { return new Date(Date.now() - minutesAgo * 60 * 1000); }
+
+// 原有数据 - 来自M07社交空间的搭搭消息
+const dadaData = [
+  { id:'conv-dada-001', type:'dada', name:'林小鹿', avatar:avatar('linxiaolu'), lastMessage:'好的，那我们周六下午三点见！', lastMessageTime:timeAgo(2), unreadCount:2, isPinned:true, pinnedTime:timeAgo(1440), isFriend:true, source:'M07' },
+  { id:'conv-dada-002', type:'dada', name:'陈思远', avatar:avatar('chensiyuan'), lastMessage:'[语音]', lastMessageTime:timeAgo(15), unreadCount:0, isFriend:false, source:'M07' },
+  { id:'conv-dada-003', type:'dada', name:'苏晴', avatar:avatar('suqing'), lastMessage:'[图片]', lastMessageTime:timeAgo(45), unreadCount:5, isMuted:true, isFriend:true, source:'M07' },
+  { id:'conv-dada-004', type:'dada', name:'周子墨', avatar:avatar('zhouzimo'), lastMessage:'那个bug终于修好了！', lastMessageTime:timeAgo(180), unreadCount:1, isFriend:false, source:'M07' },
+  { id:'conv-dada-005', type:'dada', name:'许安然', avatar:avatar('xuanran'), lastMessage:'[搭搭邀请] 周末一起去爬山吗？', lastMessageTime:timeAgo(1440), unreadCount:0, isMuted:true, isFriend:true, source:'M07' },
+];
+
+// 活动数据 - 来自M07社交空间的活动消息
+const activityData = [
+  { id:'conv-activity-001', type:'activity', name:'周末徒步群', avatar:avatar('hiking-group'), lastMessage:'唐糖: 大家记得带好水和防晒霜', lastMessageTime:timeAgo(10), unreadCount:12, memberCount:28, source:'M07' },
+  { id:'conv-activity-002', type:'activity', name:'读书分享会', avatar:avatar('book-club'), lastMessage:'钱多多: 这周读《原则》第三章', lastMessageTime:timeAgo(120), unreadCount:3, memberCount:15, source:'M07' },
+  { id:'conv-activity-003', type:'activity', name:'摄影爱好者联盟', avatar:avatar('photo-club'), lastMessage:'柳依依: 分享一张今天拍的日落🌅', lastMessageTime:timeAgo(480), unreadCount:0, isMuted:true, memberCount:42, source:'M07' },
+];
+
+const friendData = [
+  { id:'conv-friend-001', type:'friend', name:'韩宇轩', avatar:avatar('hanyuxuan'), lastMessage:'新歌练得怎么样了？', lastMessageTime:timeAgo(5), unreadCount:1, isFriend:true },
+  { id:'conv-friend-002', type:'friend', name:'顾北辰', avatar:avatar('gubeichen'), lastMessage:'[礼物] 🎁', lastMessageTime:timeAgo(30), unreadCount:0, isFriend:true, isPinned:true, pinnedTime:timeAgo(2880) },
+  { id:'conv-friend-003', type:'friend', name:'夏浅浅', avatar:avatar('xiaqianqian'), lastMessage:'蛋糕配方发你了，记得看哦~', lastMessageTime:timeAgo(360), unreadCount:0, isFriend:true },
+  { id:'conv-friend-004', type:'friend', name:'赵星辰', avatar:avatar('zhaoxingchen'), lastMessage:'[位置] 大雁塔北广场', lastMessageTime:timeAgo(720), unreadCount:3, isFriend:true },
+];
+
+const systemData = [
+  { id:'sys-msg-001', type:'system', icon:'bell', iconColor:'#81C784', title:'活动即将开始提醒', content:'您报名的「周末城市骑行」活动将在明天上午9:00开始，请准时参加！', timestamp:timeAgo(30), isRead:false },
+  { id:'sys-msg-002', type:'system', icon:'megaphone', iconColor:'#64B5F6', title:'平台公告：新功能上线', content:'亲爱的用户，消息中心全新升级！新增搭搭邀请、礼物发送等超多好玩功能，快来体验吧~', timestamp:timeAgo(120), isRead:false },
+  { id:'sys-msg-003', type:'system', icon:'shield-alert', iconColor:'#FFB74D', title:'安全提醒', content:'检测到您的账号在新设备上登录，如非本人操作请立即修改密码。', timestamp:timeAgo(480), isRead:true },
+  { id:'sys-msg-004', type:'system', icon:'users', iconColor:'#B39EEB', title:'好友请求已通过', content:'林小远 已接受你的好友请求，现在可以开始聊天了！', timestamp:timeAgo(960), isRead:false },
+  { id:'sys-msg-005', type:'system', icon:'clipboard-list', iconColor:'#CE93D8', title:'审核结果通知', content:'您发布的动态「今天的日落也太美了吧」已通过审核，现已公开显示。', timestamp:timeAgo(1440), isRead:true },
+  { id:'sys-msg-006', type:'system', icon:'wallet', iconColor:'#4DB6AC', title:'支付成功通知', content:'您已成功支付 ¥29.90 用于购买「周末城市骑行」活动报名费。', timestamp:timeAgo(4320), isRead:true },
+];
+
+// 传纸条数据 - 来自M03社友圈/M04迹遇的传纸条消息
+const noteData = [
+  {
+    id: 'conv-note-001',
+    type: 'note',
+    name: '匿名用户#2847',
+    avatar: avatar('anonymous-2847'),
+    lastMessage: '你好呀，看到你的资料觉得我们很有共同话题！',
+    lastMessageTime: timeAgo(3),
+    unreadCount: 2,
+    isPinned: true,
+    pinnedTime: timeAgo(720),
+    friendStatus: 'addable',
+    source: 'M03',
+    sourceLabel: '社友圈'
+  },
+  {
+    id: 'conv-note-002',
+    type: 'note',
+    name: '匿名用户#1029',
+    avatar: avatar('anonymous-1029'),
+    lastMessage: '你也喜欢摄影吗？最近在学什么题材？',
+    lastMessageTime: timeAgo(15),
+    unreadCount: 1,
+    isPinned: false,
+    pinnedTime: null,
+    friendStatus: 'pending',
+    source: 'M04',
+    sourceLabel: '迹遇'
+  },
+  {
+    id: 'conv-note-003',
+    type: 'note',
+    name: '匿名用户#5632',
+    avatar: avatar('anonymous-5632'),
+    lastMessage: '哈哈我也是！那我们可以交换一下联系方式吗',
+    lastMessageTime: timeAgo(45),
+    unreadCount: 0,
+    isPinned: false,
+    pinnedTime: null,
+    friendStatus: 'friend',
+    source: 'M03',
+    sourceLabel: '社友圈'
+  },
+  {
+    id: 'conv-note-004',
+    type: 'note',
+    name: '匿名用户#7891',
+    avatar: avatar('anonymous-7891'),
+    lastMessage: '[图片] 分享一张今天拍的日落🌅',
+    lastMessageTime: timeAgo(120),
+    unreadCount: 3,
+    isPinned: false,
+    pinnedTime: null,
+    friendStatus: 'addable',
+    source: 'M04',
+    sourceLabel: '迹遇'
+  },
+  {
+    id: 'conv-note-005',
+    type: 'note',
+    name: '匿名用户#3156',
+    avatar: avatar('anonymous-3156'),
+    lastMessage: '周末有空一起去看展吗？听说有个很棒的画展',
+    lastMessageTime: timeAgo(360),
+    unreadCount: 0,
+    isPinned: false,
+    pinnedTime: null,
+    friendStatus: 'pending',
+    source: 'M03',
+    sourceLabel: '社友圈'
+  },
+  {
+    id: 'conv-note-006',
+    type: 'note',
+    name: '匿名用户#4478',
+    avatar: avatar('anonymous-4478'),
+    lastMessage: '已读不回是吧😂 开玩笑的，忙完了吗？',
+    lastMessageTime: timeAgo(720),
+    unreadCount: 1,
+    isPinned: false,
+    pinnedTime: null,
+    friendStatus: 'friend',
+    source: 'M04',
+    sourceLabel: '迹遇'
+  },
+  {
+    id: 'conv-note-007',
+    type: 'note',
+    name: '匿名用户#8923',
+    avatar: avatar('anonymous-8923'),
+    lastMessage: '看到你发的动态了，感觉你是个很有趣的人~',
+    lastMessageTime: timeAgo(1440),
+    unreadCount: 0,
+    isPinned: false,
+    pinnedTime: null,
+    friendStatus: 'addable',
+    source: 'M03',
+    sourceLabel: '社友圈'
+  },
+  {
+    id: 'conv-note-008',
+    type: 'note',
+    name: '匿名用户#2065',
+    avatar: avatar('anonymous-2065'),
+    lastMessage: '想问问你是做什么工作的呀？感觉我们行业好像有点相关',
+    lastMessageTime: timeAgo(2880),
+    unreadCount: 0,
+    isPinned: false,
+    pinnedTime: null,
+    friendStatus: 'pending',
+    source: 'M04',
+    sourceLabel: '迹遇'
+  }
+];
+
+// 新增群聊数据 - 来自M08群聊模块
+const groupData = [
+  {
+    id: 'group-1',
+    type: 'group',
+    groupName: '徒步活动群',
+    groupAvatar: 'hiking',
+    groupAvatarColor: '#4CAF50',
+    memberCount: 8,
+    lastMessage: '大家周末去哪里？',
+    lastMessageSender: '张三',
+    unreadCount: 3,
+    isPinned: false,
+    isMuted: false,
+    timestamp: Date.now() - 3600000,
+    members: ['张三', '李四', '王五', '赵六'],
+    source: 'M08'
+  },
+  {
+    id: 'group-2',
+    type: 'group',
+    groupName: '电影爱好者',
+    groupAvatar: 'film',
+    groupAvatarColor: '#E91E63',
+    memberCount: 15,
+    lastMessage: '今晚一起看《星际穿越》吗？',
+    lastMessageSender: '小明',
+    unreadCount: 0,
+    isPinned: true,
+    pinnedTime: timeAgo(720),
+    isMuted: false,
+    timestamp: Date.now() - 7200000,
+    members: ['小明', '小红', '小刚'],
+    source: 'M08'
+  },
+  {
+    id: 'group-3',
+    type: 'group',
+    groupName: '美食探店小分队',
+    groupAvatar: 'utensils',
+    groupAvatarColor: '#FF9800',
+    memberCount: 6,
+    lastMessage: '发现一家超好吃的火锅店！',
+    lastMessageSender: '美食家',
+    unreadCount: 5,
+    isPinned: false,
+    isMuted: true,
+    timestamp: Date.now() - 10800000,
+    members: ['美食家', '吃货一号', '吃货二号'],
+    source: 'M08'
+  },
+  {
+    id: 'group-4',
+    type: 'group',
+    groupName: '技术交流群',
+    groupAvatar: 'code',
+    groupAvatarColor: '#2196F3',
+    memberCount: 23,
+    lastMessage: 'React 19的新特性大家看了吗？',
+    lastMessageSender: '前端大神',
+    unreadCount: 1,
+    isPinned: false,
+    isMuted: false,
+    timestamp: Date.now() - 14400000,
+    members: ['前端大神', '后端专家', '全栈工程师'],
+    source: 'M08'
+  },
+  {
+    id: 'group-5',
+    type: 'group',
+    groupName: '读书打卡群',
+    groupAvatar: 'book-open',
+    groupAvatarColor: '#9C27B0',
+    memberCount: 12,
+    lastMessage: '今天读完了《人类简史》第三章',
+    lastMessageSender: '书虫',
+    unreadCount: 0,
+    isPinned: false,
+    isMuted: false,
+    timestamp: Date.now() - 21600000,
+    members: ['书虫', '阅读达人', '文学爱好者'],
+    source: 'M08'
+  }
+];
+
+// 合并所有消息为单一混合列表
+let allMessages = [
+  ...JSON.parse(JSON.stringify(dadaData)),
+  ...JSON.parse(JSON.stringify(activityData)),
+  ...JSON.parse(JSON.stringify(friendData)),
+  ...JSON.parse(JSON.stringify(systemData)),
+  ...JSON.parse(JSON.stringify(noteData)),
+  ...JSON.parse(JSON.stringify(groupData))
+];
+
+// ==================== State ====================
+let searchActive = false;
+let searchKeyword = '';
+let deleteTargetId = null;
+let swipeState = {};
+let debounceTimer = null;
+
+/** 来自 URL ?tab= 的列表过滤：note | dada | activity | friend | system | group | null 表示全部 */
+let typeFilter = null;
+
+// 消息类型标签配置
+const TYPE_LABELS = {
+  dada: '搭搭',
+  activity: '活动',
+  friend: '好友',
+  system: '系统',
+  note: '传纸条',
+  group: '群聊'
+};
+
+// ==================== URL ?tab= 与顶栏标题 ====================
+function applyTabFromUrl() {
+  typeFilter = null;
+  try {
+    var params = new URLSearchParams(window.location.search);
+    var tab = (params.get('tab') || '').trim().toLowerCase();
+    var map = { note: 'note', dada: 'dada', activity: 'activity', friend: 'friend', system: 'system', group: 'group' };
+    if (map[tab]) typeFilter = map[tab];
+  } catch (e) {
+    typeFilter = null;
+  }
+
+  var titleEl = document.getElementById('navTitle');
+  if (titleEl) {
+    if (typeFilter && TYPE_LABELS[typeFilter]) {
+      titleEl.textContent = TYPE_LABELS[typeFilter];
+    } else {
+      titleEl.textContent = '消息中心';
+    }
+  }
+
+  var banner = document.getElementById('tabFilterBanner');
+  var labelEl = document.getElementById('tabFilterLabel');
+  if (banner && labelEl) {
+    if (typeFilter && TYPE_LABELS[typeFilter]) {
+      labelEl.textContent = '当前仅显示「' + TYPE_LABELS[typeFilter] + '」会话';
+      banner.hidden = false;
+    } else {
+      banner.hidden = true;
+    }
+  }
+}
+
+// ==================== Time Format ====================
+function formatTime(dateStr) {
+  const date = new Date(dateStr);
+  if (isNaN(date.getTime())) return '';
+  const now = new Date();
+  const diff = now - date;
+  const minutes = Math.floor(diff / 60000);
+  const hours = Math.floor(diff / 3600000);
+
+  if (minutes < 1) return '刚刚';
+  if (minutes < 60) return `${minutes}分钟前`;
+  if (hours < 24) {
+    if (date.toDateString() === now.toDateString()) {
+      return date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+    }
+  }
+  const yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (date.toDateString() === yesterday.toDateString()) {
+    return `昨天 ${date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}`;
+  }
+  if (date.getFullYear() === now.getFullYear()) {
+    return `${date.getMonth() + 1}-${String(date.getDate()).padStart(2,'0')}`;
+  }
+  return `${date.getFullYear()}-${date.getMonth() + 1}-${String(date.getDate()).padStart(2,'0')}`;
+}
+
+// ==================== Sort Logic ====================
+function sortMessages(list) {
+  return [...list].sort((a, b) => {
+    if (a.isPinned && !b.isPinned) return -1;
+    if (!a.isPinned && b.isPinned) return 1;
+    if (a.isPinned && b.isPinned) {
+      return new Date(b.pinnedTime || 0) - new Date(a.pinnedTime || 0);
+    }
+    const aUnread = a.unreadCount > 0 || (a.type === 'system' && !a.isRead);
+    const bUnread = b.unreadCount > 0 || (b.type === 'system' && !b.isRead);
+    if (aUnread && !bUnread) return -1;
+    if (!aUnread && bUnread) return 1;
+    const timeA = new Date(a.lastMessageTime || a.timestamp || 0);
+    const timeB = new Date(b.lastMessageTime || b.timestamp || 0);
+    return timeB - timeA;
+  });
+}
+
+// ==================== Search Highlight ====================
+function highlightKeyword(text, keyword) {
+  if (!keyword) return escapeHtml(text);
+  const escaped = escapeHtml(text);
+  const kw = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const regex = new RegExp(`(${kw})`, 'gi');
+  return escaped.replace(regex, '<span class="highlight-keyword">$1</span>');
+}
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+// ==================== Render Functions ====================
+function renderMessageItem(item, keyword, index) {
+  const hasPin = item.isPinned ? '<span class="pin-icon-left"><i data-lucide="pin" style="width:14px;height:14px;color:#fff"></i></span>' : '';
+  const hasMute = item.isMuted ? '<span class="mute-icon"><i data-lucide="volume-x" style="width:13px;height:13px"></i></span>' : '';
+
+  let unreadEl = '';
+  if (item.type === 'system') {
+    if (!item.isRead) {
+      unreadEl = '<span class="unread-dot"></span>';
+    }
+  } else {
+    if (item.unreadCount > 0) {
+      const num = item.unreadCount > 99 ? '99+' : item.unreadCount;
+      unreadEl = `<span class="unread-badge">${num}</span>`;
+    }
+  }
+
+  // 消息类型标签
+  const typeTag = item.type && TYPE_LABELS[item.type] 
+    ? `<span class="msg-type-tag ${item.type}">${TYPE_LABELS[item.type]}</span>` 
+    : '';
+
+  const bgClass = item.isPinned ? ' pinned-bg' : '';
+  const animationDelay = index * 50;
+
+  // 根据类型渲染不同的内容
+  let avatarEl = '';
+  let nameEl = '';
+  let previewEl = '';
+  let timeVal = '';
+
+  if (item.type === 'system') {
+    avatarEl = `<div class="msg-avatar system-icon"><i data-lucide="${item.icon}" style="width:24px;height:24px;color:${item.iconColor || 'rgba(255,255,255,0.6)'}"></i></div>`;
+    nameEl = `<span class="msg-name">${highlightKeyword(item.title, keyword)}</span>`;
+    previewEl = `<div class="msg-preview">${highlightKeyword(item.content, keyword)}</div>`;
+    timeVal = formatTime(item.timestamp);
+  } else if (item.type === 'group') {
+    avatarEl = `<div class="msg-avatar system-icon" style="background: rgba(129,140,248,0.15);"><i data-lucide="${item.groupAvatar}" style="width:24px;height:24px;color:${item.groupAvatarColor || '#818CF8'}"></i></div>`;
+    nameEl = `<span class="msg-name">${highlightKeyword(item.groupName, keyword)}</span>`;
+    const senderPreview = item.lastMessageSender ? `${item.lastMessageSender}: ` : '';
+    previewEl = `<div class="msg-preview">${highlightKeyword(senderPreview + item.lastMessage, keyword)}</div>`;
+    timeVal = formatTime(new Date(item.timestamp));
+  } else {
+    avatarEl = `<img class="msg-avatar" src="${item.avatar}" alt="${String(item.name).replace(/"/g, '&quot;')}" data-ak="${String(item.id).replace(/"/g, '&quot;')}" onerror="this.onerror=null;this.src=pickAvatarFallbackByKey(this.getAttribute('data-ak')||this.alt)">`;
+    nameEl = `<span class="msg-name${item.isMuted?' msg-name-muted':''}">${highlightKeyword(item.name, keyword)}</span>${hasMute}`;
+    if (item.memberCount) {
+      nameEl += `<span class="msg-member-count">(${item.memberCount}人)</span>`;
+    }
+    previewEl = `<div class="msg-preview">${highlightKeyword(item.lastMessage, keyword)}</div>`;
+    timeVal = formatTime(item.lastMessageTime);
+  }
+
+  return `
+    <div class="msg-item${bgClass}" data-id="${item.id}" data-type="${item.type}"
+         style="animation-delay: ${animationDelay}ms;">
+      ${hasPin}
+      <div class="swipe-actions"><button class="action-btn btn-delete" onclick="event.stopPropagation(); handleDelete('${item.id}')">删除</button><button class="action-btn btn-pin" onclick="event.stopPropagation(); handlePin('${item.id}')">置顶</button></div>
+      <div class="msg-item-inner">
+        ${avatarEl}
+        <div class="msg-body">
+          <div class="msg-header">
+            ${nameEl}
+            ${typeTag}
+          </div>
+          ${previewEl}
+        </div>
+        <div class="msg-right">
+          <span class="msg-time">${timeVal}</span>
+          ${unreadEl}
+        </div>
+      </div>
+    </div>`;
+}
+
+// ==================== Main Render ====================
+function renderList(keyword) {
+  const listEl = document.getElementById('messageList');
+  const emptyEl = document.getElementById('emptyState');
+  const kw = (keyword || '').trim();
+
+  let data = [...allMessages];
+
+  // 分类过滤（?tab=note 等；独立传纸条列表见 note-messages-preview.html）
+  if (typeFilter) {
+    data = data.filter(function (item) {
+      return item.type === typeFilter;
+    });
+  }
+
+  // 搜索过滤
+  if (kw) {
+    data = data.filter(function (item) {
+      if (item.type === 'system') {
+        return item.title.includes(kw) || item.content.includes(kw);
+      } else if (item.type === 'group') {
+        return item.groupName.includes(kw) || item.lastMessage.includes(kw);
+      }
+      return (item.name || '').includes(kw) || (item.lastMessage || '').includes(kw);
+    });
+  }
+
+  const sorted = sortMessages(data);
+
+  // 更新空状态提示
+  if (sorted.length === 0) {
+    listEl.innerHTML = '';
+    emptyEl.classList.add('visible');
+
+    if (kw) {
+      document.getElementById('emptyIcon').innerHTML = '<i data-lucide="search" style="width:64px;height:64px;color:rgba(255,255,255,0.5)"></i>';
+      document.getElementById('emptyText').textContent = '未找到相关消息';
+      document.getElementById('emptySubtext').textContent = '试试其他关键词';
+      document.getElementById('emptyActionBtn').style.display = 'none';
+    } else if (typeFilter === 'note') {
+      document.getElementById('emptyIcon').innerHTML = '<i data-lucide="mail" style="width:64px;height:64px;color:rgba(179,158,235,0.6)"></i>';
+      document.getElementById('emptyText').textContent = '暂无传纸条消息';
+      document.getElementById('emptySubtext').textContent = '去社友圈或迹遇给感兴趣的人发纸条吧~';
+      document.getElementById('emptyActionBtn').style.display = 'none';
+    } else if (typeFilter && TYPE_LABELS[typeFilter]) {
+      document.getElementById('emptyIcon').innerHTML = '<i data-lucide="message-circle" style="width:64px;height:64px;color:rgba(255,255,255,0.5)"></i>';
+      document.getElementById('emptyText').textContent = '暂无「' + TYPE_LABELS[typeFilter] + '」消息';
+      document.getElementById('emptySubtext').textContent = '切换分类或查看全部消息';
+      document.getElementById('emptyActionBtn').style.display = 'none';
+    } else {
+      document.getElementById('emptyIcon').innerHTML = '<i data-lucide="message-circle" style="width:64px;height:64px;color:rgba(255,255,255,0.5)"></i>';
+      document.getElementById('emptyText').textContent = '暂无消息';
+      document.getElementById('emptySubtext').textContent = '消息会显示在这里';
+      document.getElementById('emptyActionBtn').style.display = 'none';
+    }
+    return;
+  }
+
+  emptyEl.classList.remove('visible');
+
+  let html = '';
+  sorted.forEach(function (item, idx) {
+    html += renderMessageItem(item, kw, idx);
+  });
+
+  listEl.innerHTML = html;
+  bindSwipeEvents();
+  updateNavBadge();
+}
+
+// ==================== Message Click Handler ====================
+let lastNavigateAt = 0;
+function handleMessageClick(conversation) {
+  if (!conversation) return;
+  var now = Date.now();
+  if (now - lastNavigateAt < 450) {
+    return;
+  }
+  lastNavigateAt = now;
+
+  // 根据消息类型确定跳转页面
+  let targetPage = '';
+  let params = '';
+
+  if (conversation.type === 'system') {
+    targetPage = 'system-message-preview.html';
+  } else if (conversation.type === 'group') {
+    targetPage = 'chat-detail-preview.html';
+    params = '?conversationId=' + encodeURIComponent(conversation.id) + '&type=group';
+  } else if (conversation.type === 'friend') {
+    targetPage = 'chat-detail-preview.html';
+    params = '?conversationId=' + encodeURIComponent(conversation.id) + '&type=private';
+  } else if (conversation.type === 'dada') {
+    targetPage = 'chat-detail-preview.html';
+    params = '?conversationId=' + encodeURIComponent(conversation.id) + '&type=private';
+  } else if (conversation.type === 'activity') {
+    targetPage = 'chat-detail-preview.html';
+    params = '?conversationId=' + encodeURIComponent(conversation.id) + '&type=group';
+  } else if (conversation.type === 'note') {
+    if (conversation.friendRequestSent && !conversation.isFriend) {
+      targetPage = 'friend-verify-preview.html';
+      params = '';
+    } else {
+      targetPage = 'chat-detail-preview.html';
+      params = '?conversationId=' + encodeURIComponent(conversation.id) + '&type=private';
+    }
+  }
+
+  if (targetPage) {
+    window.location.href = targetPage + params;
+  }
+}
+
+// ==================== Search ====================
+function openSearch() {
+  searchActive = true;
+  document.getElementById('searchBox').classList.add('active');
+  document.getElementById('navTitle').classList.add('hidden');
+  document.getElementById('searchBtn').classList.add('hidden');
+  document.getElementById('searchInput').focus();
+}
+function closeSearch() {
+  searchActive = false;
+  document.getElementById('searchBox').classList.remove('active');
+  document.getElementById('navTitle').classList.remove('hidden');
+  document.getElementById('searchBtn').classList.remove('hidden');
+  document.getElementById('searchInput').value = '';
+  document.getElementById('clearBtn').classList.remove('visible');
+  searchKeyword = '';
+  renderList('');
+}
+function onSearchInput(e) {
+  const val = e.target.value;
+  document.getElementById('clearBtn').classList.toggle('visible', val.length > 0);
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(() => {
+    searchKeyword = val;
+    renderList(val);
+  }, 300);
+}
+
+// ==================== Left Swipe ====================
+function bindSwipeEvents() {
+  const items = document.querySelectorAll('.msg-item[data-id]');
+  items.forEach(item => {
+    const id = item.dataset.id;
+    item.addEventListener('touchstart', handleTouchStart, { passive: true });
+    item.addEventListener('touchmove', handleTouchMove, { passive: false });
+    item.addEventListener('touchend', handleTouchEnd, { passive: true });
+
+    // Mouse fallback for desktop
+    item.addEventListener('mousedown', handleMouseDown);
+  });
+}
+
+function getTouchX(e) {
+  return e.touches ? e.touches[0].clientX : e.clientX;
+}
+function getTouchY(e) {
+  if (e.changedTouches && e.changedTouches.length) return e.changedTouches[0].clientY;
+  return e.touches ? e.touches[0].clientY : e.clientY;
+}
+
+function handleTouchStart(e) {
+  const item = e.currentTarget;
+  const id = item.dataset.id;
+  const x = getTouchX(e);
+  const y = e.touches ? e.touches[0].clientY : e.clientY;
+  swipeState[id] = { startX: x, startY: y, currentX: x, swiping: false };
+  closeOtherSwipes(id);
+}
+function handleTouchMove(e) {
+  const item = e.currentTarget;
+  const id = item.dataset.id;
+  const state = swipeState[id];
+  if (!state) return;
+  state.currentX = getTouchX(e);
+  const diff = state.startX - state.currentX;
+  if (diff > 12) {
+    state.swiping = true;
+  }
+  // 仅在明显左滑时阻止默认行为；过早 preventDefault 会导致浏览器不派发 click，列表项点不进去
+  if (state.swiping && diff > 28) {
+    e.preventDefault();
+  }
+  if (state.swiping && diff >= 0) {
+    const translateX = Math.min(diff, 160);
+    item.style.transform = `translateX(${-translateX}px)`;
+    item.style.transition = 'none';
+  } else if (state.swiping) {
+    item.style.transform = 'translateX(0)';
+  }
+}
+function handleTouchEnd(e) {
+  const item = e.currentTarget;
+  const id = item.dataset.id;
+  const state = swipeState[id];
+  if (!state) return;
+  const diff = state.startX - state.currentX;
+  item.style.transition = 'transform 200ms ease-out';
+  if (diff > 60) {
+    item.classList.add('swiped');
+    item.style.transform = 'translateX(-160px)';
+  } else {
+    item.classList.remove('swiped');
+    item.style.transform = 'translateX(0)';
+  }
+  delete swipeState[id];
+  // 触摸「轻点」：水平/垂直位移都很小时才进入会话（避免与上下滑动列表冲突）
+  const endY = getTouchY(e);
+  const dy = Math.abs(endY - state.startY);
+  if (Math.abs(diff) < 18 && dy < 22 && !e.target.closest('.swipe-actions')) {
+    const conversation = allMessages.find(function (m) { return m.id === id; });
+    handleMessageClick(conversation);
+  }
+}
+
+// Mouse fallback
+function handleMouseDown(e) {
+  const item = e.currentTarget;
+  const id = item.dataset.id;
+  closeOtherSwipes(id);
+  const startX = e.clientX;
+  function onMouseMove(ev) {
+    const diff = startX - ev.clientX;
+    if (diff > 0) {
+      const translateX = Math.min(diff, 160);
+      item.style.transform = `translateX(${-translateX}px)`;
+      item.style.transition = 'none';
+    }
+  }
+  function onMouseUp(ev) {
+    const diff = startX - ev.clientX;
+    item.style.transition = 'transform 200ms ease-out';
+    if (diff > 60) {
+      item.classList.add('swiped');
+      item.style.transform = 'translateX(-160px)';
+    } else {
+      item.classList.remove('swiped');
+      item.style.transform = 'translateX(0)';
+    }
+    document.removeEventListener('mousemove', onMouseMove);
+    document.removeEventListener('mouseup', onMouseUp);
+  }
+  document.addEventListener('mousemove', onMouseMove);
+  document.addEventListener('mouseup', onMouseUp);
+}
+
+function closeOtherSwipes(exceptId) {
+  document.querySelectorAll('.msg-item.swiped').forEach(el => {
+    if (el.dataset.id !== exceptId) {
+      el.classList.remove('swiped');
+      el.style.transform = 'translateX(0)';
+    }
+  });
+}
+
+// ==================== Actions ====================
+function handleDelete(id) {
+  deleteTargetId = id;
+  document.getElementById('deleteModal').classList.add('visible');
+  document.getElementById('deleteModal').classList.remove('fade-out');
+}
+function confirmDelete() {
+  if (deleteTargetId) {
+    allMessages = allMessages.filter(function (item) { return item.id !== deleteTargetId; });
+    showToast('已删除');
+    renderList(searchKeyword);
+  }
+  closeModal();
+}
+function closeModal() {
+  const modal = document.getElementById('deleteModal');
+  modal.classList.add('fade-out');
+  setTimeout(() => {
+    modal.classList.remove('visible', 'fade-out');
+    deleteTargetId = null;
+  }, 200);
+}
+function handlePin(id) {
+  const idx = allMessages.findIndex(function (i) { return i.id === id; });
+  if (idx !== -1) {
+    const item = allMessages[idx];
+    if (item.type === 'system') return;
+    item.isPinned = !item.isPinned;
+    item.pinnedTime = item.isPinned ? new Date().toISOString() : null;
+    showToast(item.isPinned ? '已置顶' : '已取消置顶');
+    renderList(searchKeyword);
+    const el = document.querySelector('.msg-item[data-id="' + id + '"]');
+    if (el) {
+      el.classList.remove('swiped');
+      el.style.transform = 'translateX(0)';
+    }
+  }
+}
+
+// ==================== Toast ====================
+function showToast(msg) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.classList.add('show');
+  clearTimeout(toast._timer);
+  toast._timer = setTimeout(() => toast.classList.remove('show'), 1800);
+}
+
+// ==================== Update Nav Badge ====================
+function updateNavBadge() {
+  let total = 0;
+  allMessages.forEach(function (item) {
+    if (item.type === 'system') {
+      if (!item.isRead) total++;
+    } else {
+      total += (item.unreadCount || 0);
+    }
+  });
+
+  const navEl = document.getElementById('messageNavBadge');
+  if (!navEl) return;
+  if (total <= 0) {
+    navEl.textContent = '';
+    navEl.setAttribute('hidden', '');
+    return;
+  }
+  navEl.removeAttribute('hidden');
+  navEl.textContent = total > 99 ? '99+' : String(total);
+}
+
+// ==================== Event Bindings ====================
+document.getElementById('searchBtn').addEventListener('click', openSearch);
+document.getElementById('cancelSearchBtn').addEventListener('click', closeSearch);
+document.getElementById('searchInput').addEventListener('input', onSearchInput);
+document.getElementById('clearBtn').addEventListener('click', () => {
+  document.getElementById('searchInput').value = '';
+  document.getElementById('clearBtn').classList.remove('visible');
+  searchKeyword = '';
+  renderList('');
+});
+document.getElementById('modalCancel').addEventListener('click', closeModal);
+document.getElementById('modalConfirm').addEventListener('click', confirmDelete);
+document.getElementById('deleteModal').addEventListener('click', (e) => {
+  if (e.target === e.currentTarget) closeModal();
+});
+
+// Empty action button
+document.getElementById('emptyActionBtn').addEventListener('click', () => {
+  showToast('跳转到社交空间...');
+});
+
+// 列表点击：进入会话（桌面端；移动端见 handleTouchEnd 轻点兜底）
+document.getElementById('messageList').addEventListener('click', (e) => {
+  if (e.target.closest('.swipe-actions')) {
+    return;
+  }
+  const row = e.target.closest('.msg-item[data-id]');
+  if (row) {
+    const id = row.dataset.id;
+    const conversation = allMessages.find(function (m) { return m.id === id; });
+    handleMessageClick(conversation);
+    return;
+  }
+  closeOtherSwipes(null);
+});
+
+// ==================== Init ====================
+window.addEventListener('load', function () {
+  applyTabFromUrl();
+  renderList('');
+  if (typeof lucide !== 'undefined') { lucide.createIcons(); }
+});
+window.addEventListener('resize', () => {});
+
+// ==================== Bottom Navigation ====================
+function handleBottomNav(navId) {
+  var routeMap = {
+    home: 'home-preview.html',
+    community: 'community-preview.html',
+    message: 'message-center-preview.html',
+    profile: 'personal-center-preview.html'
+  };
+
+  document.querySelectorAll('.bottom-nav .nav-item').forEach(function (item) {
+    item.classList.remove('active');
+  });
+  var activeBtn = document.querySelector('.bottom-nav .nav-item[data-nav="' + navId + '"]');
+  if (activeBtn) activeBtn.classList.add('active');
+
+  var targetRoute = routeMap[navId];
+  if (targetRoute && navId !== 'message') {
+    var separator = targetRoute.indexOf('?') !== -1 ? '&' : '?';
+    window.location.href = targetRoute + separator + '_t=' + Date.now();
+  }
+}
+</script>
+</body>
+</html>

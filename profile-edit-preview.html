@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>编辑资料 - SoulStar</title>
+<style>
+:root {
+  --purple: #B39EEB;
+  --pink: #F1A7C5;
+  --gradient: linear-gradient(135deg, var(--purple), var(--pink));
+  --bg: #0f0e17;
+  --card-bg: rgba(255, 255, 255, 0.08);
+  --card-border: rgba(255, 255, 255, 0.12);
+  --text-primary: #ffffff;
+  --text-secondary: rgba(255, 255, 255, 0.7);
+  --text-hint: rgba(255, 255, 255, 0.5);
+  --input-bg: rgba(255, 255, 255, 0.06);
+  --input-border: rgba(255, 255, 255, 0.15);
+  --radius: 16px;
+  --radius-sm: 10px;
+  --safe-bottom: env(safe-area-inset-bottom, 20px);
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text-primary);
+  min-height: 100vh;
+  padding-bottom: var(--safe-bottom);
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 头部 */
+.header {
+  display: flex;
+  align-items: center;
+  padding: 12px 16px;
+  padding-top: calc(12px + env(safe-area-inset-top, 20px));
+  background: rgba(15, 14, 23, 0.95);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.header-back {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-primary);
+  text-decoration: none;
+  font-size: 20px;
+  transition: transform 0.2s ease;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.header-back:active {
+  transform: scale(0.9);
+}
+
+.header-title {
+  flex: 1;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 600;
+  background: var(--gradient);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.header-save {
+  padding: 6px 16px;
+  border-radius: 20px;
+  border: none;
+  background: var(--gradient);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.2s, box-shadow 0.3s;
+}
+
+.header-save:active {
+  transform: scale(0.95);
+}
+
+/* 内容区域 */
+.content {
+  padding-bottom: calc(80px + var(--safe-bottom));
+}
+
+/* 头像和背景图 */
+.cover-section {
+  position: relative;
+  height: 220px;
+  overflow: hidden;
+}
+
+.cover-bg {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(135deg, rgba(179, 158, 235, 0.3), rgba(241, 167, 197, 0.3));
+  background-size: cover;
+  background-position: center;
+  position: relative;
+}
+
+.cover-bg:active {
+  transform: scale(0.98);
+  transition: transform 0.2s;
+}
+
+.cover-edit-btn {
+  position: absolute;
+  right: 16px;
+  top: 16px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.avatar-wrapper {
+  position: absolute;
+  left: 24px;
+  bottom: -40px;
+}
+
+.avatar {
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  background: var(--gradient);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32px;
+  border: 3px solid var(--bg);
+  position: relative;
+  cursor: pointer;
+  transition: transform 0.3s;
+}
+
+.avatar:active {
+  transform: scale(0.93);
+}
+
+.avatar-edit {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--gradient);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  border: 2px solid var(--bg);
+}
+
+/* 表单区域 */
+.form-section {
+  padding: 20px 16px;
+}
+
+.form-group {
+  margin-bottom: 16px;
+}
+
+.form-label {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-bottom: 8px;
+  display: block;
+}
+
+.form-input, .form-select, .form-textarea {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--input-border);
+  background: var(--input-bg);
+  color: var(--text-primary);
+  font-size: 15px;
+  transition: border-color 0.25s, box-shadow 0.25s;
+  outline: none;
+}
+
+.form-input:focus, .form-select:focus, .form-textarea:focus {
+  border-color: var(--purple);
+  box-shadow: 0 0 0 3px rgba(179, 158, 235, 0.2);
+}
+
+.form-textarea {
+  min-height: 80px;
+  resize: vertical;
+}
+
+/* 性别/生日/血型 行 */
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+/* 星座自动计算 */
+.zodiac-display {
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(135deg, rgba(179, 158, 235, 0.2), rgba(241, 167, 197, 0.2));
+  border: 1px solid rgba(179, 158, 235, 0.3);
+  font-size: 15px;
+  color: var(--text-primary);
+}
+
+/* 兴趣标签 */
+.tags-container {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 42px;
+}
+
+.tag-item {
+  padding: 6px 14px;
+  border-radius: 20px;
+  background: var(--gradient);
+  font-size: 13px;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: transform 0.2s, opacity 0.2s;
+  user-select: none;
+}
+
+.tag-item:active {
+  transform: scale(0.9);
+}
+
+.tag-remove {
+  font-size: 14px;
+  opacity: 0.8;
+}
+
+.tag-add {
+  padding: 6px 14px;
+  border-radius: 20px;
+  border: 1px dashed var(--input-border);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.tag-add:active {
+  border-color: var(--purple);
+  color: var(--purple);
+}
+
+/* 弹窗 */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.7);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.modal-overlay.active {
+  display: flex;
+}
+
+.modal {
+  background: #1e1c2e;
+  border-radius: var(--radius);
+  padding: 24px 20px;
+  width: 85%;
+  max-width: 340px;
+  animation: modalIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+@keyframes modalIn {
+  from {
+    opacity: 0;
+    transform: scale(0.9) translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.modal-title {
+  font-size: 17px;
+  font-weight: 600;
+  margin-bottom: 16px;
+  text-align: center;
+  background: var(--gradient);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.tag-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.tag-option {
+  padding: 8px 14px;
+  border-radius: 20px;
+  background: var(--input-bg);
+  border: 1px solid var(--input-border);
+  color: var(--text-primary);
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.tag-option.selected {
+  background: var(--gradient);
+  border-color: transparent;
+}
+
+.tag-option:active {
+  transform: scale(0.95);
+}
+
+.modal-btns {
+  display: flex;
+  gap: 12px;
+}
+
+.modal-btn {
+  flex: 1;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  border: none;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.2s;
+}
+
+.modal-btn:active {
+  transform: scale(0.95);
+}
+
+.modal-btn-cancel {
+  background: var(--input-bg);
+  color: var(--text-secondary);
+}
+
+.modal-btn-confirm {
+  background: var(--gradient);
+  color: #fff;
+}
+
+/* 性别选择 */
+.gender-options {
+  display: flex;
+  gap: 12px;
+}
+
+.gender-option {
+  flex: 1;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--input-border);
+  background: var(--input-bg);
+  text-align: center;
+  font-size: 14px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.gender-option.active {
+  background: var(--gradient);
+  color: #fff;
+  border-color: transparent;
+}
+
+.gender-option:active {
+  transform: scale(0.95);
+}
+
+/* 保存提示 */
+.toast {
+  position: fixed;
+  top: calc(50px + env(safe-area-inset-top, 20px));
+  left: 50%;
+  transform: translateX(-50%) translateY(-20px);
+  background: var(--gradient);
+  color: #fff;
+  padding: 10px 24px;
+  border-radius: 24px;
+  font-size: 14px;
+  opacity: 0;
+  pointer-events: none;
+  transition: all 0.3s;
+  z-index: 999;
+}
+
+.toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* 滚动条 */
+::-webkit-scrollbar {
+  display: none;
+}
+</style>
+</head>
+<body>
+
+<!-- 头部 -->
+<header class="header">
+  <button class="header-back" onclick="goBack()">&#x276E;</button>
+  <div class="header-title">编辑资料</div>
+  <button class="header-save" onclick="saveProfile()">保存</button>
+</header>
+
+<!-- 头像和背景 -->
+<div class="cover-section">
+  <div class="cover-bg" onclick="changeCover()"></div>
+  <div class="avatar-wrapper">
+    <div class="avatar" onclick="changeAvatar()">
+      <span>🌟</span>
+      <div class="avatar-edit">✏️</div>
+    </div>
+  </div>
+  <div class="cover-edit-btn" onclick="changeCover()">📷</div>
+</div>
+
+<!-- 表单 -->
+<div class="content">
+  <div class="form-section">
+    <!-- 昵称 -->
+    <div class="form-group">
+      <label class="form-label">昵称</label>
+      <input class="form-input" type="text" id="nickname" value="StarWalker_星行者" maxlength="20">
+    </div>
+
+    <!-- 性别 -->
+    <div class="form-group">
+      <label class="form-label">性别</label>
+      <div class="gender-options">
+        <div class="gender-option active" onclick="setGender(this, 'male')">♂ 男</div>
+        <div class="gender-option" onclick="setGender(this, 'female')">♀ 女</div>
+        <div class="gender-option" onclick="setGender(this, 'other')">⚡ 自定义</div>
+      </div>
+    </div>
+
+    <!-- 生日 + 血型 -->
+    <div class="form-group">
+      <div class="form-row">
+        <div>
+          <label class="form-label">生日</label>
+          <input class="form-input" type="date" id="birthday" value="1996-06-15" onchange="calcZodiac()">
+        </div>
+        <div>
+          <label class="form-label">血型</label>
+          <select class="form-select" id="bloodType">
+            <option value="">请选择</option>
+            <option value="A">A型</option>
+            <option value="B">B型</option>
+            <option value="AB">AB型</option>
+            <option value="O" selected>O型</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- 星座 -->
+    <div class="form-group">
+      <label class="form-label">星座</label>
+      <div class="zodiac-display" id="zodiacDisplay">♊ 双子座</div>
+    </div>
+
+    <!-- 城市 -->
+    <div class="form-group">
+      <label class="form-label">城市</label>
+      <input class="form-input" type="text" id="city" value="上海市 · 浦东新区" placeholder="点击选择城市" readonly onclick="showCityPicker()">
+    </div>
+
+    <!-- 简介 -->
+    <div class="form-group">
+      <label class="form-label">个人简介</label>
+      <textarea class="form-textarea" id="bio" placeholder="介绍一下自己吧..." maxlength="200">热爱星空，喜欢探索未知的可能性。在这里遇见更好的自己和有趣的人 ✨</textarea>
+    </div>
+
+    <!-- 兴趣标签 -->
+    <div class="form-group">
+      <label class="form-label">兴趣标签 <span style="color: var(--text-hint);">(最多5个)</span></label>
+      <div class="tags-container" id="tagsContainer">
+        <div class="tag-item" onclick="removeTag(this)">天文 <span class="tag-remove">×</span></div>
+        <div class="tag-item" onclick="removeTag(this)">音乐 <span class="tag-remove">×</span></div>
+        <div class="tag-item" onclick="removeTag(this)">摄影 <span class="tag-remove">×</span></div>
+        <button class="tag-add" onclick="showTagModal()">+ 添加</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 添加标签弹窗 -->
+<div class="modal-overlay" id="tagModal">
+  <div class="modal">
+    <div class="modal-title">选择兴趣标签</div>
+    <div class="tag-options" id="tagOptions">
+      <div class="tag-option" onclick="toggleTagOption(this)">阅读</div>
+      <div class="tag-option" onclick="toggleTagOption(this)">旅行</div>
+      <div class="tag-option" onclick="toggleTagOption(this)">游戏</div>
+      <div class="tag-option" onclick="toggleTagOption(this)">美食</div>
+      <div class="tag-option" onclick="toggleTagOption(this)">运动</div>
+      <div class="tag-option" onclick="toggleTagOption(this)">电影</div>
+      <div class="tag-option" onclick="toggleTagOption(this)">绘画</div>
+      <div class="tag-option" onclick="toggleTagOption(this)">编程</div>
+      <div class="tag-option" onclick="toggleTagOption(this)">舞蹈</div>
+      <div class="tag-option" onclick="toggleTagOption(this)">冥想</div>
+      <div class="tag-option" onclick="toggleTagOption(this)">写作</div>
+      <div class="tag-option" onclick="toggleTagOption(this)">园艺</div>
+    </div>
+    <div class="modal-btns">
+      <button class="modal-btn modal-btn-cancel" onclick="hideTagModal()">取消</button>
+      <button class="modal-btn modal-btn-confirm" onclick="confirmTags()">确认</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+function goBack() {
+  if (window.history.length > 1) {
+    window.history.back();
+  } else {
+    window.location.href = 'index.html';
+  }
+}
+
+function showToast(msg) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 2000);
+}
+
+function setGender(el, type) {
+  document.querySelectorAll('.gender-option').forEach(e => e.classList.remove('active'));
+  el.classList.add('active');
+}
+
+function calcZodiac() {
+  const date = document.getElementById('birthday').value;
+  if (!date) return;
+  const [y, m, d] = date.split('-').map(Number);
+  const zodiacs = [
+    { name: '摩羯座', icon: '♑', end: [1, 19] },
+    { name: '水瓶座', icon: '♒', end: [2, 18] },
+    { name: '双鱼座', icon: '♓', end: [3, 20] },
+    { name: '白羊座', icon: '♈', end: [4, 19] },
+    { name: '金牛座', icon: '♉', end: [5, 20] },
+    { name: '双子座', icon: '♊', end: [6, 21] },
+    { name: '巨蟹座', icon: '♋', end: [7, 22] },
+    { name: '狮子座', icon: '♌', end: [8, 22] },
+    { name: '处女座', icon: '♍', end: [9, 22] },
+    { name: '天秤座', icon: '♎', end: [10, 23] },
+    { name: '天蝎座', icon: '♏', end: [11, 22] },
+    { name: '射手座', icon: '♐', end: [12, 21] },
+    { name: '摩羯座', icon: '♑', end: [13, 0] }
+  ];
+  for (let z of zodiacs) {
+    if (m < z.end[0] || (m === z.end[0] && d <= z.end[1])) {
+      document.getElementById('zodiacDisplay').textContent = z.icon + ' ' + z.name;
+      return;
+    }
+  }
+}
+
+function showTagModal() {
+  const count = document.querySelectorAll('#tagsContainer .tag-item').length;
+  if (count >= 5) {
+    showToast('最多只能添加5个标签');
+    return;
+  }
+  document.getElementById('tagModal').classList.add('active');
+}
+
+function hideTagModal() {
+  document.getElementById('tagModal').classList.remove('active');
+}
+
+function toggleTagOption(el) {
+  el.classList.toggle('selected');
+}
+
+function confirmTags() {
+  const container = document.getElementById('tagsContainer');
+  const selected = document.querySelectorAll('.tag-option.selected');
+  const currentCount = container.querySelectorAll('.tag-item').length;
+  
+  if (currentCount + selected.length > 5) {
+    showToast('最多只能添加5个标签');
+    return;
+  }
+
+  selected.forEach(opt => {
+    const text = opt.textContent.trim();
+    const tag = document.createElement('div');
+    tag.className = 'tag-item';
+    tag.innerHTML = text + ' <span class="tag-remove">×</span>';
+    tag.onclick = function () { removeTag(this); };
+    container.insertBefore(tag, container.querySelector('.tag-add'));
+  });
+
+  document.querySelectorAll('.tag-option.selected').forEach(el => el.classList.remove('selected'));
+  hideTagModal();
+}
+
+function removeTag(el) {
+  el.style.transform = 'scale(0)';
+  el.style.opacity = '0';
+  el.style.transition = 'all 0.25s ease';
+  setTimeout(() => el.remove(), 250);
+}
+
+function changeAvatar() {
+  showToast('请选择头像');
+  // 实际场景调用相册
+}
+
+function changeCover() {
+  showToast('请选择背景图');
+}
+
+function showCityPicker() {
+  showToast('打开城市选择器');
+}
+
+function saveProfile() {
+  showToast('资料已保存 ✓');
+}
+
+// 页面加载动画
+document.addEventListener('DOMContentLoaded', () => {
+  const groups = document.querySelectorAll('.form-group');
+  groups.forEach((g, i) => {
+    g.style.opacity = '0';
+    g.style.transform = 'translateY(20px)';
+    g.style.transition = 'all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275)';
+    setTimeout(() => {
+      g.style.opacity = '1';
+      g.style.transform = 'translateY(0)';
+    }, 150 + i * 80);
+  });
+});
+</script>
+</body>
+</html>

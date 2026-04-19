@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>歌曲匹配 - IU交互空间</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://unpkg.com/framer-motion@10.16.4/dist/framer-motion.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: #1E1B38;
+      overflow-x: hidden;
+    }
+    
+    /* 自定义滚动条 */
+    ::-webkit-scrollbar {
+      width: 4px;
+    }
+    
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 2px;
+    }
+    
+    /* 输入框placeholder颜色 */
+    ::placeholder {
+      color: rgba(255, 255, 255, 0.3);
+    }
+    
+    /* 禁用文本选择 */
+    .no-select {
+      -webkit-user-select: none;
+      user-select: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+    const { motion, AnimatePresence } = window.Motion || {};
+
+    // ============ 动画配置常量 ============
+    const SPRING_STANDARD = { type: "spring", stiffness: 300, damping: 25 };
+    const SPRING_BOUNCY = { type: "spring", stiffness: 400, damping: 20 };
+    const EASE_OUT_BACK = [0.175, 0.885, 0.32, 1.275];
+
+    const DURATION_INSTANT = 0.2;
+    const DURATION_FAST = 0.25;
+    const DURATION_STANDARD = 0.3;
+    const DURATION_SLOW = 0.7;
+
+    // ============ 模拟搜索数据 ============
+    const MOCK_SONGS = [
+      { id: 1, title: "晴天", artist: "周杰伦", album: "叶惠美", type: "song" },
+      { id: 2, title: "七里香", artist: "周杰伦", album: "七里香", type: "song" },
+      { id: 3, title: "稻香", artist: "周杰伦", album: "魔杰座", type: "song" },
+      { id: 4, title: "告白气球", artist: "周杰伦", album: "周杰伦的床边故事", type: "song" },
+      { id: 5, title: "演员", artist: "薛之谦", album: "初学者", type: "song" },
+      { id: 6, title: "体面", artist: "于文文", album: "体面", type: "song" },
+      { id: 7, title: "后来", artist: "刘若英", album: "我等你", type: "song" },
+      { id: 8, title: "小幸运", artist: "田馥甄", album: "我的少女时代", type: "song" },
+      { id: 9, title: "追光者", artist: "岑宁儿", album: "追光者", type: "song" },
+      { id: 10, title: "起风了", artist: "买辣椒也用券", album: "起风了", type: "song" },
+      { id: 11, title: "像我这样的人", artist: "毛不易", album: "平凡的一天", type: "song" },
+      { id: 12, title: "成都", artist: "赵雷", album: "成都", type: "song" },
+    ];
+
+    // ============ 图标组件 ============
+    const ChevronLeftIcon = () => (
+      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="m15 18-6-6 6-6"/>
+      </svg>
+    );
+
+    const SearchIcon = () => (
+      <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="11" cy="11" r="8"/>
+        <path d="m21 21-4.3-4.3"/>
+      </svg>
+    );
+
+    const MusicIcon = ({ size = 18 }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M9 18V5l12-2v13"/>
+        <circle cx="6" cy="18" r="3"/>
+        <circle cx="18" cy="16" r="3"/>
+      </svg>
+    );
+
+    const Mic2Icon = () => (
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="m12 8-9.04 9.06a2.82 2.82 0 1 0 3.98 3.98L16 12"/>
+        <circle cx="17" cy="7" r="5"/>
+      </svg>
+    );
+
+    const DiscIcon = () => (
+      <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="10"/>
+        <circle cx="12" cy="12" r="2"/>
+      </svg>
+    );
+
+    const XIcon = () => (
+      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M18 6 6 18"/>
+        <path d="m6 6 12 12"/>
+      </svg>
+    );
+
+    const SparklesIcon = () => (
+      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/>
+        <path d="M5 3v4"/>
+        <path d="M19 17v4"/>
+        <path d="M3 5h4"/>
+        <path d="M17 19h4"/>
+      </svg>
+    );
+
+    const HeadphonesIcon = ({ size = 40 }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M3 14v3a2 2 0 0 0 2 2h2a1 1 0 0 0 1-1v-4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2z"/>
+        <path d="M21 14v3a2 2 0 0 1-2 2h-2a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h3a2 2 0 0 1 2 2z"/>
+        <path d="M3 14a8 8 0 0 1 16 0"/>
+      </svg>
+    );
+
+    // ============ 星空背景组件 ============
+    function StarBackground({ isAccelerated = false, starCount = 60 }) {
+      const [stars, setStars] = useState([]);
+      const [isVisible, setIsVisible] = useState(false);
+
+      useEffect(() => {
+        const generatedStars = [];
+        for (let i = 0; i < starCount; i++) {
+          generatedStars.push({
+            id: i,
+            x: Math.random() * 100,
+            y: Math.random() * 100,
+            size: Math.random() * 2 + 1,
+            opacity: Math.random() * 0.5 + 0.2,
+            duration: Math.random() * 3 + 2,
+            delay: Math.random() * 2,
+          });
+        }
+        setStars(generatedStars);
+        
+        const timer = setTimeout(() => setIsVisible(true), 50);
+        return () => clearTimeout(timer);
+      }, [starCount]);
+
+      return (
+        <div 
+          className="fixed inset-0 overflow-hidden pointer-events-none z-0"
+          style={{
+            background: "linear-gradient(135deg, #1C1936 0%, #2B2455 50%, #16142E 100%)",
+          }}
+        >
+          {/* 装饰光晕 */}
+          <motion.div
+            className="absolute -top-32 -left-32 w-[600px] h-[600px] rounded-full"
+            style={{ background: "rgba(241, 167, 197, 0.1)", filter: "blur(120px)" }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: isVisible ? 1 : 0 }}
+            transition={{ duration: 0.5 }}
+          />
+          <motion.div
+            className="absolute top-1/3 -right-40 w-[500px] h-[500px] rounded-full"
+            style={{ background: "rgba(163, 217, 232, 0.1)", filter: "blur(140px)" }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: isVisible ? 1 : 0 }}
+            transition={{ duration: 0.5, delay: 0.1 }}
+          />
+          <motion.div
+            className="absolute -bottom-40 left-0 w-96 h-96 rounded-full"
+            style={{ background: "rgba(179, 158, 235, 0.15)", filter: "blur(100px)" }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: isVisible ? 1 : 0 }}
+            transition={{ duration: 0.5, delay: 0.2 }}
+          />
+
+          {/* 星星层 */}
+          <div className="absolute inset-0">
+            {stars.map((star) => (
+              <motion.div
+                key={star.id}
+                className="absolute rounded-full"
+                style={{
+                  left: `${star.x}%`,
+                  top: `${star.y}%`,
+                  width: star.size,
+                  height: star.size,
+                  backgroundColor: "white",
+                  boxShadow: `0 0 ${star.size * 2}px rgba(255,255,255,0.5)`,
+                }}
+                initial={{ opacity: 0, scale: 0 }}
+                animate={{
+                  opacity: isVisible ? [star.opacity * 0.3, star.opacity, star.opacity * 0.3] : 0,
+                  scale: isVisible ? [0.8, 1.2, 0.8] : 0,
+                  y: isAccelerated ? [0, -100] : 0,
+                }}
+                transition={{
+                  opacity: {
+                    duration: star.duration,
+                    repeat: Infinity,
+                    ease: "easeInOut",
+                    delay: star.delay,
+                  },
+                  scale: {
+                    duration: star.duration,
+                    repeat: Infinity,
+                    ease: "easeInOut",
+                    delay: star.delay,
+                  },
+                  y: isAccelerated ? {
+                    duration: 0.5,
+                    repeat: Infinity,
+                    ease: "linear",
+                  } : {
+                    duration: 0,
+                  },
+                }}
+              />
+            ))}
+          </div>
+
+          {/* 流星效果 */}
+          {!isAccelerated && (
+            <div className="absolute inset-0">
+              {[...Array(3)].map((_, i) => (
+                <motion.div
+                  key={`meteor-${i}`}
+                  className="absolute w-1 h-1 bg-white rounded-full"
+                  style={{
+                    boxShadow: "0 0 6px 2px rgba(255,255,255,0.8), 0 0 20px 4px rgba(179,158,235,0.4)",
+                    left: "80%",
+                    top: "10%",
+                  }}
+                  initial={{ x: 0, y: 0, opacity: 0 }}
+                  animate={{
+                    x: [-100, -400],
+                    y: [0, 300],
+                    opacity: [0, 1, 0],
+                  }}
+                  transition={{
+                    duration: 1.5,
+                    repeat: Infinity,
+                    repeatDelay: 3 + i * 2,
+                    delay: i * 2,
+                    ease: "easeOut",
+                  }}
+                />
+              ))}
+            </div>
+          )}
+
+          {/* 加速流动时的粒子效果 */}
+          {isAccelerated && (
+            <div className="absolute inset-0">
+              {[...Array(20)].map((_, i) => (
+                <motion.div
+                  key={`particle-${i}`}
+                  className="absolute w-0.5 h-8 rounded-full"
+                  style={{
+                    left: `${Math.random() * 100}%`,
+                    top: "-10%",
+                    background: `linear-gradient(to bottom, transparent, ${
+                      i % 3 === 0 ? "#B39EEB" : i % 3 === 1 ? "#F1A7C5" : "#A3D9E8"
+                    }, transparent)`,
+                    opacity: 0.6,
+                  }}
+                  animate={{
+                    y: ["0vh", "120vh"],
+                    opacity: [0, 0.8, 0],
+                  }}
+                  transition={{
+                    duration: 0.8 + Math.random() * 0.5,
+                    repeat: Infinity,
+                    delay: Math.random() * 0.5,
+                    ease: "linear",
+                  }}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // ============ 匹配动画组件 ============
+    function MatchAnimation({ isVisible, title, subtitle, duration = 1500, onComplete }) {
+      const [phase, setPhase] = useState("idle");
+
+      useEffect(() => {
+        if (!isVisible) {
+          setPhase("idle");
+          return;
+        }
+
+        setPhase("accelerating");
+
+        const convergeTimer = setTimeout(() => {
+          setPhase("converging");
+        }, duration * 0.3);
+
+        const completeTimer = setTimeout(() => {
+          setPhase("complete");
+          onComplete?.();
+        }, duration);
+
+        return () => {
+          clearTimeout(convergeTimer);
+          clearTimeout(completeTimer);
+        };
+      }, [isVisible, duration, onComplete]);
+
+      return (
+        <AnimatePresence>
+          {isVisible && phase !== "complete" && (
+            <motion.div
+              className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.3 }}
+            >
+              {/* 星空背景 - 加速模式 */}
+              <StarBackground 
+                isAccelerated={phase === "accelerating" || phase === "converging"} 
+                starCount={80}
+              />
+
+              {/* 中心内容区域 */}
+              <div className="relative z-10 flex flex-col items-center">
+                {/* 图标动画 */}
+                <motion.div
+                  className="relative mb-8"
+                  initial={{ scale: 0, rotate: -180 }}
+                  animate={{ 
+                    scale: phase === "converging" ? [1, 1.5, 0] : 1,
+                    rotate: phase === "accelerating" ? 360 : 0,
+                  }}
+                  transition={{
+                    scale: { duration: 0.5 },
+                    rotate: { duration: 1, ease: "linear" },
+                  }}
+                >
+                  {/* 发光背景 */}
+                  <motion.div
+                    className="absolute inset-0 rounded-full"
+                    style={{
+                      background: "linear-gradient(135deg, #A3D9E8, #B39EEB)",
+                      filter: "blur(20px)",
+                    }}
+                    animate={{
+                      scale: [1, 1.3, 1],
+                      opacity: [0.5, 0.8, 0.5],
+                    }}
+                    transition={{ duration: 1, repeat: Infinity }}
+                  />
+
+                  {/* 图标容器 */}
+                  <div
+                    className="relative w-24 h-24 rounded-full flex items-center justify-center"
+                    style={{
+                      background: "linear-gradient(135deg, #A3D9E8, #B39EEB)",
+                      boxShadow: "0 0 60px rgba(179,158,235,0.5)",
+                    }}
+                  >
+                    <HeadphonesIcon size={40} />
+                  </div>
+
+                  {/* 旋转装饰 */}
+                  <motion.div
+                    className="absolute inset-0"
+                    animate={{ rotate: 360 }}
+                    transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
+                  >
+                    {[...Array(6)].map((_, i) => (
+                      <motion.div
+                        key={i}
+                        className="absolute w-2 h-2 rounded-full"
+                        style={{
+                          background: "#A3D9E8",
+                          left: "50%",
+                          top: "50%",
+                          transform: `rotate(${i * 60}deg) translateX(60px)`,
+                        }}
+                        animate={{
+                          scale: [1, 1.5, 1],
+                          opacity: [0.5, 1, 0.5],
+                        }}
+                        transition={{
+                          duration: 1,
+                          repeat: Infinity,
+                          delay: i * 0.1,
+                        }}
+                      />
+                    ))}
+                  </motion.div>
+                </motion.div>
+
+                {/* 标题文字 */}
+                <motion.div
+                  className="text-center"
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.2 }}
+                >
+                  <motion.p
+                    className="text-white/60 text-sm mb-2"
+                    animate={{ opacity: [0.4, 1, 0.4] }}
+                    transition={{ duration: 1.5, repeat: Infinity }}
+                  >
+                    正在寻找同频的人...
+                  </motion.p>
+                  
+                  <motion.h2
+                    className="text-xl font-bold text-white mb-1"
+                    initial={{ opacity: 0, scale: 0.9 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ delay: 0.3, type: "spring", stiffness: 300, damping: 25 }}
+                  >
+                    {title}
+                  </motion.h2>
+                  
+                  {subtitle && (
+                    <motion.p
+                      className="text-white/50 text-sm"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      transition={{ delay: 0.4 }}
+                    >
+                      {subtitle}
+                    </motion.p>
+                  )}
+                </motion.div>
+
+                {/* 粒子汇聚效果 */}
+                {phase === "converging" && (
+                  <div className="absolute inset-0 pointer-events-none">
+                    {[...Array(12)].map((_, i) => (
+                      <motion.div
+                        key={`particle-${i}`}
+                        className="absolute w-3 h-3 rounded-full"
+                        style={{
+                          background: "linear-gradient(135deg, #A3D9E8, #B39EEB)",
+                          left: `${50 + Math.cos((i / 12) * Math.PI * 2) * 40}%`,
+                          top: `${50 + Math.sin((i / 12) * Math.PI * 2) * 40}%`,
+                        }}
+                        initial={{ scale: 0, x: 0, y: 0 }}
+                        animate={{
+                          scale: [0, 1, 0],
+                          x: -Math.cos((i / 12) * Math.PI * 2) * 150,
+                          y: -Math.sin((i / 12) * Math.PI * 2) * 150,
+                        }}
+                        transition={{
+                          duration: 0.8,
+                          ease: "easeOut",
+                        }}
+                      />
+                    ))}
+                  </div>
+                )}
+
+                {/* 进度指示器 */}
+                <motion.div
+                  className="absolute bottom-20 left-1/2 -translate-x-1/2 flex gap-2"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ delay: 0.5 }}
+                >
+                  {[...Array(3)].map((_, i) => (
+                    <motion.div
+                      key={i}
+                      className="w-2 h-2 rounded-full"
+                      style={{ background: "#A3D9E8" }}
+                      animate={{
+                        scale: [1, 1.5, 1],
+                        opacity: [0.3, 1, 0.3],
+                      }}
+                      transition={{
+                        duration: 0.8,
+                        repeat: Infinity,
+                        delay: i * 0.2,
+                      }}
+                    />
+                  ))}
+                </motion.div>
+              </div>
+
+              {/* 渐变遮罩 - 底部淡出 */}
+              <div 
+                className="absolute bottom-0 left-0 right-0 h-32 pointer-events-none"
+                style={{
+                  background: "linear-gradient(to top, #1E1B38 0%, transparent 100%)",
+                }}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
+      );
+    }
+
+    // ============ 主页面组件 ============
+    function SongMatchSearchPage() {
+      const [searchQuery, setSearchQuery] = useState("");
+      const [searchResults, setSearchResults] = useState([]);
+      const [showResults, setShowResults] = useState(false);
+      const [isFocused, setIsFocused] = useState(false);
+      const [selectedSong, setSelectedSong] = useState(null);
+      const [isMatching, setIsMatching] = useState(false);
+      const inputRef = useRef(null);
+
+      // 自动获取焦点
+      useEffect(() => {
+        const timer = setTimeout(() => {
+          inputRef.current?.focus();
+        }, 500);
+        return () => clearTimeout(timer);
+      }, []);
+
+      // 实时搜索
+      useEffect(() => {
+        if (searchQuery.trim()) {
+          const query = searchQuery.toLowerCase();
+          const filtered = MOCK_SONGS.filter(
+            (song) =>
+              song.title.toLowerCase().includes(query) ||
+              song.artist.toLowerCase().includes(query) ||
+              song.album.toLowerCase().includes(query)
+          ).slice(0, 6);
+          setSearchResults(filtered);
+          setShowResults(true);
+        } else {
+          setSearchResults([]);
+          setShowResults(false);
+          setSelectedSong(null);
+        }
+      }, [searchQuery]);
+
+      // 处理返回
+      const handleBack = () => {
+        window.location.href = "home-preview.html";
+      };
+
+      // 处理搜索输入
+      const handleSearchChange = (e) => {
+        setSearchQuery(e.target.value);
+      };
+
+      // 清除搜索
+      const handleClear = () => {
+        setSearchQuery("");
+        setSelectedSong(null);
+        inputRef.current?.focus();
+      };
+
+      // 选择歌曲
+      const handleSelectSong = (song) => {
+        setSelectedSong(song);
+        setSearchQuery(song.title);
+        setShowResults(false);
+      };
+
+      // 开始匹配
+      const handleStartMatch = () => {
+        if (!selectedSong && !searchQuery.trim()) return;
+        setIsMatching(true);
+      };
+
+      // 匹配动画完成
+      const handleMatchComplete = () => {
+        window.location.href = "song-match-result-preview.html";
+      };
+
+      // 判断是否可以开始匹配
+      const canStartMatch = selectedSong !== null || searchQuery.trim().length > 0;
+
+      return (
+        <div className="relative w-full min-h-screen text-white flex overflow-hidden" style={{ background: "#1E1B38" }}>
+          {/* 星空背景 */}
+          <StarBackground starCount={60} />
+
+          {/* 主内容区域 */}
+          <main className="relative z-10 flex-1 flex flex-col">
+            {/* 顶部导航栏 */}
+            <motion.header
+              className="flex items-center gap-4 px-4 pt-12 pb-4"
+              initial={{ opacity: 0, y: -20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: DURATION_SLOW }}
+            >
+              {/* 返回按钮 */}
+              <motion.button
+                onClick={handleBack}
+                className="w-10 h-10 rounded-full flex items-center justify-center text-white/70 hover:text-white transition-colors"
+                style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.08)" }}
+                whileTap={{ scale: 0.9 }}
+                whileHover={{ scale: 1.05 }}
+              >
+                <ChevronLeftIcon />
+              </motion.button>
+
+              {/* 标题 */}
+              <h1 className="text-lg font-bold text-white">歌曲匹配</h1>
+            </motion.header>
+
+            {/* 可滚动内容区域 */}
+            <div className="flex-1 overflow-y-auto px-4 pb-8">
+              {/* 搜索区域 */}
+              <motion.div
+                className="mt-8 mb-6"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: DURATION_SLOW, delay: 0.1 }}
+              >
+                {/* 搜索框 */}
+                <motion.div
+                  className={`relative flex items-center gap-3 rounded-[28px] px-5 py-4 border transition-all duration-300 ${
+                    isFocused
+                      ? "shadow-[0_0_24px_rgba(179,158,235,0.15)]"
+                      : ""
+                  }`}
+                  style={{
+                    background: isFocused ? "rgba(255,255,255,0.06)" : "rgba(255,255,255,0.02)",
+                    borderColor: isFocused ? "rgba(179,158,235,0.5)" : "rgba(255,255,255,0.06)",
+                  }}
+                >
+                  <div style={{ color: isFocused ? "#B39EEB" : "rgba(255,255,255,0.4)" }}>
+                    <SearchIcon />
+                  </div>
+                  <input
+                    ref={inputRef}
+                    type="text"
+                    placeholder="搜索歌词、歌手或歌曲名称..."
+                    value={searchQuery}
+                    onChange={handleSearchChange}
+                    onFocus={() => setIsFocused(true)}
+                    onBlur={() => setIsFocused(false)}
+                    className="flex-1 bg-transparent text-white outline-none font-medium text-base"
+                    style={{ color: "white" }}
+                  />
+                  
+                  {/* 清除按钮 */}
+                  <AnimatePresence>
+                    {searchQuery && (
+                      <motion.button
+                        initial={{ opacity: 0, scale: 0.8 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.8 }}
+                        transition={{ duration: DURATION_INSTANT }}
+                        onClick={handleClear}
+                        className="w-6 h-6 rounded-full flex items-center justify-center transition-colors"
+                        style={{ background: "rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.5)" }}
+                      >
+                        <XIcon />
+                      </motion.button>
+                    )}
+                  </AnimatePresence>
+
+                  {/* 麦克风图标 */}
+                  <motion.button
+                    whileTap={{ scale: 0.9 }}
+                    whileHover={{ scale: 1.1 }}
+                    className="transition-colors"
+                    style={{ color: "rgba(255,255,255,0.3)" }}
+                  >
+                    <Mic2Icon />
+                  </motion.button>
+                </motion.div>
+
+                {/* 搜索下拉结果 */}
+                <AnimatePresence>
+                  {showResults && searchResults.length > 0 && (
+                    <motion.div
+                      className="mt-3 rounded-[24px] overflow-hidden"
+                      style={{ background: "rgba(255,255,255,0.04)", backdropFilter: "blur(20px)", border: "1px solid rgba(255,255,255,0.06)" }}
+                      initial={{ opacity: 0, y: -10, height: 0 }}
+                      animate={{ opacity: 1, y: 0, height: "auto" }}
+                      exit={{ opacity: 0, y: -10, height: 0 }}
+                      transition={{ duration: DURATION_FAST }}
+                    >
+                      {searchResults.map((song, index) => (
+                        <motion.button
+                          key={song.id}
+                          onClick={() => handleSelectSong(song)}
+                          className="w-full flex items-center gap-4 px-5 py-4 text-left transition-colors hover:bg-white/[0.04]"
+                          style={{ borderBottom: index !== searchResults.length - 1 ? "1px solid rgba(255,255,255,0.04)" : "none" }}
+                          initial={{ opacity: 0, x: -10 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          transition={{ delay: index * 0.05 }}
+                          whileTap={{ scale: 0.98 }}
+                        >
+                          {/* 歌曲图标 */}
+                          <div 
+                            className="w-10 h-10 rounded-xl flex items-center justify-center"
+                            style={{ background: "linear-gradient(135deg, rgba(163,217,232,0.2), rgba(179,158,235,0.2))" }}
+                          >
+                            <div style={{ color: "#B39EEB" }}>
+                              <MusicIcon />
+                            </div>
+                          </div>
+
+                          {/* 歌曲信息 */}
+                          <div className="flex-1 min-w-0">
+                            <p className="text-white font-medium truncate">{song.title}</p>
+                            <p className="text-sm truncate" style={{ color: "rgba(255,255,255,0.4)" }}>
+                              {song.artist} · {song.album}
+                            </p>
+                          </div>
+
+                          {/* 选中指示 */}
+                          {selectedSong?.id === song.id && (
+                            <motion.div
+                              initial={{ scale: 0 }}
+                              animate={{ scale: 1 }}
+                              className="w-5 h-5 rounded-full flex items-center justify-center"
+                              style={{ background: "linear-gradient(to right, #B39EEB, #F1A7C5)" }}
+                            >
+                              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3">
+                                <polyline points="20 6 9 17 4 12" />
+                              </svg>
+                            </motion.div>
+                          )}
+                        </motion.button>
+                      ))}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+
+                {/* 无搜索结果 */}
+                <AnimatePresence>
+                  {showResults && searchQuery && searchResults.length === 0 && (
+                    <motion.div
+                      className="mt-3 rounded-[24px] px-5 py-8 text-center"
+                      style={{ background: "rgba(255,255,255,0.04)", backdropFilter: "blur(20px)", border: "1px solid rgba(255,255,255,0.06)" }}
+                      initial={{ opacity: 0, y: -10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -10 }}
+                      transition={{ duration: DURATION_FAST }}
+                    >
+                      <div style={{ color: "rgba(255,255,255,0.2)" }}>
+                        <DiscIcon />
+                      </div>
+                      <p className="text-sm mt-3" style={{ color: "rgba(255,255,255,0.5)" }}>未找到相关歌曲</p>
+                      <p className="text-xs mt-1" style={{ color: "rgba(255,255,255,0.3)" }}>试试其他关键词吧</p>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </motion.div>
+
+              {/* 标语区域 */}
+              <motion.div
+                className="text-center mb-8"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: DURATION_SLOW, delay: 0.2, ease: EASE_OUT_BACK }}
+              >
+                <motion.p
+                  className="text-base leading-relaxed"
+                  style={{ color: "rgba(255,255,255,0.6)" }}
+                  animate={{ opacity: [0.4, 0.7, 0.4] }}
+                  transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
+                >
+                  茫茫世界，我们可以根据一句歌词相遇
+                </motion.p>
+              </motion.div>
+
+              {/* 装饰元素 */}
+              <motion.div
+                className="flex justify-center mb-8"
+                initial={{ opacity: 0, scale: 0.8 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: DURATION_SLOW, delay: 0.3 }}
+              >
+                <div className="relative">
+                  {/* 音符装饰 */}
+                  <motion.div
+                    animate={{ y: [0, -8, 0], rotate: [0, 5, 0] }}
+                    transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
+                    style={{ color: "rgba(179,158,235,0.4)" }}
+                  >
+                    <MusicIcon size={48} />
+                  </motion.div>
+                  
+                  {/* 环绕的小光点 */}
+                  {[...Array(4)].map((_, i) => (
+                    <motion.div
+                      key={i}
+                      className="absolute w-2 h-2 rounded-full"
+                      style={{
+                        background: "#A3D9E8",
+                        left: `${20 + i * 20}%`,
+                        top: `${10 + (i % 2) * 80}%`,
+                      }}
+                      animate={{
+                        scale: [1, 1.5, 1],
+                        opacity: [0.3, 0.8, 0.3],
+                      }}
+                      transition={{
+                        duration: 2,
+                        repeat: Infinity,
+                        delay: i * 0.3,
+                      }}
+                    />
+                  ))}
+                </div>
+              </motion.div>
+
+              {/* 已选歌曲展示 */}
+              <AnimatePresence>
+                {selectedSong && (
+                  <motion.div
+                    className="mb-8"
+                    initial={{ opacity: 0, y: 20, scale: 0.95 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -20, scale: 0.95 }}
+                    transition={{ duration: DURATION_STANDARD }}
+                  >
+                    <div 
+                      className="rounded-[24px] p-5"
+                      style={{ 
+                        background: "linear-gradient(135deg, rgba(179,158,235,0.1), rgba(241,167,197,0.1))",
+                        backdropFilter: "blur(20px)",
+                        border: "1px solid rgba(255,255,255,0.08)"
+                      }}
+                    >
+                      <p className="text-xs mb-3 uppercase tracking-wider" style={{ color: "rgba(255,255,255,0.4)" }}>已选歌曲</p>
+                      <div className="flex items-center gap-4">
+                        <div 
+                          className="w-14 h-14 rounded-2xl flex items-center justify-center"
+                          style={{ 
+                            background: "linear-gradient(135deg, #A3D9E8, #B39EEB)",
+                            boxShadow: "0 8px 32px rgba(179,158,235,0.3)"
+                          }}
+                        >
+                          <MusicIcon size={28} />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-white font-bold text-lg truncate">{selectedSong.title}</p>
+                          <p className="text-sm" style={{ color: "rgba(255,255,255,0.5)" }}>{selectedSong.artist}</p>
+                        </div>
+                      </div>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              {/* 开始匹配按钮 */}
+              <motion.div
+                className="mt-auto"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: DURATION_SLOW, delay: 0.4 }}
+              >
+                <motion.button
+                  onClick={handleStartMatch}
+                  disabled={!canStartMatch}
+                  className="w-full py-4 rounded-full text-base font-bold transition-all duration-300"
+                  style={{
+                    background: canStartMatch 
+                      ? "linear-gradient(to right, #B39EEB, #F1A7C5)"
+                      : "rgba(255,255,255,0.1)",
+                    color: canStartMatch ? "white" : "rgba(255,255,255,0.4)",
+                    boxShadow: canStartMatch ? "0 8px 32px rgba(179,158,235,0.4)" : "none",
+                    cursor: canStartMatch ? "pointer" : "not-allowed",
+                  }}
+                  whileTap={canStartMatch ? { scale: 0.97 } : {}}
+                  whileHover={canStartMatch ? { scale: 1.02, y: -2 } : {}}
+                >
+                  <span className="flex items-center justify-center gap-2">
+                    <SparklesIcon />
+                    开始匹配
+                  </span>
+                </motion.button>
+
+                {/* 提示文字 */}
+                <p className="text-center text-xs mt-4" style={{ color: "rgba(255,255,255,0.3)" }}>
+                  匹配成功后将为您寻找同频的音乐灵魂
+                </p>
+              </motion.div>
+            </div>
+          </main>
+
+          {/* 匹配动画 */}
+          <MatchAnimation
+            isVisible={isMatching}
+            title={selectedSong?.title || searchQuery || "未知歌曲"}
+            subtitle={selectedSong?.artist}
+            duration={1500}
+            onComplete={handleMatchComplete}
+          />
+        </div>
+      );
+    }
+
+    // 渲染应用
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<SongMatchSearchPage />);
+  </script>
+</body>
+</html>

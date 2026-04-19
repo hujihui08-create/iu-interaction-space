@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>商家入驻 - SoulStar</title>
+<style>
+:root {
+  --purple: #B39EEB; --pink: #F1A7C5; --gradient: linear-gradient(135deg, var(--purple), var(--pink));
+  --bg: #1E1B38; --card-bg: rgba(255,255,255,0.05); --border: rgba(255,255,255,0.1);
+  --text: #fff; --text-secondary: rgba(255,255,255,0.6); --text-hint: rgba(255,255,255,0.4);
+  --green: #22D59C; --orange: #FF9500; --red: #FF3B30; --blue: #1677FF; --radius: 16px;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; padding-bottom: 80px; }
+
+.header { display: flex; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 100; background: rgba(30,27,56,0.95); backdrop-filter: blur(20px); }
+.header-back { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; color: var(--text); font-size: 20px; border: none; background: none; cursor: pointer; }
+.header-title { flex: 1; text-align: center; font-size: 17px; font-weight: 700; }
+
+.steps { display: flex; align-items: center; padding: 16px 24px; }
+.step { display: flex; flex-direction: column; align-items: center; flex: 1; position: relative; }
+.step-num { width: 28px; height: 28px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; background: var(--card-bg); color: var(--text-hint); }
+.step.active .step-num { background: var(--gradient); color: white; }
+.step.done .step-num { background: var(--green); color: white; }
+.step-label { font-size: 10px; margin-top: 4px; color: var(--text-hint); }
+.step.active .step-label { color: var(--text); }
+.step-line { flex: 1; height: 2px; background: var(--border); margin: 0 8px; }
+.step-line.done { background: var(--green); }
+
+.nav-links { padding: 12px 16px; display: flex; gap: 8px; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
+.nav-link { padding: 6px 12px; border-radius: 12px; background: rgba(255,255,255,0.05); border: 1px solid var(--border); font-size: 12px; color: var(--text-hint); text-decoration: none; }
+
+.content { padding: 16px; }
+.section-title { font-size: 14px; color: var(--text-secondary); margin-bottom: 16px; }
+
+.form-group { margin-bottom: 16px; }
+.form-label { font-size: 13px; font-weight: 600; margin-bottom: 8px; display: block; }
+.form-label .required { color: var(--red); }
+.form-input { width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--card-bg); color: var(--text); font-size: 14px; outline: none; }
+.form-input::placeholder { color: var(--text-hint); }
+.form-input:focus { border-color: var(--purple); }
+
+.upload-box { width: 100%; height: 100px; border-radius: 12px; border: 2px dashed var(--border); display: flex; align-items: center; justify-content: center; cursor: pointer; flex-direction: column; gap: 4px; }
+.upload-box:active { background: rgba(255,255,255,0.05); }
+.upload-icon { font-size: 24px; }
+.upload-text { font-size: 12px; color: var(--text-hint); }
+
+.protocol-box { height: 200px; overflow-y: auto; padding: 16px; border-radius: 12px; background: var(--card-bg); border: 1px solid var(--border); font-size: 13px; color: var(--text-secondary); line-height: 1.8; }
+.agree-box { display: flex; align-items: center; gap: 8px; margin-top: 16px; padding: 12px; border-radius: 12px; background: var(--card-bg); border: 1px solid var(--border); }
+.agree-box input { width: 18px; height: 18px; accent-color: var(--purple); }
+
+.amount-box { padding: 24px; border-radius: 16px; background: linear-gradient(135deg, rgba(179,158,235,0.1), rgba(241,167,197,0.1)); border: 1px solid rgba(179,158,235,0.2); text-align: center; }
+.amount-label { font-size: 13px; color: var(--text-hint); margin-bottom: 8px; }
+.amount-value { font-size: 36px; font-weight: 700; color: var(--purple); }
+.amount-note { font-size: 12px; color: var(--text-hint); margin-top: 4px; }
+
+.pay-method { padding: 14px; border-radius: 12px; border: 2px solid var(--border); margin-bottom: 8px; cursor: pointer; display: flex; align-items: center; gap: 12px; }
+.pay-method.selected { border-color: var(--green); background: rgba(34,213,156,0.05); }
+.pay-radio { width: 20px; height: 20px; border-radius: 10px; border: 2px solid var(--border); display: flex; align-items: center; justify-content: center; }
+.pay-method.selected .pay-radio { border-color: var(--green); }
+.pay-method.selected .pay-radio::after { content: ''; width: 10px; height: 10px; border-radius: 5px; background: var(--green); }
+
+.bottom-bar { position: fixed; bottom: 0; left: 0; right: 0; padding: 12px 16px; background: rgba(30,27,56,0.95); backdrop-filter: blur(20px); border-top: 1px solid var(--border); display: flex; gap: 12px; }
+.btn-prev { flex: 1; padding: 14px; border-radius: 24px; border: none; background: var(--card-bg); color: var(--text); font-weight: 600; font-size: 15px; cursor: pointer; }
+.btn-next { flex: 1; padding: 14px; border-radius: 24px; border: none; background: var(--gradient); color: white; font-weight: 600; font-size: 15px; cursor: pointer; }
+.btn-next:disabled { opacity: 0.3; cursor: default; }
+.btn-next:not(:disabled):active { transform: scale(0.97); }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <button class="header-back" onclick="goBack()">&#x276E;</button>
+  <div class="header-title">商家入驻</div>
+</header>
+
+<div class="steps" id="stepsBar"></div>
+
+<div class="nav-links">
+  <a href="virtual-gift-panel.html" class="nav-link">🎀 虚拟礼物</a>
+  <a href="real-gift-list.html" class="nav-link">🛍️ 现实礼物</a>
+  <a href="gift-record.html" class="nav-link">📋 礼物记录</a>
+  <a href="merchant-register.html" class="nav-link">📝 商家入驻</a>
+  <a href="merchant-audit.html" class="nav-link">⏳ 审核状态</a>
+  <a href="merchant-backend.html" class="nav-link">🖥️ 商家后台</a>
+  <a href="merchant-preview.html" class="nav-link">🔙 旧版入驻</a>
+</div>
+
+<div class="content" id="stepContent"></div>
+
+<div class="bottom-bar" id="bottomBar"></div>
+
+<script>
+const steps = [{ n: 1, l: '基本信息' }, { n: 2, l: '资质上传' }, { n: 3, l: '协议' }, { n: 4, l: '保证金' }];
+let currentStep = 1;
+let formData = { shopName: '', category: '', contactName: '', contactPhone: '', agreed: false, payMethod: 'wechat' };
+
+function renderSteps() {
+  let html = '';
+  steps.forEach((s, i) => {
+    html += `
+      <div class="step ${currentStep === s.n ? 'active' : currentStep > s.n ? 'done' : ''}">
+        <div class="step-num">${currentStep > s.n ? '✓' : s.n}</div>
+        <div class="step-label">${s.l}</div>
+      </div>
+      ${i < steps.length - 1 ? `<div class="step-line ${currentStep > s.n ? 'done' : ''}"></div>` : ''}
+    `;
+  });
+  document.getElementById('stepsBar').innerHTML = html;
+}
+
+function renderContent() {
+  const c = document.getElementById('stepContent');
+  switch(currentStep) {
+    case 1: c.innerHTML = `
+      <div class="section-title">基本信息</div>
+      <div class="form-group"><label class="form-label">店铺名称 <span class="required">(必填)</span></label><input class="form-input" placeholder="请输入店铺名称(2-20字)" value="${formData.shopName}" oninput="formData.shopName=this.value" maxlength="20"/></div>
+      <div class="form-group"><label class="form-label">经营类目 <span class="required">(必填)</span></label><input class="form-input" placeholder="请选择经营类目" value="${formData.category}" oninput="formData.category=this.value"/></div>
+      <div class="form-group"><label class="form-label">联系人姓名 <span class="required">(必填)</span></label><input class="form-input" placeholder="请输入联系人姓名" value="${formData.contactName}" oninput="formData.contactName=this.value"/></div>
+      <div class="form-group"><label class="form-label">联系电话 <span class="required">(必填)</span></label><input class="form-input" type="tel" placeholder="请输入手机号" value="${formData.contactPhone}" oninput="formData.contactPhone=this.value"/></div>
+    `; break;
+    case 2: c.innerHTML = `
+      <div class="section-title">资质认证</div>
+      <div class="form-group"><label class="form-label">营业执照 <span class="required">(必填)</span></label><div class="upload-box"><div class="upload-icon">📄</div><div class="upload-text">点击上传营业执照</div></div></div>
+      <div class="form-group"><label class="form-label">法人身份证 <span class="required">(必填)</span></label><div style="display:flex;gap:12px;"><div class="upload-box" style="flex:1;"><div class="upload-icon">🪪</div><div class="upload-text">正面</div></div><div class="upload-box" style="flex:1;"><div class="upload-icon">🪪</div><div class="upload-text">反面</div></div></div></div>
+    `; break;
+    case 3: c.innerHTML = `
+      <div class="section-title">入驻协议</div>
+      <div class="protocol-box">
+        <strong>《平台商家入驻协议》</strong><br/><br/>第一章 总则<br/>1.1 本协议是商家与平台之间就商家入驻平台经营所订立的协议。<br/>1.2 商家应遵守国家法律法规及平台规则。<br/><br/>第二章 商家权利与义务<br/>2.1 商家有权在平台发布商品、处理订单、获得收益。<br/>2.2 商家应保证商品质量，遵守平台规则。<br/><br/>第三章 保证金制度<br/>3.1 商家需缴纳保证金，最低金额为100元。<br/>3.2 保证金用于消费者退款保障和违规处罚。<br/><br/>第四章 结算机制<br/>4.1 结算周期为T+7（订单完成后第7个自然日结算）。<br/>4.2 平台手续费为订单实付金额的5%。
+      </div>
+      <div class="agree-box"><input type="checkbox" id="agree" ${formData.agreed ? 'checked' : ''} onchange="formData.agreed=this.checked"/><label for="agree" style="font-size:13px;color:var(--text-secondary);">我已阅读并同意《平台商家入驻协议》</label></div>
+    `; break;
+    case 4: c.innerHTML = `
+      <div class="section-title">保证金缴纳</div>
+      <div class="amount-box"><div class="amount-label">应缴保证金金额</div><div class="amount-value">¥100.00</div><div class="amount-note">(最低保证金)</div></div>
+      <div style="margin-top:20px;"><div style="font-size:14px;font-weight:600;margin-bottom:12px;">选择支付方式</div>
+        <div class="pay-method ${formData.payMethod==='wechat'?'selected':''}" onclick="formData.payMethod='wechat';renderContent();renderBottom()"><div class="pay-radio"></div><div><div style="font-size:14px;font-weight:600;">微信支付</div><div style="font-size:11px;color:var(--text-hint);">推荐使用，即时到账</div></div></div>
+        <div class="pay-method ${formData.payMethod==='alipay'?'selected':''}" onclick="formData.payMethod='alipay';renderContent();renderBottom()"><div class="pay-radio"></div><div><div style="font-size:14px;font-weight:600;">支付宝</div><div style="font-size:11px;color:var(--text-hint);">支持花呗分期</div></div></div>
+      </div>
+      <div style="margin-top:16px;padding:12px;border-radius:12px;background:rgba(255,149,0,0.1);border:1px solid rgba(255,149,0,0.2);font-size:12px;color:var(--text-secondary);">
+        <strong style="color:var(--orange);">保证金说明</strong><br/>· 用于消费者退款保障<br/>· 退出平台时无纠纷可全额退还
+      </div>
+    `; break;
+  }
+}
+
+function renderBottom() {
+  const b = document.getElementById('bottomBar');
+  let html = '';
+  if (currentStep > 1) html += `<button class="btn-prev" onclick="prevStep()">上一步</button>`;
+  const btnText = currentStep < 4 ? '下一步' : '立即缴纳';
+  const disabled = currentStep === 3 && !formData.agreed;
+  html += `<button class="btn-next" ${disabled ? 'disabled' : ''} onclick="nextStep()">${btnText}</button>`;
+  b.innerHTML = html;
+}
+
+function nextStep() {
+  if (currentStep < 4) { currentStep++; renderSteps(); renderContent(); renderBottom(); }
+  else window.location.href = 'merchant-audit.html';
+}
+
+function prevStep() {
+  if (currentStep > 1) { currentStep--; renderSteps(); renderContent(); renderBottom(); }
+}
+
+function goBack() {
+  if (window.history.length > 1) window.history.back();
+  else window.location.href = 'index.html';
+}
+
+renderSteps();
+renderContent();
+renderBottom();
+</script>
+</body>
+</html>

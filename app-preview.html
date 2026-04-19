@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SoulStar - 组件预览</title>
+    <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        * { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; margin: 0; padding: 0; box-sizing: border-box; }
+        body { background: #1E1B38; color: white; min-height: 100vh; overflow-x: hidden; }
+        #root { min-height: 100vh; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel" data-type="module">
+        const { useState, useEffect, useCallback, createContext, useContext } = React;
+
+        // 路由常量
+        const ROUTES = {
+            LOGIN: "/login", HOME: "/home", MESSAGE_CENTER: "/message/center",
+            GIFT_VIRTUAL: "/gift/virtual", GIFT_REAL: "/gift/real",
+            GIFT_REAL_DETAIL: "/gift/real/detail", GIFT_ORDER_CONFIRM: "/gift/order-confirm",
+            GIFT_QR_CODE: "/gift/qr-code", GIFT_RECORD: "/gift/record",
+            MERCHANT_REGISTER: "/merchant/register", MERCHANT_AUDIT: "/merchant/audit",
+            MERCHANT_BACKEND: "/merchant/backend",
+        };
+
+        // 简易Hash路由
+        function useRouter() {
+            const getPath = () => window.location.hash.slice(1) || '/gift/virtual';
+            const [path, setPath] = useState(getPath());
+            useEffect(() => {
+                const handler = () => setPath(getPath());
+                window.addEventListener('hashchange', handler);
+                return () => window.removeEventListener('hashchange', handler);
+            }, []);
+            return { path, navigate: (p) => { window.location.hash = p; }, goBack: () => window.history.back() };
+        }
+
+        // 占位页面
+        function Placeholder({ title, subtitle, icon, onBack }) {
+            return (
+                <div style={{ minHeight: '100vh', background: '#1E1B38', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 40 }}>
+                    <div style={{ fontSize: 64, marginBottom: 16 }}>{icon || '🚧'}</div>
+                    <h1 style={{ fontSize: 24, fontWeight: 700, marginBottom: 8 }}>{title}</h1>
+                    <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: 14, marginBottom: 32, textAlign: 'center' }}>{subtitle || '组件正在开发中...'}</p>
+                    {onBack && (
+                        <button onClick={onBack} style={{ padding: '12px 32px', borderRadius: 24, background: 'linear-gradient(135deg, #B39EEB, #F1A7C5)', color: 'white', border: 'none', fontWeight: 600, fontSize: 14 }}>
+                            返回首页
+                        </button>
+                    )}
+                </div>
+            );
+        }
+
+        // 虚拟礼物面板（内联版本）
+        function VirtualGiftPanel({ onClose }) {
+            const [activeTab, setActiveTab] = useState('hot');
+            const [selectedGift, setSelectedGift] = useState(null);
+            const userPoints = 1280;
+
+            const gifts = [
+                { id: 'rose', name: '玫瑰花', points: 10, icon: '🌹', category: ['hot', 'birthday', 'special'] },
+                { id: 'star', name: '星星', points: 5, icon: '⭐', category: ['hot'] },
+                { id: 'cake', name: '蛋糕', points: 20, icon: '🎂', category: ['birthday'] },
+                { id: 'bear', name: '玩具熊', points: 30, icon: '🧸', category: ['birthday', 'special'] },
+                { id: 'diamond', name: '钻石', points: 50, icon: '💎', category: ['hot', 'special'] },
+                { id: 'car', name: '跑车', points: 100, icon: '🏎️', category: ['hot', 'special'] },
+                { id: 'castle', name: '城堡', points: 200, icon: '🏰', category: ['special'] },
+                { id: 'rocket', name: '火箭', points: 500, icon: '🚀', category: ['special'] },
+                { id: 'surprise', name: '惊喜礼物', points: 0, icon: '🎁', isSurprise: true },
+            ];
+
+            const categories = [
+                { id: 'hot', label: '热门' },
+                { id: 'birthday', label: '生日' },
+                { id: 'festival', label: '节日' },
+                { id: 'special', label: '特殊' },
+            ];
+
+            const filtered = activeTab === 'hot'
+                ? gifts.filter(g => g.category.includes('hot') || g.isSurprise)
+                : gifts.filter(g => g.category.includes(activeTab) || g.isSurprise);
+
+            return (
+                <div style={{ minHeight: '100vh', background: '#1E1B38', display: 'flex', flexDirection: 'column' }}>
+                    <div style={{ padding: '16px', borderBottom: '1px solid rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'white', fontSize: 20, cursor: 'pointer' }}>✕</button>
+                        <h2 style={{ fontSize: 18, fontWeight: 700 }}>赠送礼物</h2>
+                        <div style={{ width: 28 }}></div>
+                    </div>
+                    <div style={{ padding: '12px 16px', display: 'flex', gap: 8, borderBottom: '1px solid rgba(255,255,255,0.1)', overflowX: 'auto' }}>
+                        {categories.map(cat => (
+                            <button key={cat.id} onClick={() => setActiveTab(cat.id)}
+                                style={{ padding: '8px 16px', borderRadius: 20, fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', border: 'none', cursor: 'pointer', background: activeTab === cat.id ? 'rgba(179,158,235,0.2)' : 'transparent', color: activeTab === cat.id ? '#B39EEB' : 'rgba(255,255,255,0.4)' }}>
+                                {cat.label}
+                            </button>
+                        ))}
+                    </div>
+                    <div style={{ flex: 1, padding: 16 }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12 }}>
+                            {filtered.map(gift => (
+                                <button key={gift.id} onClick={() => setSelectedGift(gift)}
+                                    style={{ padding: 12, borderRadius: 16, border: selectedGift?.id === gift.id ? '2px solid #B39EEB' : '1px solid rgba(255,255,255,0.1)', background: selectedGift?.id === gift.id ? 'rgba(179,158,235,0.1)' : 'rgba(255,255,255,0.05)', cursor: 'pointer' }}>
+                                    <div style={{ fontSize: 32, marginBottom: 4 }}>{gift.icon}</div>
+                                    <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.8)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{gift.name}</div>
+                                    <div style={{ fontSize: 11, color: '#B39EEB', fontWeight: 600, marginTop: 2 }}>{gift.isSurprise ? '???' : `${gift.points}积分`}</div>
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                    <div style={{ padding: '16px', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
+                        <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.5)', marginBottom: 8 }}>当前积分: <span style={{ color: '#B39EEB', fontWeight: 700 }}>{userPoints}</span></div>
+                        <button disabled={!selectedGift} style={{ width: '100%', padding: 14, borderRadius: 24, background: selectedGift ? 'linear-gradient(135deg, #B39EEB, #F1A7C5)' : 'rgba(255,255,255,0.1)', color: selectedGift ? 'white' : 'rgba(255,255,255,0.3)', border: 'none', fontWeight: 600, fontSize: 15, cursor: selectedGift ? 'pointer' : 'default' }}>
+                            {!selectedGift ? '请选择礼物' : selectedGift.isSurprise ? '随机匹配' : `赠送 (${selectedGift.points}积分)`}
+                        </button>
+                    </div>
+                </div>
+            );
+        }
+
+        // 现实礼物列表
+        function RealGiftList({ onBack, onNavigate }) {
+            const [activeCat, setActiveCat] = useState('all');
+            const categories = [{ id: 'all', label: '全部' }, { id: 'flower', label: '鲜花' }, { id: 'beauty', label: '美妆' }, { id: 'food', label: '美食' }, { id: 'daily', label: '日用品' }, { id: 'digital', label: '数码' }];
+            const products = [
+                { id: '1', name: '红玫瑰花束', price: 99, sold: 128, rating: 4.8, icon: '🌹', cat: 'flower' },
+                { id: '2', name: '口红礼盒套装', price: 199, sold: 86, rating: 4.9, icon: '💄', cat: 'beauty' },
+                { id: '3', name: '精品巧克力', price: 68, sold: 256, rating: 4.7, icon: '🍫', cat: 'food' },
+                { id: '4', name: '香薰蜡烛套装', price: 88, sold: 67, rating: 4.6, icon: '🕯️', cat: 'daily' },
+                { id: '5', name: '蓝牙耳机', price: 299, sold: 45, rating: 4.5, icon: '🎧', cat: 'digital' },
+                { id: '6', name: '永生花礼盒', price: 158, sold: 92, rating: 4.8, icon: '🌸', cat: 'flower' },
+            ];
+            const filtered = activeCat === 'all' ? products : products.filter(p => p.cat === activeCat);
+            return (
+                <div style={{ minHeight: '100vh', background: '#1E1B38' }}>
+                    <div style={{ padding: '16px', borderBottom: '1px solid rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center' }}>
+                        <button onClick={onBack} style={{ background: 'none', border: 'none', color: 'white', fontSize: 20, cursor: 'pointer', marginRight: 12 }}>←</button>
+                        <h1 style={{ flex: 1, textAlign: 'center', fontSize: 18, fontWeight: 700 }}>现实礼物</h1>
+                    </div>
+                    <div style={{ padding: '12px 16px', display: 'flex', gap: 8, overflowX: 'auto', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
+                        {categories.map(c => (
+                            <button key={c.id} onClick={() => setActiveCat(c.id)} style={{ padding: '6px 16px', borderRadius: 20, fontSize: 13, whiteSpace: 'nowrap', border: 'none', cursor: 'pointer', background: activeCat === c.id ? 'rgba(179,158,235,0.2)' : 'transparent', color: activeCat === c.id ? '#B39EEB' : 'rgba(255,255,255,0.4)' }}>{c.label}</button>
+                        ))}
+                    </div>
+                    <div style={{ padding: 16 }}>
+                        {filtered.map(p => (
+                            <div key={p.id} onClick={() => onNavigate?.(ROUTES.GIFT_REAL_DETAIL, { productId: p.id })} style={{ display: 'flex', gap: 12, padding: 12, marginBottom: 12, borderRadius: 16, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', cursor: 'pointer' }}>
+                                <div style={{ width: 64, height: 64, borderRadius: 12, background: 'rgba(255,255,255,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 32, flexShrink: 0 }}>{p.icon}</div>
+                                <div style={{ flex: 1 }}>
+                                    <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>{p.name}</div>
+                                    <div style={{ fontSize: 18, fontWeight: 700, color: '#F1A7C5' }}>¥{p.price}</div>
+                                    <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)', marginTop: 2 }}>已售{p.sold} · ★{p.rating}</div>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            );
+        }
+
+        // 商品详情
+        function RealGiftDetail({ onBack, onNavigate }) {
+            const [selectedSKU, setSelectedSKU] = useState(0);
+            const skus = [{ name: '小束 11朵', price: 99 }, { name: '中束 19朵', price: 159 }, { name: '大束 33朵', price: 259 }];
+            return (
+                <div style={{ minHeight: '100vh', background: '#1E1B38' }}>
+                    <div style={{ padding: 16, borderBottom: '1px solid rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center' }}>
+                        <button onClick={onBack} style={{ background: 'none', border: 'none', color: 'white', fontSize: 20, cursor: 'pointer', marginRight: 12 }}>←</button>
+                        <h1 style={{ flex: 1, textAlign: 'center', fontSize: 18, fontWeight: 700 }}>商品详情</h1>
+                    </div>
+                    <div style={{ height: 256, background: 'rgba(255,255,255,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 80 }}>🌹</div>
+                    <div style={{ padding: 20 }}>
+                        <h2 style={{ fontSize: 20, fontWeight: 700 }}>红玫瑰花束</h2>
+                        <div style={{ fontSize: 24, fontWeight: 700, color: '#F1A7C5', marginTop: 8 }}>¥{skus[selectedSKU].price}</div>
+                        <div style={{ marginTop: 20 }}>
+                            <h3 style={{ fontSize: 14, color: 'rgba(255,255,255,0.6)', marginBottom: 12 }}>规格选择</h3>
+                            <div style={{ display: 'flex', gap: 8 }}>
+                                {skus.map((sku, i) => (
+                                    <button key={i} onClick={() => setSelectedSKU(i)} style={{ padding: '10px 16px', borderRadius: 12, border: selectedSKU === i ? '2px solid #B39EEB' : '1px solid rgba(255,255,255,0.1)', background: selectedSKU === i ? 'rgba(179,158,235,0.1)' : 'transparent', color: 'white', cursor: 'pointer', fontSize: 13 }}>
+                                        <div>{sku.name}</div>
+                                        <div style={{ color: '#B39EEB', marginTop: 4 }}>¥{sku.price}</div>
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+                    <div style={{ position: 'fixed', bottom: 0, left: 0, right: 0, padding: 16, background: 'rgba(30,27,56,0.9)', backdropFilter: 'blur(20px)', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
+                        <button onClick={() => onNavigate?.(ROUTES.GIFT_ORDER_CONFIRM)} style={{ width: '100%', padding: 14, borderRadius: 24, background: 'linear-gradient(135deg, #B39EEB, #F1A7C5)', color: 'white', border: 'none', fontWeight: 600, fontSize: 15, cursor: 'pointer' }}>赠送</button>
+                    </div>
+                </div>
+            );
+        }
+
+        // 订单确认
+        function OrderConfirm({ onBack, onNavigate }) {
+            return (
+                <div style={{ minHeight: '100vh', background: '#1E1B38' }}>
+                    <div style={{ padding: 16, borderBottom: '1px solid rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center' }}>
+                        <button onClick={onBack} style={{ background: 'none', border: 'none', color: 'white', fontSize: 20, cursor: 'pointer', marginRight: 12 }}>←</button>
+                        <h1 style={{ flex: 1, textAlign: 'center', fontSize: 18, fontWeight: 700 }}>确认订单</h1>
+                    </div>
+                    <div style={{ padding: 20 }}>
+                        <div style={{ padding: 16, borderRadius: 16, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', marginBottom: 16 }}>
+                            <h3 style={{ fontSize: 13, color: 'rgba(255,255,255,0.6)', marginBottom: 8 }}>商品信息</h3>
+                            <div style={{ display: 'flex', gap: 12 }}>
+                                <div style={{ width: 64, height: 64, borderRadius: 12, background: 'rgba(255,255,255,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 32 }}>🌹</div>
+                                <div><div style={{ fontSize: 14, fontWeight: 600 }}>红玫瑰花束</div><div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', marginTop: 4 }}>中束 19朵</div><div style={{ fontSize: 14, color: '#F1A7C5', marginTop: 4 }}>¥159</div></div>
+                            </div>
+                        </div>
+                        <div style={{ padding: 16, borderRadius: 16, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}><span style={{ color: 'rgba(255,255,255,0.6)', fontSize: 13 }}>商品价格</span><span>¥159积分</span></div>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}><span style={{ color: 'rgba(255,255,255,0.6)', fontSize: 13 }}>运费</span><span>免运费</span></div>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: 8, borderTop: '1px solid rgba(255,255,255,0.1)', fontWeight: 700 }}><span>合计</span><span style={{ color: '#F1A7C5' }}>¥159积分</span></div>
+                        </div>
+                    </div>
+                    <div style={{ position: 'fixed', bottom: 0, left: 0, right: 0, padding: 16, background: 'rgba(30,27,56,0.9)', backdropFilter: 'blur(20px)', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
+                        <button onClick={() => onNavigate?.(ROUTES.GIFT_QR_CODE)} style={{ width: '100%', padding: 14, borderRadius: 24, background: 'linear-gradient(135deg, #B39EEB, #F1A7C5)', color: 'white', border: 'none', fontWeight: 600, fontSize: 15, cursor: 'pointer' }}>确认支付 ¥159积分</button>
+                    </div>
+                </div>
+            );
+        }
+
+        // 动态二维码
+        function QRCodePage({ onBack }) {
+            const [timeLeft, setTimeLeft] = useState(86400);
+            useEffect(() => {
+                const timer = setInterval(() => setTimeLeft(t => t > 0 ? t - 1 : 0), 1000);
+                return () => clearInterval(timer);
+            }, []);
+            const fmt = (s) => `${String(Math.floor(s/3600)).padStart(2,'0')}:${String(Math.floor((s%3600)/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
+            return (
+                <div style={{ minHeight: '100vh', background: '#1E1B38' }}>
+                    <div style={{ padding: 16, borderBottom: '1px solid rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center' }}>
+                        <button onClick={onBack} style={{ background: 'none', border: 'none', color: 'white', fontSize: 20, cursor: 'pointer', marginRight: 12 }}>←</button>
+                        <h1 style={{ flex: 1, textAlign: 'center', fontSize: 18, fontWeight: 700 }}>核销码</h1>
+                    </div>
+                    <div style={{ padding: '40px 20px', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                        <div style={{ width: 224, height: 224, borderRadius: 16, background: 'white', padding: 16, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 3, width: 180, height: 180 }}>
+                                {Array.from({length: 49}).map((_, i) => <div key={i} style={{ borderRadius: 2, background: Math.random() > 0.4 ? '#1E1B38' : 'transparent' }}></div>)}
+                            </div>
+                        </div>
+                        <div style={{ marginTop: 24, fontSize: 28, fontWeight: 700, fontFamily: 'monospace', color: '#B39EEB' }}>{fmt(timeLeft)}</div>
+                        <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)', marginTop: 4 }}>有效期剩余</div>
+                        <div style={{ marginTop: 24, padding: 16, borderRadius: 16, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', width: '100%' }}>
+                            <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 8 }}>使用说明</h3>
+                            <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', lineHeight: 1.6 }}>1. 请在有效期内到店出示此二维码<br/>2. 商家扫码后即完成核销<br/>3. 二维码过期后请点击刷新</p>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // 礼物记录
+        function GiftRecord({ onBack }) {
+            const [activeTab, setActiveTab] = useState('received');
+            const received = [
+                { id: 'r1', icon: '🌹', name: '玫瑰花', from: '小明', points: 10, time: '今天 15:30' },
+                { id: 'r2', icon: '🎂', name: '蛋糕', from: '小红', points: 20, time: '昨天 10:00' },
+                { id: 'r3', icon: '🧸', name: '玩具熊', from: '阿杰', points: 30, time: '3天前' },
+            ];
+            const sent = [
+                { id: 's1', icon: '💎', name: '钻石', to: '小美', points: 50, time: '今天 12:00' },
+                { id: 's2', icon: '🏎️', name: '跑车', to: '小李', points: 100, time: '昨天 18:30' },
+            ];
+            const pending = [
+                { id: 'p1', icon: '🌹', name: '红玫瑰花束', to: '小明', points: 99, status: '运输中' },
+                { id: 'p2', icon: '🍫', name: '精品巧克力', to: '小红', points: 68, status: '待核销' },
+            ];
+            const tabs = [{ id: 'received', label: '收到' }, { id: 'sent', label: '送出' }, { id: 'pending', label: '待领取' }];
+            const getRecords = () => activeTab === 'received' ? received : activeTab === 'sent' ? sent : pending;
+            return (
+                <div style={{ minHeight: '100vh', background: '#1E1B38' }}>
+                    <div style={{ padding: 16, borderBottom: '1px solid rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center' }}>
+                        <button onClick={onBack} style={{ background: 'none', border: 'none', color: 'white', fontSize: 20, cursor: 'pointer', marginRight: 12 }}>←</button>
+                        <h1 style={{ flex: 1, textAlign: 'center', fontSize: 18, fontWeight: 700 }}>礼物记录</h1>
+                    </div>
+                    <div style={{ display: 'flex', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
+                        {tabs.map(t => (
+                            <button key={t.id} onClick={() => setActiveTab(t.id)} style={{ flex: 1, padding: 12, fontSize: 14, fontWeight: 600, border: 'none', cursor: 'pointer', color: activeTab === t.id ? 'white' : 'rgba(255,255,255,0.4)', borderBottom: activeTab === t.id ? '2px solid #B39EEB' : '2px solid transparent' }}>{t.label}</button>
+                        ))}
+                    </div>
+                    <div style={{ padding: 16 }}>
+                        {getRecords().map(r => (
+                            <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: 12, marginBottom: 8, borderRadius: 12, background: 'rgba(255,255,255,0.05)' }}>
+                                <div style={{ fontSize: 28 }}>{r.icon}</div>
+                                <div style={{ flex: 1 }}>
+                                    <div style={{ fontSize: 14, fontWeight: 600 }}>{r.name}</div>
+                                    <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)' }}>{r.from ? `来自 ${r.from}` : `发送给 ${r.to}`}</div>
+                                </div>
+                                <div style={{ fontSize: 13, color: '#B39EEB' }}>{r.points}积分</div>
+                                {r.status && <div style={{ fontSize: 11, padding: '2px 8px', borderRadius: 8, background: 'rgba(179,158,235,0.1)', color: '#B39EEB' }}>{r.status}</div>}
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            );
+        }
+
+        // 商家入驻申请
+        function MerchantRegister({ onBack, onNavigate }) {
+            const [step, setStep] = useState(1);
+            const [form, setForm] = useState({ shopName: '', category: '', contactName: '', contactPhone: '' });
+            const steps = [{ n: 1, l: '基本信息' }, { n: 2, l: '资质上传' }, { n: 3, l: '协议' }, { n: 4, l: '保证金' }];
+            return (
+                <div style={{ minHeight: '100vh', background: '#1E1B38' }}>
+                    <div style={{ padding: 16, borderBottom: '1px solid rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center' }}>
+                        <button onClick={onBack} style={{ background: 'none', border: 'none', color: 'white', fontSize: 20, cursor: 'pointer', marginRight: 12 }}>←</button>
+                        <h1 style={{ flex: 1, textAlign: 'center', fontSize: 18, fontWeight: 700 }}>商家入驻</h1>
+                    </div>
+                    <div style={{ padding: '16px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                        {steps.map((s, i) => (
+                            <div key={s.n} style={{ display: 'flex', alignItems: 'center', flex: i < 3 ? 1 : 'none' }}>
+                                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                                    <div style={{ width: 32, height: 32, borderRadius: 16, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 700, background: step === s.n ? 'linear-gradient(135deg, #B39EEB, #F1A7C5)' : step > s.n ? '#22D59C' : 'rgba(255,255,255,0.1)', color: 'white' }}>{step > s.n ? '✓' : s.n}</div>
+                                    <span style={{ fontSize: 10, marginTop: 4, color: step === s.n ? 'white' : 'rgba(255,255,255,0.3)' }}>{s.l}</span>
+                                </div>
+                                {i < 3 && <div style={{ flex: 1, height: 2, margin: '0 8px', background: step > s.n ? '#22D59C' : 'rgba(255,255,255,0.1)' }}></div>}
+                            </div>
+                        ))}
+                    </div>
+                    <div style={{ padding: 20 }}>
+                        {step === 1 && (
+                            <>
+                                <h2 style={{ fontSize: 14, color: 'rgba(255,255,255,0.6)', marginBottom: 16 }}>基本信息</h2>
+                                <div style={{ marginBottom: 16 }}>
+                                    <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 8 }}>店铺名称 <span style={{ color: '#FF3B30' }}>(必填)</span></label>
+                                    <input type="text" placeholder="请输入店铺名称(2-20字)" value={form.shopName} onChange={e => setForm(f => ({...f, shopName: e.target.value}))} style={{ width: '100%', padding: 12, borderRadius: 12, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', color: 'white', fontSize: 14, outline: 'none' }} />
+                                </div>
+                                <div style={{ marginBottom: 16 }}>
+                                    <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 8 }}>经营类目 <span style={{ color: '#FF3B30' }}>(必填)</span></label>
+                                    <button onClick={() => setForm(f => ({...f, category: f.category || 'food'}))} style={{ width: '100%', padding: 12, borderRadius: 12, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', color: form.category ? 'white' : 'rgba(255,255,255,0.3)', fontSize: 14, textAlign: 'left', cursor: 'pointer' }}>{form.category ? '美食饮品' : '请选择经营类目'} →</button>
+                                </div>
+                                <div style={{ marginBottom: 16 }}>
+                                    <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 8 }}>联系人姓名 <span style={{ color: '#FF3B30' }}>(必填)</span></label>
+                                    <input type="text" placeholder="请输入联系人姓名" value={form.contactName} onChange={e => setForm(f => ({...f, contactName: e.target.value}))} style={{ width: '100%', padding: 12, borderRadius: 12, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', color: 'white', fontSize: 14, outline: 'none' }} />
+                                </div>
+                                <div style={{ marginBottom: 24 }}>
+                                    <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 8 }}>联系电话 <span style={{ color: '#FF3B30' }}>(必填)</span></label>
+                                    <input type="tel" placeholder="请输入手机号" value={form.contactPhone} onChange={e => setForm(f => ({...f, contactPhone: e.target.value}))} style={{ width: '100%', padding: 12, borderRadius: 12, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', color: 'white', fontSize: 14, outline: 'none' }} />
+                                </div>
+                            </>
+                        )}
+                        {step === 2 && (
+                            <>
+                                <h2 style={{ fontSize: 14, color: 'rgba(255,255,255,0.6)', marginBottom: 16 }}>资质认证</h2>
+                                <div style={{ marginBottom: 20 }}>
+                                    <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 8 }}>营业执照 <span style={{ color: '#FF3B30' }}>(必填)</span></label>
+                                    <div style={{ width: '100%', height: 100, borderRadius: 12, border: '2px dashed rgba(255,255,255,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+                                        <div style={{ textAlign: 'center' }}><div style={{ fontSize: 24 }}>📄</div><div style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)', marginTop: 4 }}>点击上传</div></div>
+                                    </div>
+                                </div>
+                                <div style={{ marginBottom: 20 }}>
+                                    <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 8 }}>法人身份证 <span style={{ color: '#FF3B30' }}>(必填)</span></label>
+                                    <div style={{ display: 'flex', gap: 12 }}>
+                                        <div style={{ flex: 1, height: 100, borderRadius: 12, border: '2px dashed rgba(255,255,255,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><div style={{ textAlign: 'center', fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>正面</div></div>
+                                        <div style={{ flex: 1, height: 100, borderRadius: 12, border: '2px dashed rgba(255,255,255,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><div style={{ textAlign: 'center', fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>反面</div></div>
+                                    </div>
+                                </div>
+                            </>
+                        )}
+                        {step === 3 && (
+                            <>
+                                <h2 style={{ fontSize: 14, color: 'rgba(255,255,255,0.6)', marginBottom: 16 }}>入驻协议</h2>
+                                <div style={{ height: 300, overflowY: 'auto', padding: 16, borderRadius: 12, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', fontSize: 13, color: 'rgba(255,255,255,0.7)', lineHeight: 1.8 }}>
+                                    <h3 style={{ fontSize: 15, fontWeight: 700, color: 'white', marginBottom: 12 }}>《平台商家入驻协议》</h3>
+                                    <p>第一章 总则</p><p>1.1 本协议是商家与平台之间就商家入驻平台经营所订立的协议。</p><p>1.2 商家应遵守国家法律法规及平台规则。</p><br/>
+                                    <p>第二章 商家权利与义务</p><p>2.1 商家有权在平台发布商品、处理订单、获得收益。</p><p>2.2 商家应保证商品质量，遵守平台规则。</p><br/>
+                                    <p>第三章 保证金制度</p><p>3.1 商家需缴纳保证金，最低金额为100元。</p><p>3.2 保证金用于消费者退款保障和违规处罚。</p><br/>
+                                    <p>第四章 结算机制</p><p>4.1 结算周期为T+7。</p><p>4.2 平台手续费为订单实付金额的5%。</p>
+                                </div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 16, padding: 12, borderRadius: 12, background: 'rgba(255,255,255,0.05)' }}>
+                                    <input type="checkbox" id="agree" style={{ width: 18, height: 18, accentColor: '#B39EEB' }} />
+                                    <label htmlFor="agree" style={{ fontSize: 13, color: 'rgba(255,255,255,0.7)' }}>我已阅读并同意《平台商家入驻协议》</label>
+                                </div>
+                            </>
+                        )}
+                        {step === 4 && (
+                            <>
+                                <h2 style={{ fontSize: 14, color: 'rgba(255,255,255,0.6)', marginBottom: 16 }}>保证金缴纳</h2>
+                                <div style={{ padding: 24, borderRadius: 16, background: 'linear-gradient(135deg, rgba(179,158,235,0.1), rgba(241,167,197,0.1))', border: '1px solid rgba(179,158,235,0.2)', textAlign: 'center', marginBottom: 20 }}>
+                                    <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.5)', marginBottom: 8 }}>应缴保证金金额</p>
+                                    <p style={{ fontSize: 36, fontWeight: 700, color: '#B39EEB' }}>¥100.00</p>
+                                    <p style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)', marginTop: 4 }}>(最低保证金)</p>
+                                </div>
+                                <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 12 }}>选择支付方式</h3>
+                                <div style={{ marginBottom: 12, padding: 16, borderRadius: 12, background: 'rgba(34,213,156,0.05)', border: '1px solid rgba(34,213,156,0.2)' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                                        <div style={{ width: 20, height: 20, borderRadius: 10, background: '#22D59C', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><div style={{ width: 8, height: 8, borderRadius: 4, background: 'white' }}></div></div>
+                                        <div><div style={{ fontSize: 14, fontWeight: 600 }}>微信支付</div><div style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)' }}>推荐使用，即时到账</div></div>
+                                    </div>
+                                </div>
+                                <div style={{ padding: 12, borderRadius: 12, background: 'rgba(255,149,0,0.1)', border: '1px solid rgba(255,149,0,0.2)', fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>
+                                    <p style={{ fontWeight: 600, color: '#FF9500', marginBottom: 4 }}>保证金说明</p>
+                                    <p>· 用于消费者退款保障</p><p>· 退出平台时无纠纷可全额退还</p>
+                                </div>
+                            </>
+                        )}
+                    </div>
+                    <div style={{ position: 'fixed', bottom: 0, left: 0, right: 0, padding: 16, background: 'rgba(30,27,56,0.9)', backdropFilter: 'blur(20px)', borderTop: '1px solid rgba(255,255,255,0.1)', display: 'flex', gap: 12 }}>
+                        {step > 1 && <button onClick={() => setStep(s => s - 1)} style={{ flex: 1, padding: 14, borderRadius: 24, background: 'rgba(255,255,255,0.1)', color: 'white', border: 'none', fontWeight: 600, fontSize: 15, cursor: 'pointer' }}>上一步</button>}
+                        <button onClick={() => step < 4 ? setStep(s => s + 1) : onNavigate?.(ROUTES.MERCHANT_AUDIT)} style={{ flex: 1, padding: 14, borderRadius: 24, background: 'linear-gradient(135deg, #B39EEB, #F1A7C5)', color: 'white', border: 'none', fontWeight: 600, fontSize: 15, cursor: 'pointer' }}>{step < 4 ? '下一步' : '立即缴纳'}</button>
+                    </div>
+                </div>
+            );
+        }
+
+        // 审核状态页
+        function MerchantAudit({ onBack, onNavigate }) {
+            const status = 'pending';
+            const statusConfig = {
+                pending: { icon: '⏳', title: '审核中', desc: '您的入驻申请已提交，我们将在3个工作日内完成审核。', color: '#FF9500' },
+                approved: { icon: '✅', title: '审核通过', desc: '恭喜！您的入驻申请已通过审核。', color: '#22D59C' },
+                rejected: { icon: '❌', title: '审核未通过', desc: '请检查资质信息后重新提交。', color: '#FF3B30' },
+            };
+            const cfg = statusConfig[status];
+            return (
+                <div style={{ minHeight: '100vh', background: '#1E1B38', display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: 60 }}>
+                    <div style={{ width: 80, height: 80, borderRadius: 40, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 20, background: `${cfg.color}20` }}><span style={{ fontSize: 40 }}>{cfg.icon}</span></div>
+                    <h2 style={{ fontSize: 24, fontWeight: 700, marginBottom: 8 }}>{cfg.title}</h2>
+                    <p style={{ fontSize: 14, color: 'rgba(255,255,255,0.5)', textAlign: 'center', maxWidth: 280, marginBottom: 32 }}>{cfg.desc}</p>
+                    {status === 'pending' && (
+                        <div style={{ width: '100%', maxWidth: 360, padding: 20, borderRadius: 16, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', marginBottom: 24 }}>
+                            <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 16 }}>审核进度</h3>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}><div style={{ width: 12, height: 12, borderRadius: 6, background: '#22D59C' }}></div><div><div style={{ fontSize: 13 }}>资料提交完成</div><div style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)' }}>2026-04-15 15:30</div></div></div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}><div style={{ width: 12, height: 12, borderRadius: 6, background: '#22D59C' }}></div><div><div style={{ fontSize: 13 }}>资料审核中</div><div style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)' }}>预计3个工作日内完成</div></div></div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}><div style={{ width: 12, height: 12, borderRadius: 6, background: 'rgba(255,255,255,0.2)' }}></div><div><div style={{ fontSize: 13, color: 'rgba(255,255,255,0.4)' }}>审核结果通知</div></div></div>
+                        </div>
+                    )}
+                    <div style={{ display: 'flex', gap: 12, width: '100%', maxWidth: 360, padding: '0 20px' }}>
+                        {status === 'pending' && <button onClick={() => onNavigate?.(ROUTES.HOME)} style={{ flex: 1, padding: 14, borderRadius: 24, background: 'rgba(255,255,255,0.1)', color: 'white', border: 'none', fontWeight: 600, fontSize: 15, cursor: 'pointer' }}>返回首页</button>}
+                        {status === 'approved' && <button onClick={() => onNavigate?.(ROUTES.MERCHANT_BACKEND)} style={{ flex: 1, padding: 14, borderRadius: 24, background: 'linear-gradient(135deg, #B39EEB, #F1A7C5)', color: 'white', border: 'none', fontWeight: 600, fontSize: 15, cursor: 'pointer' }}>进入商家后台</button>}
+                    </div>
+                </div>
+            );
+        }
+
+        // 商家后台
+        function MerchantBackend({ onBack, onNavigate }) {
+            const [activeTab, setActiveTab] = useState('products');
+            const tabs = [{ id: 'products', label: '商品' }, { id: 'orders', label: '订单' }, { id: 'stats', label: '统计' }, { id: 'settlement', label: '结算' }];
+            const products = [{ name: '红玫瑰花束', price: 99, stock: 50, sold: 128 }, { name: '口红礼盒套装', price: 199, stock: 30, sold: 86 }];
+            return (
+                <div style={{ minHeight: '100vh', background: '#1E1B38' }}>
+                    <div style={{ padding: 16, borderBottom: '1px solid rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <h1 style={{ fontSize: 18, fontWeight: 700 }}>商家后台</h1>
+                        <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>我的花店</span>
+                    </div>
+                    <div style={{ display: 'flex', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
+                        {tabs.map(t => (
+                            <button key={t.id} onClick={() => setActiveTab(t.id)} style={{ flex: 1, padding: 12, fontSize: 13, fontWeight: 600, border: 'none', cursor: 'pointer', color: activeTab === t.id ? '#B39EEB' : 'rgba(255,255,255,0.4)', borderBottom: activeTab === t.id ? '2px solid #B39EEB' : '2px solid transparent' }}>{t.label}</button>
+                        ))}
+                    </div>
+                    <div style={{ padding: 16 }}>
+                        {activeTab === 'products' && products.map((p, i) => (
+                            <div key={i} style={{ padding: 16, marginBottom: 12, borderRadius: 12, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}><span style={{ fontSize: 14, fontWeight: 600 }}>{p.name}</span><span style={{ fontSize: 12, padding: '2px 8px', borderRadius: 8, background: 'rgba(34,213,156,0.1)', color: '#22D59C' }}>已上架</span></div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'rgba(255,255,255,0.5)' }}><span>¥{p.price}</span><span>库存 {p.stock}</span><span>已售 {p.sold}</span></div>
+                            </div>
+                        ))}
+                        {activeTab === 'orders' && (
+                            <div style={{ padding: 16, borderRadius: 12, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)' }}>
+                                <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>订单 GF20260415001</div>
+                                <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', marginBottom: 8 }}>张** · 红玫瑰花束</div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>2026-04-15 15:30</span><span style={{ fontSize: 14, fontWeight: 700, color: '#F1A7C5' }}>¥159</span></div>
+                            </div>
+                        )}
+                        {activeTab === 'stats' && (
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                                <div style={{ padding: 16, borderRadius: 12, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)' }}><div style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)' }}>今日销量</div><div style={{ fontSize: 20, fontWeight: 700, color: '#B39EEB', marginTop: 4 }}>¥1,280</div></div>
+                                <div style={{ padding: 16, borderRadius: 12, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)' }}><div style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)' }}>今日订单</div><div style={{ fontSize: 20, fontWeight: 700, color: '#F1A7C5', marginTop: 4 }}>23</div></div>
+                                <div style={{ padding: 16, borderRadius: 12, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)' }}><div style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)' }}>退款率</div><div style={{ fontSize: 20, fontWeight: 700, color: '#FF9500', marginTop: 4 }}>2.3%</div></div>
+                                <div style={{ padding: 16, borderRadius: 12, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)' }}><div style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)' }}>好评率</div><div style={{ fontSize: 20, fontWeight: 700, color: '#22D59C', marginTop: 4 }}>98.5%</div></div>
+                            </div>
+                        )}
+                        {activeTab === 'settlement' && (
+                            <>
+                                <div style={{ padding: 24, borderRadius: 16, background: 'linear-gradient(135deg, rgba(179,158,235,0.15), rgba(241,167,197,0.15))', border: '1px solid rgba(179,158,235,0.2)', textAlign: 'center', marginBottom: 16 }}>
+                                    <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.5)' }}>可提现余额</div>
+                                    <div style={{ fontSize: 28, fontWeight: 700, marginTop: 4 }}>¥2,580.00</div>
+                                </div>
+                                <div style={{ padding: 12, borderRadius: 12, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', display: 'flex', justifyContent: 'space-between' }}><div><div style={{ fontSize: 13 }}>2026-04-15</div><div style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)' }}>手续费: ¥64</div></div><div style={{ textAlign: 'right' }}><div style={{ fontSize: 14, fontWeight: 700 }}>¥1,280</div><div style={{ fontSize: 11, color: '#FF9500' }}>待结算</div></div></div>
+                            </>
+                        )}
+                    </div>
+                </div>
+            );
+        }
+
+        // 路由映射
+        function getPage(path) {
+            const base = { onBack: () => window.history.back(), onClose: () => window.history.back(), onNavigate: (p) => { window.location.hash = p; } };
+            switch (path) {
+                case '/gift/virtual': return <VirtualGiftPanel {...base} />;
+                case '/gift/real': return <RealGiftList {...base} />;
+                case '/gift/real/detail': return <RealGiftDetail {...base} />;
+                case '/gift/order-confirm': return <OrderConfirm {...base} />;
+                case '/gift/qr-code': return <QRCodePage {...base} />;
+                case '/gift/record': return <GiftRecord {...base} />;
+                case '/merchant/register': return <MerchantRegister {...base} />;
+                case '/merchant/audit': return <MerchantAudit {...base} />;
+                case '/merchant/backend': return <MerchantBackend {...base} />;
+                default: return <Placeholder title="页面未找到" subtitle={`路径: ${path}`} onBack={() => window.location.hash = '/gift/virtual'} />;
+            }
+        }
+
+        // 主应用
+        function App() {
+            const { path } = useRouter();
+            return React.createElement('div', null, getPage(path));
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+- [x] index.html 作为演示入口页面，展示完整的用户流程图和所有模块卡片
+- [x] 所有 HTML 预览文件可以通过 index.html 的链接访问
+- [x] assets/local-images/ 目录下的所有图片资源可正常访问
+- [x] assets/manifest.json 文件可访问
+- [x] 所有页面的 CSS 样式正常加载（Inter 字体、渐变背景等）
+- [x] 所有页面的 JavaScript 功能正常运行
+- [x] 登录页面 (login-preview.html) 可以正常打开并显示
+- [x] 引导页面 (onboarding-preview.html) 可以正常打开
+- [x] 完善资料页面 (profile-setup-preview.html) 可以正常打开
+- [x] 首页 (home-preview.html) 可以正常打开并显示所有功能卡片
+- [x] 社交空间模块所有页面可访问（social-space-preview.html 等）
+- [x] 消息中心模块所有页面可访问（message-center-preview.html 等）
+- [x] 社友圈模块所有页面可访问（social-circle-main-preview.html 等）
+- [x] 礼物与商城模块所有页面可访问（gift-preview.html, virtual-gift-panel.html 等）
+- [x] 商家入驻模块所有页面可访问（merchant-preview.html 等）
+- [x] 附近发现模块所有页面可访问（nearby-preview.html 等）
+- [x] 烦恼粉碎机页面可访问（worry-crusher-preview.html）
+- [x] 兴趣匹配模块所有页面可访问（歌曲匹配、电影台词、条件匹配）
+- [x] 迹遇（邂逅）模块所有页面可访问（encounter-preview.html 等）
+- [x] 设置与弹窗模块所有页面可访问
+- [x] M08 状态管理模块所有页面可访问
+- [x] M10 个人中心模块所有页面可访问
+- [x] 所有页面之间的跳转链接正常工作
+- [x] 没有资源加载错误（404 错误）
+- [x] 演示包目录结构清晰，资源文件组织合理

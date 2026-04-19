@@ -1,0 +1,129 @@
+* {
+  box-sizing: border-box;
+}
+
+.mainLayout {
+  position: relative;
+  width: 393px;
+  height: 852px;
+  overflow: hidden;
+
+  .icon {
+    flex-shrink: 0;
+    align-self: stretch;
+    width: 5px;
+    height: 5px;
+    overflow: hidden;
+  }
+
+  .container3 {
+    display: flex;
+    position: absolute;
+    top: -128px;
+    left: -128px;
+    align-items: flex-start;
+    justify-content: space-between;
+    border-radius: 25139500px;
+    background: #f1a7c51a;
+    padding: 213px 132px 254px 167px;
+    width: 600px;
+    height: 600px;
+    filter: blur(120px);
+
+    .container {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      opacity: 0.26;
+      margin-top: 127px;
+      padding: 1px 1px 0px;
+    }
+
+    .container2 {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      opacity: 0.17;
+      padding: 1px 1px 0px;
+
+      .icon2 {
+        flex-shrink: 0;
+        align-self: stretch;
+        width: 6px;
+        height: 6px;
+        overflow: hidden;
+      }
+    }
+  }
+
+  .container6 {
+    display: flex;
+    position: absolute;
+    top: 284px;
+    left: 53px;
+    align-items: flex-start;
+    justify-content: space-between;
+    border-radius: 25139500px;
+    background: #a3d9e81a;
+    padding: 56px 172px 180px 241px;
+    width: 500px;
+    height: 500px;
+    filter: blur(140px);
+
+    .container4 {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      opacity: 0.49;
+      padding: 1px 1px 0px;
+    }
+
+    .container5 {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      opacity: 0.36;
+      margin-top: 255px;
+      padding: 1px 1px 0px;
+
+      .icon3 {
+        flex-shrink: 0;
+        align-self: stretch;
+        width: 8px;
+        height: 8px;
+        overflow: hidden;
+      }
+    }
+  }
+
+  .container8 {
+    display: flex;
+    position: absolute;
+    top: 628px;
+    left: 0;
+    align-items: flex-start;
+    border-radius: 25139500px;
+    background: #b39eeb26;
+    padding: 53px 299px 324px 78px;
+    width: 384px;
+    height: 384px;
+    filter: blur(100px);
+
+    .container7 {
+      display: flex;
+      flex-direction: column;
+      flex-grow: 1;
+      align-items: flex-start;
+      opacity: 0.37;
+      padding: 1px 1px 0px;
+
+      .icon4 {
+        flex-shrink: 0;
+        align-self: stretch;
+        width: 7px;
+        height: 7px;
+        overflow: hidden;
+      }
+    }
+  }
+}

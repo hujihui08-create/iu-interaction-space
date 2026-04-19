@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>关注/粉丝 - SoulStar</title>
+<style>
+:root {
+  --purple: #B39EEB; --pink: #F1A7C5;
+  --gradient: linear-gradient(135deg, var(--purple), var(--pink));
+  --bg: #0f0e17; --card-bg: rgba(255, 255, 255, 0.08); --card-border: rgba(255, 255, 255, 0.12);
+  --text-primary: #ffffff; --text-secondary: rgba(255, 255, 255, 0.7); --text-hint: rgba(255, 255, 255, 0.5);
+  --radius: 16px; --radius-sm: 10px;
+  --safe-bottom: env(safe-area-inset-bottom, 20px);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: var(--bg); color: var(--text-primary);
+  min-height: 100vh; padding-bottom: var(--safe-bottom);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.header {
+  display: flex; align-items: center;
+  padding: 12px 16px; padding-top: calc(12px + env(safe-area-inset-top, 20px));
+  background: rgba(15, 14, 23, 0.95); position: sticky; top: 0; z-index: 100;
+}
+.header-back {
+  width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;
+  color: var(--text-primary); font-size: 20px; border: none; background: transparent;
+  border-radius: 50%; cursor: pointer; transition: transform 0.2s;
+}
+.header-back:active { transform: scale(0.9); }
+.header-title {
+  flex: 1; text-align: center; font-size: 17px; font-weight: 600;
+  background: var(--gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+}
+.header-spacer { width: 36px; }
+
+/* Tabs */
+.tabs {
+  display: flex; padding: 12px 16px; gap: 8px;
+  background: var(--bg); position: sticky;
+  top: calc(52px + env(safe-area-inset-top, 20px)); z-index: 90;
+}
+.tab {
+  flex: 1; padding: 8px; text-align: center; font-size: 13px; color: var(--text-secondary);
+  border-radius: 20px; border: 1px solid var(--card-border); background: transparent;
+  cursor: pointer; transition: all 0.2s; position: relative;
+}
+.tab.active { background: var(--gradient); color: #fff; border-color: transparent; }
+.tab:active { transform: scale(0.95); }
+
+/* 列表 */
+.list-container { padding: 0 16px 80px; }
+.user-card {
+  display: flex; align-items: center; padding: 14px;
+  background: var(--card-bg); border-radius: var(--radius); margin-bottom: 10px;
+  border: 1px solid var(--card-border); transition: transform 0.2s;
+  opacity: 0; transform: translateY(20px);
+}
+.user-card.visible { opacity: 1; transform: translateY(0); }
+
+.user-avatar {
+  width: 50px; height: 50px; border-radius: 50%; background: var(--gradient);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 22px; margin-right: 12px; flex-shrink: 0;
+  cursor: pointer; transition: transform 0.3s;
+}
+.user-avatar:active { transform: scale(0.9); }
+
+.user-info { flex: 1; min-width: 0; }
+.user-name {
+  font-size: 15px; color: var(--text-primary); white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+}
+.user-bio {
+  font-size: 12px; color: var(--text-hint); margin-top: 4px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+.follow-btn {
+  padding: 6px 16px; border-radius: 20px; border: 1px solid var(--purple);
+  background: transparent; color: var(--purple); font-size: 12px; font-weight: 600;
+  cursor: pointer; transition: all 0.3s; flex-shrink: 0; min-width: 72px;
+  text-align: center;
+}
+.follow-btn.following {
+  background: var(--gradient); border-color: transparent; color: #fff;
+}
+.follow-btn.just-followed {
+  animation: followPop 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+@keyframes followPop {
+  0% { transform: scale(1); }
+  30% { transform: scale(1.2); }
+  60% { transform: scale(0.95); }
+  100% { transform: scale(1); }
+}
+
+.follow-btn:active { transform: scale(0.95); }
+
+/* 互相关注标记 */
+.mutual-badge {
+  display: inline-block; padding: 2px 8px; border-radius: 10px;
+  background: rgba(179, 158, 235, 0.2); color: var(--purple);
+  font-size: 10px; margin-top: 4px;
+}
+
+::-webkit-scrollbar { display: none; }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <button class="header-back" onclick="goBack()">&#x276E;</button>
+  <div class="header-title">关注与粉丝</div>
+  <div class="header-spacer"></div>
+</header>
+
+<div class="tabs">
+  <button class="tab active" onclick="switchTab(this, 'following')">关注 (56)</button>
+  <button class="tab" onclick="switchTab(this, 'followers')">粉丝 (89)</button>
+  <button class="tab" onclick="switchTab(this, 'mutual')">互相关注 (23)</button>
+</div>
+
+<div class="list-container" id="userList"></div>
+
+<script>
+var ASSET_BUST = '20260419b';
+
+/** 与资料页一致：本地 4 张备用图 + v= 防缓存 */
+function pickAvatarFallbackByKey(key) {
+  var s = String(key == null ? '' : key);
+  var h = 0;
+  for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  var n = (h % 4) + 1;
+  var rel = './assets/local-images/avatar-fallback-' + n + '.png?v=' + ASSET_BUST;
+  try {
+    return new URL(rel, document.baseURI || window.location.href).href;
+  } catch (e) {
+    return rel;
+  }
+}
+
+function getAvatarUrl(name, index) {
+  return pickAvatarFallbackByKey(String(name) + '_' + String(index));
+}
+
+const users = {
+  following: [
+    { name: 'StarWalker', avatar: getAvatarUrl('StarWalker', 1), bio: '热爱星空的探索者', isMutual: true },
+    { name: 'MoonLight', avatar: getAvatarUrl('MoonLight', 2), bio: '夜晚的月光很美', isMutual: true },
+    { name: 'Sunny_Day', avatar: getAvatarUrl('Sunny_Day', 3), bio: '阳光总在风雨后', isMutual: false },
+    { name: 'Cloudy', avatar: getAvatarUrl('Cloudy', 4), bio: '云端漫步的梦想家', isMutual: true },
+    { name: 'RainDrops', avatar: getAvatarUrl('RainDrops', 5), bio: '雨滴是我写给大地的信', isMutual: false },
+    { name: 'SnowFlake', avatar: getAvatarUrl('SnowFlake', 6), bio: '每一片雪花都是独一无二的', isMutual: true },
+    { name: 'WindSong', avatar: getAvatarUrl('WindSong', 7), bio: '听风的声音', isMutual: false },
+    { name: 'FireFly', avatar: getAvatarUrl('FireFly', 8), bio: '微光也能照亮前路', isMutual: true },
+    { name: 'Dreamer', avatar: getAvatarUrl('Dreamer', 9), bio: '梦想是灵魂的翅膀', isMutual: true },
+    { name: 'StarDust', avatar: getAvatarUrl('StarDust', 10), bio: '星辰大海，永不止步', isMutual: false },
+  ],
+  followers: [
+    { name: 'Explorer_X', avatar: getAvatarUrl('Explorer_X', 11), bio: '探索未知的世界', isFollowing: false },
+    { name: 'NightOwl', avatar: getAvatarUrl('NightOwl', 12), bio: '夜晚才是开始', isFollowing: false },
+    { name: 'MusicFan', avatar: getAvatarUrl('MusicFan', 13), bio: '音乐是心灵的良药', isFollowing: true },
+    { name: 'PhotoG', avatar: getAvatarUrl('PhotoG', 14), bio: '用镜头记录美好', isFollowing: false },
+    { name: 'HappyCat', avatar: getAvatarUrl('HappyCat', 15), bio: '快乐很简单', isFollowing: false },
+    { name: 'BookWorm', avatar: getAvatarUrl('BookWorm', 16), bio: '书中自有黄金屋', isFollowing: true },
+    { name: 'TravelBug', avatar: getAvatarUrl('TravelBug', 17), bio: '行万里路', isFollowing: false },
+    { name: 'CodeNinja', avatar: getAvatarUrl('CodeNinja', 18), bio: '代码改变世界', isFollowing: false },
+    { name: 'ArtSoul', avatar: getAvatarUrl('ArtSoul', 19), bio: '艺术来自内心', isFollowing: true },
+    { name: 'GamerPro', avatar: getAvatarUrl('GamerPro', 20), bio: '游戏是第九艺术', isFollowing: false },
+  ],
+  mutual: [
+    { name: 'StarWalker', avatar: getAvatarUrl('StarWalker', 21), bio: '热爱星空的探索者' },
+    { name: 'MoonLight', avatar: getAvatarUrl('MoonLight', 22), bio: '夜晚的月光很美' },
+    { name: 'Cloudy', avatar: getAvatarUrl('Cloudy', 23), bio: '云端漫步的梦想家' },
+    { name: 'FireFly', avatar: getAvatarUrl('FireFly', 24), bio: '微光也能照亮前路' },
+    { name: 'Dreamer', avatar: getAvatarUrl('Dreamer', 25), bio: '梦想是灵魂的翅膀' },
+  ]
+};
+
+let currentTab = 'following';
+
+function renderList(type) {
+  const list = document.getElementById('userList');
+  const data = users[type] || [];
+
+  list.innerHTML = data.map((u, i) => {
+    let btnHtml = '';
+    if (type === 'followers') {
+      btnHtml = u.isFollowing
+        ? `<button class="follow-btn following" onclick="toggleFollow(this)">已关注</button>`
+        : `<button class="follow-btn" onclick="toggleFollow(this)">+ 关注</button>`;
+    } else if (type === 'following') {
+      btnHtml = `<button class="follow-btn following" onclick="toggleFollow(this)">已关注</button>`;
+    }
+
+    return `
+      <div class="user-card" style="transition-delay: ${i * 0.06}s">
+        <div class="user-avatar" onclick="handleAvatarClick('${u.name}', event)" style="cursor: pointer;">
+          <img src="${u.avatar}" alt="${String(u.name).replace(/"/g, '&quot;')}" data-ak="${String(u.name + '_' + type + '_' + i).replace(/"/g, '&quot;')}" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;" onerror="this.onerror=null;this.src=pickAvatarFallbackByKey(this.getAttribute('data-ak')||this.alt)" />
+        </div>
+        <div class="user-info">
+          <div class="user-name" onclick="openProfile('${u.name}')">${u.name}</div>
+          <div class="user-bio">${u.bio}</div>
+          ${u.isMutual ? '<div class="mutual-badge">互相关注</div>' : ''}
+        </div>
+        ${btnHtml}
+      </div>
+    `;
+  }).join('');
+
+  // 入场动画
+  requestAnimationFrame(() => {
+    document.querySelectorAll('.user-card').forEach((card, i) => {
+      setTimeout(() => card.classList.add('visible'), i * 60);
+    });
+  });
+}
+
+function switchTab(el, type) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  currentTab = type;
+  renderList(type);
+}
+
+function toggleFollow(btn) {
+  if (btn.classList.contains('following')) {
+    btn.classList.remove('following');
+    btn.textContent = '+ 关注';
+    btn.classList.add('just-followed');
+    setTimeout(() => btn.classList.remove('just-followed'), 400);
+  } else {
+    btn.classList.add('following');
+    btn.textContent = '已关注';
+    btn.classList.add('just-followed');
+    setTimeout(() => btn.classList.remove('just-followed'), 400);
+  }
+}
+
+function openProfile(name) {
+  window.location.href = 'other-user-profile-preview.html?userId=' + encodeURIComponent(name);
+}
+
+function goBack() {
+  if (window.history.length > 1) window.history.back();
+  else window.location.href = 'index.html';
+}
+
+renderList('following');
+</script>
+</body>
+</html>

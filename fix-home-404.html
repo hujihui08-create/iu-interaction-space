@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>✅ Home Preview 404 修复验证</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+  background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+  min-height: 100vh;
+  padding: 20px;
+}
+.container {
+  max-width: 700px;
+  margin: 0 auto;
+}
+.header {
+  text-align: center;
+  color: white;
+  padding: 30px;
+  background: rgba(0,0,0,0.2);
+  border-radius: 15px;
+  margin-bottom: 20px;
+}
+.header h1 { font-size: 26px; margin-bottom: 10px; }
+.card {
+  background: white;
+  border-radius: 12px;
+  padding: 25px;
+  margin-bottom: 15px;
+  box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+}
+.card h2 {
+  color: #333;
+  font-size: 18px;
+  margin-bottom: 15px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.test-link {
+  display: block;
+  padding: 16px;
+  margin: 10px 0;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  text-decoration: none;
+  border-radius: 10px;
+  font-weight: 600;
+  text-align: center;
+  transition: transform 0.2s, box-shadow 0.2s;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+}
+.test-link:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 6px 25px rgba(0,0,0,0.15);
+}
+.status-box {
+  padding: 15px;
+  border-radius: 8px;
+  margin: 10px 0;
+}
+.status-fixed {
+  background: #d4edda;
+  border-left: 4px solid #28a745;
+  color: #155724;
+}
+.status-error {
+  background: #f8d7da;
+  border-left: 4px solid #dc3545;
+  color: #721c24;
+}
+.code {
+  background: #f8f9fa;
+  padding: 8px 12px;
+  border-radius: 4px;
+  font-family: 'Courier New', monospace;
+  font-size: 13px;
+  margin-top: 8px;
+  word-break: break-all;
+}
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <h1>🏠 Home Preview 404 修复工具</h1>
+    <p>测试首页链接是否正常工作</p>
+  </div>
+
+  <div class="card">
+    <h2>🔧 问题原因</h2>
+    <div class="status-box status-error">
+      <strong>❌ 错误的URL格式</strong>
+      <div class="code">http://localhost:3000/home (缺少 .html)</div>
+    </div>
+
+    <div class="status-box status-fixed" style="margin-top: 15px;">
+      <strong>✅ 正确的URL格式</strong>
+      <div class="code">http://localhost:3000/home-preview.html (完整路径)</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>🚀 点击测试首页链接</h2>
+
+    <a href="home-preview.html" class="test-link" target="_blank">
+      ✅ 测试正确链接：home-preview.html
+    </a>
+
+    <a href="/home-preview" class="test-link" style="background: linear-gradient(135deg, #ff6b6b 0%, #ee5a6f 100%);" target="_blank">
+      ❌ 测试错误链接：/home-preview (会404)
+    </a>
+
+    <p style="margin-top: 15px; color: #666; font-size: 14px;">
+      💡 <strong>提示：</strong>点击第一个链接应该能正常打开首页<br>
+      点击第二个链接会显示404错误（这是我们要修复的问题）
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>📝 已完成的修复</h2>
+    <div style="line-height: 1.8;">
+      ✅ <strong>navigation-context.tsx</strong> 第58行已修复<br>
+      &nbsp;&nbsp;&nbsp;&nbsp;<code style="background:#e9ecef;padding:2px 6px;border-radius:3px;">HOME: "/home" → HOME: "/home-preview.html"</code><br><br>
+
+      🔧 <strong>影响范围：</strong><br>
+      &nbsp;&nbsp;&nbsp;&nbsp;• 所有使用 BottomNav 组件的页面<br>
+      &nbsp;&nbsp;&nbsp;&nbsp;• 使用导航系统的 React 页面<br>
+      &nbsp;&nbsp;&nbsp;&nbsp;• 点击"首页"按钮的跳转逻辑
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>⚡ 快速解决方案</h2>
+    <ol style="padding-left: 20px; line-height: 2;">
+      <li><strong>强制刷新：</strong>按 Ctrl+Shift+R 清除缓存</li>
+      <li><strong>使用完整URL：</strong>始终访问 <code>home-preview.html</code> 而非 <code>/home</code></li>
+      <li><strong>检查地址栏：</strong>确保URL以 <code>.html</code> 结尾</li>
+    </ol>
+  </div>
+
+</div>
+
+<script>
+console.log('✅ Home Preview 404 修复验证工具加载完成');
+console.log('📝 navigation-context.tsx 已修复');
+console.log('🚀 请点击上方按钮测试链接');
+</script>
+</body>
+</html>

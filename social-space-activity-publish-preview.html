@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>发布活动 - IU交互空间</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- React/Babel：jsDelivr，避免 unpkg 在国内/企业网络下无法加载导致整页空白 -->
+  <script crossorigin src="https://cdn.jsdelivr.net/npm/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://cdn.jsdelivr.net/npm/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script crossorigin src="https://cdn.jsdelivr.net/npm/@babel/standalone/babel.min.js"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background: #1E1B38; }
+    /* 自适应布局 */
+    #root { width: 100%; min-height: 100vh; margin: 0 auto; position: relative; overflow-x: hidden; }
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 2px; }
+
+    @keyframes fadeInUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes fadeInDown { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes slideInRight { from { opacity: 0; transform: translateX(30px); } to { opacity: 1; transform: translateX(0); } }
+    @keyframes stepSlideIn { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: translateX(0); } }
+    @keyframes modalIn { from { opacity: 0; transform: scale(0.9) translateY(20px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+    @keyframes progressFill { from { width: 0%; } to { width: var(--progress-width); } }
+
+    .animate-fade-in-up { animation: fadeInUp 0.5s ease-out forwards; }
+    .animate-fade-in-down { animation: fadeInDown 0.5s ease-out forwards; }
+    .animate-step-slide { animation: stepSlideIn 0.4s cubic-bezier(0.32, 0.72, 0, 1) forwards; }
+    .animate-modal-in { animation: modalIn 0.35s cubic-bezier(0.32, 0.72, 0, 1) forwards; }
+
+    .delay-100 { animation-delay: 0.1s; opacity: 0; }
+    .delay-150 { animation-delay: 0.15s; opacity: 0; }
+    .delay-200 { animation-delay: 0.2s; opacity: 0; }
+    .delay-250 { animation-delay: 0.25s; opacity: 0; }
+    .delay-300 { animation-delay: 0.3s; opacity: 0; }
+
+    .gradient-btn {
+      background: linear-gradient(135deg, #B39EEB 0%, #F1A7C5 100%);
+    }
+
+    .input-field {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 10px;
+      color: white;
+      font-size: 14px;
+      outline: none;
+      transition: all 0.25s ease;
+    }
+    .input-field:focus {
+      border-color: rgba(179,158,235,0.5);
+      background: rgba(255,255,255,0.08);
+    }
+
+    /* 步骤进度条 */
+    .step-progress-bar {
+      position: relative;
+      height: 3px;
+      background: rgba(255,255,255,0.08);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .step-progress-fill {
+      height: 100%;
+      background: linear-gradient(to right, #B39EEB, #F1A7C5);
+      border-radius: 2px;
+      transition: width 0.45s cubic-bezier(0.32, 0.72, 0, 1);
+    }
+
+    /* 步骤圆点 */
+    .step-dot {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: flex;
+ align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 600;
+      transition: all 0.35s cubic-bezier(0.32, 0.72, 0, 1);
+    }
+    .step-dot-active {
+      background: linear-gradient(135deg, #B39EEB 0%, #F1A7C5 100%);
+      color: white;
+      box-shadow: 0 2px 8px rgba(179,158,235,0.4);
+    }
+    .step-dot-completed {
+      background: #B39EEB;
+      color: white;
+    }
+    .step-dot-pending {
+      background: rgba(255,255,255,0.06);
+      color: rgba(255,255,255,0.3);
+      border: 1.5px solid rgba(255,255,255,0.1);
+    }
+  </style>
+</head>
+<body>
+  <script>
+    (function () {
+      var ep = "http://127.0.0.1:7483/ingest/be78fea5-bf5b-48c0-bd8b-c64ec829a13b";
+      function send(loc, msg, data, hid) {
+        fetch(ep, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "bbb3c4" },
+          body: JSON.stringify({
+            sessionId: "bbb3c4",
+            location: loc,
+            message: msg,
+            data: data || {},
+            timestamp: Date.now(),
+            hypothesisId: hid || "H2",
+          }),
+        }).catch(function () {});
+      }
+      window.addEventListener("error", function (ev) {
+        send(
+          "social-space-activity-publish-preview.html:window.onerror",
+          String(ev.message || "error"),
+          { filename: ev.filename, lineno: ev.lineno, colno: ev.colno },
+          "H2"
+        );
+      });
+    })();
+  </script>
+  <div id="root"></div>
+
+  <script>
+    (function () {
+      var ep = "http://127.0.0.1:7483/ingest/be78fea5-bf5b-48c0-bd8b-c64ec829a13b";
+      fetch(ep, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "bbb3c4" },
+        body: JSON.stringify({
+          sessionId: "bbb3c4",
+          location: "social-space-activity-publish-preview.html:afterExternalScripts",
+          message: "React scripts loaded",
+          data: {
+            react: typeof React,
+            reactDom: typeof ReactDOM,
+            babel: typeof Babel,
+          },
+          timestamp: Date.now(),
+          hypothesisId: "H1",
+        }),
+      }).catch(function () {});
+    })();
+  </script>
+
+  <script type="text/babel">
+    const { useState, useRef, useEffect, useCallback } = React;
+
+    // ============ SVG 图标组件 ============
+    const Icons = {
+      ChevronLeft: ({ size = 24, className = "" }) => (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+          <path d="M15 18l-6-6 6-6"/>
+        </svg>
+      ),
+      ChevronRight: ({ size = 16, className = "" }) => (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+          <polyline points="9 18 15 12 9 6"/>
+        </svg>
+      ),
+      ImagePlus: ({ size = 20, className = "" }) => (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+          <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>
+          <line x1="12" y1="9" x2="12" y2="15"/><line x1="9" y1="12" x2="15" y2="12"/>
+        </svg>
+      ),
+      X: ({ size = 16, className = "" }) => (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      ),
+      Clock: ({ size = 16, className = "" }) => (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+          <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+        </svg>
+      ),
+      MapPin: ({ size = 16, className = "" }) => (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+          <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
+        </svg>
+      ),
+      Users: ({ size = 16, className = "" }) => (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+        </svg>
+      ),
+      Coins: ({ size = 16, className = "" }) => (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+          <circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="M16.71 13.88l.7.71-2.82 2.82"/>
+        </svg>
+      ),
+      Shield: ({ size = 20, className = "" }) => (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        </svg>
+      ),
+      CheckCircle: ({ size = 16, className = "" }) => (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+          <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>
+        </svg>
+      ),
+      AlertTriangle: ({ size = 16, className = "" }) => (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+          <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+        </svg>
+      ),
+      Send: ({ size = 16, className = "" }) => (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+          <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
+        </svg>
+      ),
+      FileText: ({ size = 16, className = "" }) => (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
+        </svg>
+      ),
+      DollarSign: ({ size = 16, className = "" }) => (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+          <line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+        </svg>
+      ),
+      Search: ({ size = 18, className = "" }) => (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+      ),
+      Navigation: ({ size = 20, className = "" }) => (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+          <polygon points="3 11 22 2 13 21 11 13 3 11"/>
+        </svg>
+      ),
+    };
+
+    // ============ 活动类型选项 ============
+    const ACTIVITY_TYPES = [
+      { value: "outdoor_sports", label: "户外运动", icon: "🏃" },
+      { value: "culture_art", label: "文化艺术", icon: "🎨" },
+      { value: "food_party", label: "美食聚会", icon: "🍽️" },
+      { value: "game_entertainment", label: "游戏娱乐", icon: "🎮" },
+      { value: "business", label: "商务交流", icon: "💼" },
+      { value: "other", label: "其他", icon: "✨" },
+    ];
+
+    // ============ 步骤配置 ============
+    const STEPS = [
+      { key: 1, title: "基本信息", subtitle: "名称、类型、封面" },
+      { key: 2, title: "时间地点", subtitle: "时间、地点、人数" },
+      { key: 3, title: "费用设置", subtitle: "费用、积分、资质" },
+    ];
+
+    const ACTIVITY_POI_LIST = [
+      { id: "0", name: "青龙寺", address: "西安市雁塔区西影路铁炉庙村北", lat: 34.2215, lng: 108.9735, distance: 0 },
+      { id: "1", name: "曲江池遗址公园", address: "西安市雁塔区曲江池东路", lat: 34.203, lng: 108.975, distance: 800 },
+      { id: "2", name: "大明宫国家遗址公园", address: "西安市未央区太华南路", lat: 34.285, lng: 108.95, distance: 1500 },
+      { id: "3", name: "奥林匹克森林公园", address: "北京市朝阳区北辰东路15号", lat: 40.004, lng: 116.387, distance: 1200 },
+      { id: "4", name: "钟楼商圈", address: "西安市碑林区东西南北四条大街交会处", lat: 34.261, lng: 108.942, distance: 500 },
+      { id: "5", name: "小寨商圈", address: "西安市雁塔区长安中路", lat: 34.225, lng: 108.948, distance: 350 },
+    ];
+
+    const ACTIVITY_DEFAULT_MAP_CENTER = { lat: 34.2215, lng: 108.9735 };
+
+    // ============ 主应用组件 ============
+    function App() {
+      const [currentStep, setCurrentStep] = useState(1);
+
+      // 表单数据
+      const [formData, setFormData] = useState({
+        // 步骤1
+        coverImage: null,
+        organization: "personal",
+        name: "",
+        type: "",
+        introduction: "",
+        // 步骤2
+        startTime: "",
+        endTime: "",
+        deadline: "",
+        maxParticipants: 10,
+        address: "",
+        // 步骤3
+        fee: 0,
+        feeBearer: "participant",
+        pointsCost: 50,
+      });
+
+      // 资质认证弹窗状态
+      const [showCertModal, setShowCertModal] = useState(false);
+      const [certSubmitted, setCertSubmitted] = useState(false);
+
+      // 切换步骤（带动画）
+      const goToStep = (step) => {
+        if (step >= 1 && step <= 3 && step !== currentStep) {
+          setCurrentStep(step);
+        }
+      };
+
+      const goNext = () => {
+        if (currentStep < 3) setCurrentStep(currentStep + 1);
+      };
+      const goPrev = () => {
+        if (currentStep > 1) setCurrentStep(currentStep - 1);
+      };
+
+      // 与 TSX / 文档一致：第3步为「预览」而非直接发布；完整链路见集成应用或全链路导航预览
+      const handlePreviewClick = () => {
+        // 跳转到支付页面，携带活动信息
+        const params = new URLSearchParams({
+          type: 'activity',
+          name: formData.name || '新活动',
+          cost: formData.pointsCost || 50,
+          from: 'publish'
+        });
+        window.location.href = `social-space-payment-preview.html?${params.toString()}`;
+      };
+
+      // 进度条宽度计算
+      const getProgressWidth = () => {
+        return `${((currentStep - 1) / 2) * 100}%`;
+      };
+
+      // ========== 渲染步骤内容 ==========
+      const renderStepContent = () => {
+        switch (currentStep) {
+          case 1:
+            return <Step1BasicInfo formData={formData} setFormData={setFormData} />;
+          case 2:
+            return <Step2TimeLocation formData={formData} setFormData={setFormData} />;
+          case 3:
+            return (
+              <Step3FeeSettings
+                formData={formData}
+                setFormData={setFormData}
+                onShowCert={() => setShowCertModal(true)}
+                certSubmitted={certSubmitted}
+              />
+            );
+          default:
+            return null;
+        }
+      };
+
+      return (
+        <div className="relative w-full h-screen bg-[#1E1B38] text-white overflow-hidden flex flex-col">
+          {/* ========== 顶部导航栏 ========== */}
+          <header className="flex items-center justify-between px-4 pt-12 pb-2 animate-fade-in-down z-10 relative">
+            <button
+              type="button"
+              title={currentStep === 1 ? "返回地图预览" : "上一步"}
+              onClick={() => {
+                if (currentStep === 1) window.location.href = "social-space-map-preview.html";
+                else goPrev();
+              }}
+              className="w-10 h-10 rounded-full bg-white/[0.06] border border-white/[0.08] flex items-center justify-center text-white/70 active:scale-95 transition-transform hover:bg-white/[0.1]"
+            >
+              <Icons.ChevronLeft size={24} />
+            </button>
+            <h1 className="text-base font-semibold">发布活动</h1>
+            <div className="w-10" />
+          </header>
+
+          {/* ========== 步骤进度条 ========== */}
+          <div className="px-6 pt-2 pb-4 animate-fade-in-down delay-100">
+            {/* 进度条 */}
+            <div className="step-progress-bar mb-4">
+              <div className="step-progress-fill" style={{ width: getProgressWidth() }} />
+            </div>
+
+            {/* 步骤指示器 */}
+            <div className="flex items-center justify-between">
+              {STEPS.map((step, index) => (
+                <div key={step.key} className="flex flex-col items-center gap-1.5" style={{ width: "33%" }}>
+                  <div
+                    className={`step-dot ${
+                      currentStep === step.key ? "step-dot-active" :
+                      currentStep > step.key ? "step-dot-completed" :
+                      "step-dot-pending"
+                    }`}
+                  >
+                    {currentStep > step.key ? (
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="20 6 9 17 4 12"/></svg>
+                    ) : (
+                      step.key
+                    )}
+                  </div>
+                  <span className={`text-[10px] text-center leading-tight ${
+                    currentStep === step.key ? "text-white/90 font-medium" :
+                    currentStep > step.key ? "text-[#B39EEB]" : "text-white/25"
+                  }`}>
+                    {step.title}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* ========== 步骤内容区域 ========== */}
+          <div className="flex-1 overflow-y-auto px-4 pb-28 animate-step-slide" key={`step-${currentStep}`}>
+            {renderStepContent()}
+          </div>
+
+          {/* ========== 底部操作按钮 ========== */}
+          <div className="fixed bottom-0 left-0 right-0 z-20 px-4 pt-3 pb-6 bg-gradient-to-t from-[#1E1B38] via-[#1E1B38] to-[#1E1B38]/95">
+            <div className="max-w-[430px] mx-auto flex gap-3">
+              {currentStep > 1 && currentStep < 3 && (
+                <button
+                  type="button"
+                  onClick={goPrev}
+                  className="flex-1 py-3 rounded-xl text-sm font-medium text-white/70 bg-white/[0.06] active:scale-97 transition-transform"
+                >
+                  上一步
+                </button>
+              )}
+
+              {currentStep < 3 ? (
+                <button
+                  type="button"
+                  onClick={goNext}
+                  className={`${currentStep === 1 ? "w-full" : "flex-1"} py-3 rounded-xl text-sm font-semibold text-white gradient-btn shadow-lg active:scale-[0.97] transition-transform`}
+                >
+                  下一步
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={goPrev}
+                    className="flex-1 py-3 rounded-xl text-sm font-medium text-white/80 border border-white/20 bg-white/[0.06] active:scale-[0.97] transition-transform"
+                  >
+                    上一步
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handlePreviewClick}
+                    className="flex-1 py-3 rounded-xl text-sm font-semibold text-white gradient-btn shadow-lg active:scale-[0.97] transition-transform flex items-center justify-center gap-1"
+                  >
+                    预览 <span aria-hidden>→</span>
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+
+          {showCertModal && (
+            <CertificationModal
+              onClose={() => setShowCertModal(false)}
+              onSubmit={() => { setCertSubmitted(true); setShowCertModal(false); }}
+            />
+          )}
+        </div>
+      );
+    }
+
+    // ============ 步骤1：基本信息 ============
+    function Step1BasicInfo({ formData, setFormData }) {
+      const handleChange = (field, value) => {
+        setFormData(prev => ({ ...prev, [field]: value }));
+      };
+
+      return (
+        <div className="space-y-4 mt-2">
+          {/* 封面上传 */}
+          <div>
+            {!formData.coverImage ? (
+              <button
+                onClick={() => handleChange("coverImage", "./assets/local-images/cover-default.jpg")}
+                className="w-full h-36 rounded-xl border-2 border-dashed border-white/[0.12] bg-white/[0.03] flex flex-col items-center justify-center gap-2 hover:border-[#B39EEB]/40 transition-all active:scale-[0.98]"
+              >
+                <Icons.ImagePlus size={28} className="text-white/30" />
+                <span className="text-sm text-white/40">点击上传活动封面</span>
+              </button>
+            ) : (
+              <div className="relative w-full h-36 rounded-xl overflow-hidden group">
+                <img src={formData.coverImage} alt="封面预览" className="w-full h-full object-cover" />
+                <button
+                  onClick={() => handleChange("coverImage", null)}
+                  className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/50 backdrop-blur-sm flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                >
+                  <Icons.X size={14} className="text-white" />
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* 组织类型 */}
+          <div>
+            <label className="block text-xs text-white/45 mb-1.5 font-medium">组织类型</label>
+            <div className="flex gap-2">
+              {[
+                { value: "personal", label: "个人组织" },
+                { value: "commercial", label: "商业组织" },
+              ].map(opt => (
+                <button
+                  key={opt.value}
+                  onClick={() => handleChange("organization", opt.value)}
+                  className={`flex-1 py-2.5 rounded-lg text-sm font-medium transition-all ${
+                    formData.organization === opt.value
+                      ? "bg-[#B39EEB]/20 text-[#B39EEB] border border-[#B39EEB]/30"
+                      : "bg-white/[0.04] text-white/60 border border-transparent hover:bg-white/[0.07]"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* 活动名称 */}
+          <div>
+            <label className="block text-xs text-white/45 mb-1.5 font-medium">活动名称</label>
+            <input
+              type="text"
+              placeholder="给你的活动起个名字吧（≤20字）"
+              value={formData.name}
+              onChange={e => handleChange("name", e.target.value)}
+              maxLength={21}
+              className="input-field w-full px-4 py-3"
+            />
+          </div>
+
+          {/* 活动类型 */}
+          <div>
+            <label className="block text-xs text-white/45 mb-1.5 font-medium">活动类型</label>
+            <div className="grid grid-cols-3 gap-2">
+              {ACTIVITY_TYPES.map(type => (
+                <button
+                  key={type.value}
+                  onClick={() => handleChange("type", type.value)}
+                  className={`py-2.5 px-2 rounded-lg text-xs font-medium transition-all ${
+                    formData.type === type.value
+                      ? "bg-[#B39EEB]/20 text-[#B39EEB] border border-[#B39EEB]/30"
+                      : "bg-white/[0.04] text-white/60 border border-transparent hover:bg-white/[0.07]"
+                  }`}
+                >
+                  <span className="block text-base mb-0.5">{type.icon}</span>
+                  {type.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* 活动介绍 */}
+          <div className="pb-2">
+            <label className="block text-xs text-white/45 mb-1.5 font-medium">活动介绍</label>
+            <textarea
+              placeholder="描述一下活动内容、流程、注意事项..."
+              value={formData.introduction}
+              onChange={e => handleChange("introduction", e.target.value)}
+              rows={4}
+              maxLength={201}
+              className="input-field w-full px-4 py-3 resize-none leading-relaxed"
+            />
+            <p className="text-right text-xs text-white/25 mt-1">{(formData.introduction || "").length}/200</p>
+          </div>
+        </div>
+      );
+    }
+
+    // ============ 步骤2：时间地点 ============
+    function Step2TimeLocation({ formData, setFormData }) {
+      const handleChange = (field, value) => {
+        setFormData(prev => ({ ...prev, [field]: value }));
+      };
+
+      const [showAddressSheet, setShowAddressSheet] = useState(false);
+      const [pickerLat, setPickerLat] = useState(ACTIVITY_DEFAULT_MAP_CENTER.lat);
+      const [pickerLng, setPickerLng] = useState(ACTIVITY_DEFAULT_MAP_CENTER.lng);
+      const [pickerTitle, setPickerTitle] = useState("青龙寺");
+      const [pickerSubtitle, setPickerSubtitle] = useState("西安市雁塔区西影路铁炉庙村北 · 当前默认位置");
+      const [addrSearchQuery, setAddrSearchQuery] = useState("");
+      const [addrSearchResults, setAddrSearchResults] = useState([]);
+      const [addrSearching, setAddrSearching] = useState(false);
+      const [addrLocating, setAddrLocating] = useState(false);
+
+      const formatPoiDistance = (m) => {
+        if (m == null) return "";
+        return m < 1000 ? m + "米" : (m / 1000).toFixed(1) + "公里";
+      };
+
+      const openAddressSheet = () => {
+        if (formData.address) {
+          setPickerTitle(formData.address.split(" · ")[0] || "");
+          setPickerSubtitle(formData.address.split(" · ")[1] || "");
+        } else {
+          setPickerTitle("青龙寺");
+          setPickerSubtitle("西安市雁塔区西影路铁炉庙村北 · 当前默认位置");
+        }
+        setPickerLat(ACTIVITY_DEFAULT_MAP_CENTER.lat);
+        setPickerLng(ACTIVITY_DEFAULT_MAP_CENTER.lng);
+        setAddrSearchQuery("");
+        setAddrSearchResults([]);
+        setShowAddressSheet(true);
+      };
+
+      const runAddressSearch = (q) => {
+        setAddrSearchQuery(q);
+        if (!q.trim()) { setAddrSearchResults([]); return; }
+        setAddrSearching(true);
+        setTimeout(() => {
+          const qq = q.trim().toLowerCase();
+          setAddrSearchResults(ACTIVITY_POI_LIST.filter(i => i.name.toLowerCase().includes(qq) || i.address.toLowerCase().includes(qq)));
+          setAddrSearching(false);
+        }, 280);
+      };
+
+      const selectAddressSearchItem = (item) => {
+        setPickerLat(item.lat);
+        setPickerLng(item.lng);
+        setPickerTitle(item.name);
+        setPickerSubtitle(item.distance != null ? item.address + " · 约" + formatPoiDistance(item.distance) : item.address);
+        setAddrSearchQuery("");
+        setAddrSearchResults([]);
+      };
+
+      const handleMapAreaClick = (e) => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        const cx = rect.width / 2, cy = rect.height / 2;
+        const x = e.clientX - rect.left, y = e.clientY - rect.top;
+        const scale = 0.000018;
+        setPickerLat(lat => lat + (cy - y) * scale);
+        setPickerLng(lng => lng + (x - cx) * scale);
+        setPickerTitle("地图选点");
+        setPickerSubtitle("点击地图微调锚点位置");
+      };
+
+      const handleUseCurrentLocation = () => {
+        if (!navigator.geolocation) {
+          setPickerTitle("定位不可用");
+          setPickerSubtitle("请使用搜索或地图点击");
+          return;
+        }
+        setAddrLocating(true);
+        navigator.geolocation.getCurrentPosition(
+          pos => {
+            setPickerLat(pos.coords.latitude);
+            setPickerLng(pos.coords.longitude);
+            setPickerTitle("当前定位");
+            setPickerSubtitle("精度约 " + Math.round(pos.coords.accuracy || 0) + " 米 · 可再拖动地图微调");
+            setAddrLocating(false);
+          },
+          () => {
+            setPickerLat(ACTIVITY_DEFAULT_MAP_CENTER.lat);
+            setPickerLng(ACTIVITY_DEFAULT_MAP_CENTER.lng);
+            setPickerTitle("定位未授权或失败");
+            setPickerSubtitle("已使用默认位置（青龙寺），请搜索或点选地图");
+            setAddrLocating(false);
+          },
+          { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }
+        );
+      };
+
+      const confirmAddressSelection = () => {
+        const line = [pickerTitle, pickerSubtitle].filter(Boolean).join(" · ");
+        handleChange("address", line || "地图选点");
+        setShowAddressSheet(false);
+      };
+
+      return (
+        <>
+        <div className="space-y-4 mt-2">
+          {/* 开始时间 */}
+          <div>
+            <label className="block text-xs text-white/45 mb-1.5 font-medium">开始时间</label>
+            <button
+              onClick={() => {
+                const now = new Date();
+                now.setDate(now.getDate() + 3);
+                handleChange("startTime", `${now.getMonth()+1}月${now.getDate()}日 09:00`);
+              }}
+              className="input-field w-full px-4 py-3 flex items-center justify-between cursor-pointer"
+            >
+              <span className={formData.startTime ? "text-white" : "text-white/30"}>
+                {formData.startTime || "选择开始时间"}
+              </span>
+              <Icons.Clock size={16} className={formData.startTime ? "text-[#B39EEB]" : "text-white/25"} />
+            </button>
+          </div>
+
+          {/* 结束时间 */}
+          <div>
+            <label className="block text-xs text-white/45 mb-1.5 font-medium">结束时间</label>
+            <button
+              onClick={() => {
+                const now = new Date();
+                now.setDate(now.getDate() + 3);
+                now.setHours(17);
+                handleChange("endTime", `${now.getMonth()+1}月${now.getDate()}日 17:00`);
+              }}
+              className="input-field w-full px-4 py-3 flex items-center justify-between cursor-pointer"
+            >
+              <span className={formData.endTime ? "text-white" : "text-white/30"}>
+                {formData.endTime || "选择结束时间"}
+              </span>
+              <Icons.Clock size={16} className={formData.endTime ? "text-[#B39EEB]" : "text-white/25"} />
+            </button>
+          </div>
+
+          {/* 报名截止时间 */}
+          <div>
+            <label className="block text-xs text-white/45 mb-1.5 font-medium">报名截止</label>
+            <button
+              onClick={() => {
+                const now = new Date();
+                now.setDate(now.getDate() + 2);
+                handleChange("deadline", `${now.getMonth()+1}月${now.getDate()}日 23:59`);
+              }}
+              className="input-field w-full px-4 py-3 flex items-center justify-between cursor-pointer"
+            >
+              <span className={formData.deadline ? "text-white" : "text-white/30"}>
+                {formData.deadline || "选择报名截止时间"}
+              </span>
+              <Icons.Clock size={16} className={formData.deadline ? "text-[#B39EEB]" : "text-white/25"} />
+            </button>
+          </div>
+
+          {/* 活动地点 */}
+          <div>
+            <label className="block text-xs text-white/45 mb-1.5 font-medium">活动地点</label>
+            <button
+              type="button"
+              onClick={openAddressSheet}
+              className="input-field w-full px-4 py-3 flex items-center justify-between cursor-pointer"
+            >
+              <span className={formData.address ? "text-white truncate" : "text-white/30"}>
+                {formData.address || "选择活动地点"}
+              </span>
+              <Icons.MapPin size={16} className={formData.address ? "text-[#B39EEB]" : "text-white/25"} />
+            </button>
+          </div>
+
+          {/* 最大参与人数 */}
+          <div>
+            <label className="block text-xs text-white/45 mb-1.5 font-medium">最大参与人数</label>
+            <div className="flex items-center gap-3 input-field px-4 py-3">
+              <Icons.Users size={16} className="text-white/40" />
+              <input
+                type="number"
+                min="2"
+                max="200"
+                value={formData.maxParticipants}
+                onChange={e => handleChange("maxParticipants", parseInt(e.target.value) || 10)}
+                className="flex-1 bg-transparent text-white outline-none text-sm"
+              />
+              <span className="text-xs text-white/30">人</span>
+            </div>
+          </div>
+        </div>
+
+        {showAddressSheet && (
+          <div className="fixed inset-0 z-[90] flex flex-col justify-end">
+            <div className="absolute inset-0 bg-black/55 backdrop-blur-[2px]" onClick={() => setShowAddressSheet(false)} />
+            <div className="relative z-10 mx-auto flex max-h-[88vh] w-full flex-col overflow-hidden rounded-t-3xl border border-white/10 bg-[#252142] shadow-2xl animate-fade-in-up" onClick={e => e.stopPropagation()}>
+              <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-4 py-3">
+                <button type="button" className="text-sm text-white/60" onClick={() => setShowAddressSheet(false)}>取消</button>
+                <span className="text-sm font-semibold text-white">选择活动地点</span>
+                <button type="button" className="text-sm font-semibold text-[#D4BAF5]" onClick={confirmAddressSelection}>完成</button>
+              </div>
+              <div className="shrink-0 px-4 pt-2 pb-2">
+                <div className="relative">
+                  <Icons.Search className="pointer-events-none absolute left-3 top-1/2 z-[1] -translate-y-1/2 text-white/35" />
+                  <input
+                    type="text"
+                    value={addrSearchQuery}
+                    onChange={e => runAddressSearch(e.target.value)}
+                    placeholder="搜索地点、商圈、地标"
+                    className="w-full rounded-2xl border border-white/12 bg-[#1a1730] py-2.5 pl-10 pr-3 text-sm text-white placeholder:text-white/35 outline-none focus:border-[#B39EEB]/45"
+                  />
+                </div>
+                {addrSearchQuery.trim() ? (
+                  <div className="mt-2 max-h-36 overflow-y-auto rounded-xl border border-white/10 bg-[#1e1b38]">
+                    {addrSearching ? (
+                      <div className="px-4 py-3 text-center text-xs text-white/40">搜索中…</div>
+                    ) : addrSearchResults.length > 0 ? (
+                      addrSearchResults.map(item => (
+                        <button key={item.id} type="button" onClick={() => selectAddressSearchItem(item)} className="flex w-full items-start gap-2 border-b border-white/5 px-3 py-2.5 text-left last:border-0 hover:bg-white/5">
+                          <Icons.MapPin size={16} className="mt-0.5 shrink-0 text-[#F1A7C5]" />
+                          <div className="min-w-0 flex-1">
+                            <div className="text-sm font-medium text-white">{item.name}</div>
+                            <div className="truncate text-xs text-white/45">{item.address}{item.distance != null ? " · 约" + formatPoiDistance(item.distance) : ""}</div>
+                          </div>
+                        </button>
+                      ))
+                    ) : (
+                      <div className="px-4 py-3 text-center text-xs text-white/40">未找到相关地点</div>
+                    )}
+                  </div>
+                ) : null}
+              </div>
+              <div
+                role="presentation"
+                onClick={handleMapAreaClick}
+                className="relative mx-4 mb-2 min-h-[220px] flex-1 cursor-crosshair overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-[#2d2650] to-[#1a1730]"
+              >
+                <div className="pointer-events-none absolute inset-0 opacity-[0.12]" style={{
+                  backgroundImage: "linear-gradient(rgba(255,255,255,0.12) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.12) 1px, transparent 1px)",
+                  backgroundSize: "44px 44px",
+                }} />
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                  <div className="h-48 w-48 rounded-full border border-[#B39EEB]/25 bg-[#B39EEB]/5" />
+                </div>
+                <div className="pointer-events-none absolute left-1/2 top-1/2 z-[2] -translate-x-1/2 -translate-y-1/2">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-[#B39EEB] to-[#F1A7C5] shadow-lg">
+                    <Icons.MapPin size={20} className="text-white" fill="white" />
+                  </div>
+                </div>
+                <p className="pointer-events-none absolute bottom-2 left-0 right-0 text-center text-[10px] text-white/35">
+                  点击地图移动锚点 · {pickerLat.toFixed(4)}, {pickerLng.toFixed(4)}
+                </p>
+                <button
+                  type="button"
+                  onClick={e => { e.stopPropagation(); handleUseCurrentLocation(); }}
+                  disabled={addrLocating}
+                  className="absolute bottom-12 right-3 z-[3] flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-[#1a1730]/95 text-white shadow-lg disabled:opacity-50"
+                >
+                  <Icons.Navigation size={20} className={addrLocating ? "animate-pulse" : ""} />
+                </button>
+              </div>
+              <div className="shrink-0 space-y-3 px-4 pb-6 pt-2">
+                <div className="rounded-2xl border border-white/10 bg-[#1a1730]/90 px-3 py-3">
+                  <div className="text-[10px] uppercase tracking-wide text-white/40">选中位置</div>
+                  <div className="mt-1 text-sm font-medium text-white line-clamp-2">{pickerTitle || "尚未选点"}</div>
+                  {pickerSubtitle ? <div className="mt-0.5 text-xs text-white/50 line-clamp-2">{pickerSubtitle}</div> : null}
+                </div>
+                <button type="button" onClick={confirmAddressSelection} className="w-full rounded-2xl py-3.5 text-sm font-semibold text-white gradient-btn shadow-lg">确认选点</button>
+              </div>
+            </div>
+          </div>
+        )}
+      </>
+      );
+    }
+
+    // ============ 步骤3：费用设置 ============
+    function Step3FeeSettings({ formData, setFormData, onShowCert, certSubmitted }) {
+      const handleChange = (field, value) => {
+        setFormData(prev => ({ ...prev, [field]: value }));
+      };
+
+      return (
+        <div className="space-y-4 mt-2">
+          {/* 活动费用 */}
+          <div>
+            <label className="block text-xs text-white/45 mb-1.5 font-medium">活动费用</label>
+            <div className="flex items-center gap-2 input-field px-4 py-3">
+              <Icons.DollarSign size={16} className="text-green-400" />
+              <input
+                type="number"
+                min="0"
+                value={formData.fee}
+                onChange={e => handleChange("fee", parseFloat(e.target.value) || 0)}
+                className="flex-1 bg-transparent text-white outline-none text-sm"
+                placeholder="0表示免费"
+              />
+              <span className="text-xs text-white/30">元/人</span>
+            </div>
+            {formData.fee > 0 && (
+              <p className="mt-1.5 text-xs text-orange-400/80 flex items-center gap-1">
+                <Icons.AlertTriangle />收费活动需完成商业资质认证
+              </p>
+            )}
+          </div>
+
+          {/* 费用承担方式 */}
+          {formData.fee > 0 && (
+            <div>
+              <label className="block text-xs text-white/45 mb-1.5 font-medium">费用承担方式</label>
+              <div className="flex gap-2">
+                {[
+                  { value: "creator", label: "发起人承担", desc: "参与者免费参加" },
+                  { value: "participant", label: "参与者自付", desc: "每人支付费用" },
+                ].map(opt => (
+                  <button
+                    key={opt.value}
+                    onClick={() => handleChange("feeBearer", opt.value)}
+                    className={`flex-1 p-3 rounded-xl text-left transition-all ${
+                      formData.feeBearer === opt.value
+                        ? "bg-[#B39EEB]/15 border border-[#B39EEB]/30"
+                        : "bg-white/[0.03] border border-transparent hover:bg-white/[0.05]"
+                    }`}
+                  >
+                    <span className={`text-sm font-medium block ${
+                      formData.feeBearer === opt.value ? "text-[#B39EEB]" : "text-white/70"
+                    }`}>{opt.label}</span>
+                    <span className="text-[11px] text-white/35 block mt-0.5">{opt.desc}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* 发布积分 */}
+          <div>
+            <label className="block text-xs text-white/45 mb-1.5 font-medium">发布积分</label>
+            <div className="flex items-center gap-2 input-field px-4 py-3">
+              <Icons.Coins size={16} className="text-yellow-400" />
+              <input
+                type="number"
+                min="1"
+                max="999"
+                value={formData.pointsCost}
+                onChange={e => handleChange("pointsCost", parseInt(e.target.value) || 50)}
+                className="flex-1 bg-transparent text-white outline-none text-sm"
+              />
+              <span className="text-xs text-white/30">积分</span>
+            </div>
+            <p className="mt-1.5 text-xs text-white/25">消耗积分用于发布此活动，范围 1-999</p>
+          </div>
+
+          {/* 商业资质认证入口 */}
+          {(formData.organization === "commercial" || formData.fee > 0) && (
+            <div className="mt-4 p-4 rounded-xl bg-gradient-to-r from-[#B39EEB]/10 to-[#F1A7C5]/10 border border-[#B39EEB]/15">
+              <div className="flex items-start gap-3">
+                <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${
+                  certSubmitted ? "bg-green-500/20" : "bg-white/[0.06]"
+                }`}>
+                  {certSubmitted ? (
+                    <Icons.CheckCircle size={20} className="text-green-400" />
+                  ) : (
+                    <Icons.Shield size={20} className="text-[#B39EEB]" />
+                  )}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <h4 className="text-sm font-medium text-white/85">商业资质认证</h4>
+                  <p className="text-xs text-white/40 mt-0.5 leading-relaxed">
+                    {certSubmitted
+                      ? "已提交认证材料，审核中"
+                      : "商业组织或收费活动需提供营业执照等资质证明，审核通过后可正常发布。"}
+                  </p>
+                  {!certSubmitted && (
+                    <button
+                      onClick={onShowCert}
+                      className="mt-2 px-4 py-1.5 rounded-lg text-xs font-medium text-[#B39EEB] bg-[#B39EEB]/15 border border-[#B39EEB]/25 active:scale-95 transition-transform"
+                    >
+                      去认证
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="pb-2" />
+        </div>
+      );
+    }
+
+    // ============ 商业资质认证弹窗 ============
+    function CertificationModal({ onClose, onSubmit }) {
+      const [certType, setCertType] = useState("");
+      const [certNumber, setCertNumber] = useState("");
+
+      return (
+        <>
+          {/* 遮罩层 */}
+          <div className="fixed inset-0 z-[100] bg-black/50 backdrop-blur-sm animate-fade-in" onClick={onClose} />
+
+          {/* 弹窗主体 */}
+          <div className="fixed bottom-0 left-0 right-0 z-[101] bg-[#2A2645] rounded-t-2xl p-6 pb-8 animate-modal-in">
+            <div className="flex items-center justify-between mb-5">
+              <h3 className="text-base font-semibold text-white/90">商业资质认证</h3>
+              <button onClick={onClose} className="w-7 h-7 rounded-full bg-white/[0.08] flex items-center justify-center text-white/40">
+                <Icons.X size={14} />
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              <div>
+                <label className="block text-xs text-white/45 mb-1.5">资质类型</label>
+                <select
+                  value={certType}
+                  onChange={e => setCertType(e.target.value)}
+                  className="input-field w-full px-4 py-3 appearance-none cursor-pointer"
+                  style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E")`, backgroundRepeat: "no-repeat", backgroundPosition: "right 12px center" }}
+                >
+                  <option value="" disabled>请选择资质类型</option>
+                  <option value="business_license">营业执照</option>
+                  <option value="food_license">食品经营许可证</option>
+                  <option value="cultural_license">文化经营许可证</option>
+                  <option value="other">其他资质</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs text-white/45 mb-1.5">证件编号</label>
+                <input
+                  type="text"
+                  placeholder="请输入证件编号"
+                  value={certNumber}
+                  onChange={e => setCertNumber(e.target.value)}
+                  className="input-field w-full px-4 py-3"
+                />
+              </div>
+
+              <div className="pt-2">
+                <button
+                  onClick={onSubmit}
+                  disabled={!certType || !certNumber}
+                  className="w-full py-3 rounded-xl text-sm font-semibold text-white gradient-btn disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.97] transition-all"
+                >
+                  提交认证
+                </button>
+              </div>
+            </div>
+          </div>
+        </>
+      );
+    }
+
+    // #region agent log
+    fetch("http://127.0.0.1:7483/ingest/be78fea5-bf5b-48c0-bd8b-c64ec829a13b", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "bbb3c4" },
+      body: JSON.stringify({
+        sessionId: "bbb3c4",
+        location: "social-space-activity-publish-preview.html:beforeMount",
+        message: "deps before createRoot",
+        data: {
+          react: typeof React,
+          reactDom: typeof ReactDOM,
+          createRoot:
+            typeof ReactDOM !== "undefined" ? typeof ReactDOM.createRoot : "n/a",
+        },
+        timestamp: Date.now(),
+        hypothesisId: "H1",
+      }),
+    }).catch(function () {});
+    // #endregion
+    try {
+      var __rootEl = document.getElementById("root");
+      if (!__rootEl) throw new Error("missing #root");
+      var __root = ReactDOM.createRoot(__rootEl);
+      __root.render(<App />);
+      // #region agent log
+      fetch("http://127.0.0.1:7483/ingest/be78fea5-bf5b-48c0-bd8b-c64ec829a13b", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "bbb3c4" },
+        body: JSON.stringify({
+          sessionId: "bbb3c4",
+          location: "social-space-activity-publish-preview.html:afterMount",
+          message: "createRoot render scheduled",
+          data: { ok: true },
+          timestamp: Date.now(),
+          hypothesisId: "H3",
+        }),
+      }).catch(function () {});
+      // #endregion
+    } catch (__e) {
+      // #region agent log
+      fetch("http://127.0.0.1:7483/ingest/be78fea5-bf5b-48c0-bd8b-c64ec829a13b", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "bbb3c4" },
+        body: JSON.stringify({
+          sessionId: "bbb3c4",
+          location: "social-space-activity-publish-preview.html:mountError",
+          message: String(__e && __e.message ? __e.message : __e),
+          data: { stack: __e && __e.stack ? String(__e.stack).slice(0, 500) : "" },
+          timestamp: Date.now(),
+          hypothesisId: "H2",
+        }),
+      }).catch(function () {});
+      // #endregion
+      var __re = document.getElementById("root");
+      if (__re) {
+        __re.innerHTML =
+          '<div style="padding:24px;color:#fff;font-family:system-ui;max-width:420px;margin:0 auto">' +
+          "<strong>活动发布页加载失败</strong><p style=\"opacity:.85;font-size:13px;margin-top:8px\">" +
+          String(__e && __e.message ? __e.message : __e) +
+          "</p><p style=\"opacity:.6;font-size:12px;margin-top:12px\">若控制台有网络错误，请检查是否能访问 cdn.jsdelivr.net。</p></div>";
+      }
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,102 @@
+* {
+  box-sizing: border-box;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #1e1b38;
+  padding: 0px 24px 821px;
+  width: 403px;
+  height: 885px;
+
+  .heading1 {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    padding-bottom: 1px;
+    width: 84px;
+    height: 28px;
+
+    .soulStar {
+      line-height: 28px;
+      letter-spacing: 0;
+      color: #00000000;
+      font-family: Inter, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", SimHei, Arial, Helvetica, sans-serif;
+      font-size: 20px;
+      font-weight: 800;
+    }
+  }
+
+  .container2 {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+
+    .icon {
+      width: 22px;
+      height: 22px;
+      overflow: hidden;
+    }
+
+    .icon2 {
+      display: flex;
+      align-items: flex-start;
+      margin-left: 16px;
+      padding-bottom: 14px;
+      padding-left: 14px;
+      overflow: hidden;
+      background-image: url(../image/mo1jrhp1-56m6nu2.svg);
+      background-position: center;
+      background-size: cover;
+      background-repeat: no-repeat;
+
+      .text {
+        border: 1px solid #1e1b38;
+        border-radius: 22369600px;
+        background: #f1a7c5;
+        width: 8px;
+        height: 8px;
+      }
+    }
+
+    .container {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      margin-left: 16px;
+      border: 1px solid #ffffff33;
+      border-radius: 22369600px;
+      box-shadow: 0px 1px 3px 0px #0000001a, 0px 1px 2px -1px #0000001a;
+      padding-right: 1px;
+      overflow: hidden;
+      background-image: linear-gradient(
+        135deg,
+        #a3d9e8 0%,
+        #a5d5e8 7.14%,
+        #a6d1e9 14.29%,
+        #a8cde9 21.43%,
+        #a9c9e9 28.57%,
+        #abc4ea 35.71%,
+        #acc0ea 42.86%,
+        #adbcea 50%,
+        #aeb8ea 57.14%,
+        #afb4ea 64.29%,
+        #b0afeb 71.43%,
+        #b1abeb 78.57%,
+        #b2a7eb 85.71%,
+        #b2a2eb 92.86%,
+        #b39eeb 100%
+      );
+
+      .imageAvatar {
+        flex-shrink: 0;
+        align-self: stretch;
+        width: 35px;
+        height: 35px;
+        overflow: hidden;
+      }
+    }
+  }
+}

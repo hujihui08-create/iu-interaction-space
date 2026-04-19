@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="refresh" content="0;url=community-preview.html" />
+  <title>跳转中…</title>
+</head>
+<body>
+  <p>正在跳转到 <a href="community-preview.html">community-preview.html</a>。</p>
+  <script>
+    location.replace("community-preview.html");
+  </script>
+</body>
+</html>

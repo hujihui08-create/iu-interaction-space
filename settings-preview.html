@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>设置 - SoulStar</title>
+<style>
+:root {
+  --purple: #B39EEB;
+  --pink: #F1A7C5;
+  --gradient: linear-gradient(135deg, var(--purple), var(--pink));
+  --bg: #0f0e17;
+  --card-bg: rgba(255, 255, 255, 0.08);
+  --card-border: rgba(255, 255, 255, 0.12);
+  --text-primary: #ffffff;
+  --text-secondary: rgba(255, 255, 255, 0.7);
+  --text-hint: rgba(255, 255, 255, 0.5);
+  --radius: 16px;
+  --radius-sm: 10px;
+  --safe-bottom: env(safe-area-inset-bottom, 20px);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text-primary);
+  min-height: 100vh;
+  padding-bottom: var(--safe-bottom);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  padding: 12px 16px;
+  padding-top: calc(12px + env(safe-area-inset-top, 20px));
+  background: rgba(15, 14, 23, 0.95);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.header-back {
+  width: 36px; height: 36px;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--text-primary);
+  text-decoration: none;
+  font-size: 20px;
+  transition: transform 0.2s ease;
+  border-radius: 50%;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.header-back:active { transform: scale(0.9); }
+
+.header-title {
+  flex: 1;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 600;
+  background: var(--gradient);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.content {
+  padding: 16px;
+  padding-bottom: calc(40px + var(--safe-bottom));
+}
+
+.section-group {
+  margin-bottom: 24px;
+}
+
+.section-label {
+  font-size: 12px;
+  color: var(--text-hint);
+  padding: 0 4px 8px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.setting-card {
+  background: var(--card-bg);
+  border-radius: var(--radius);
+  border: 1px solid var(--card-border);
+  overflow: hidden;
+}
+
+.setting-item {
+  display: flex;
+  align-items: center;
+  padding: 14px 16px;
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+  transition: background 0.2s;
+  cursor: pointer;
+}
+
+.setting-item:last-child {
+  border-bottom: none;
+}
+
+.setting-item:active {
+  background: rgba(255,255,255,0.04);
+}
+
+.setting-icon {
+  width: 36px; height: 36px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  margin-right: 12px;
+  flex-shrink: 0;
+}
+
+.setting-icon.security { background: rgba(239, 68, 68, 0.15); }
+.setting-icon.privacy { background: rgba(139, 92, 246, 0.15); }
+.setting-icon.notification { background: rgba(245, 158, 11, 0.15); }
+.setting-icon.general { background: rgba(16, 185, 129, 0.15); }
+
+.setting-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.setting-name {
+  font-size: 15px;
+  color: var(--text-primary);
+}
+
+.setting-desc {
+  font-size: 12px;
+  color: var(--text-hint);
+  margin-top: 2px;
+}
+
+.setting-action {
+  margin-left: 8px;
+  font-size: 18px;
+  color: var(--text-hint);
+  flex-shrink: 0;
+}
+
+/* 开关 */
+.toggle-switch {
+  width: 44px; height: 26px;
+  background: rgba(255,255,255,0.15);
+  border-radius: 13px;
+  position: relative;
+  margin-left: 8px;
+  cursor: pointer;
+  transition: background 0.3s;
+  flex-shrink: 0;
+}
+
+.toggle-switch.on {
+  background: var(--purple);
+}
+
+.toggle-switch::after {
+  content: '';
+  position: absolute;
+  width: 22px; height: 22px;
+  background: #fff;
+  border-radius: 50%;
+  top: 2px; left: 2px;
+  transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+.toggle-switch.on::after {
+  transform: translateX(18px);
+}
+
+/* 弹窗 */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.7);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.modal-overlay.active { display: flex; }
+
+.modal {
+  background: #1e1c2e;
+  border-radius: var(--radius);
+  padding: 24px 20px;
+  width: 85%;
+  max-width: 340px;
+  animation: modalIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+@keyframes modalIn {
+  from { opacity: 0; transform: scale(0.9) translateY(20px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.modal-title {
+  font-size: 17px;
+  font-weight: 600;
+  margin-bottom: 12px;
+  text-align: center;
+  background: var(--gradient);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.modal-desc {
+  font-size: 14px;
+  color: var(--text-secondary);
+  text-align: center;
+  margin-bottom: 20px;
+  line-height: 1.6;
+}
+
+.modal-btns {
+  display: flex;
+  gap: 12px;
+}
+
+.modal-btn {
+  flex: 1;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  border: none;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.2s;
+}
+
+.modal-btn:active { transform: scale(0.95); }
+.modal-btn-cancel { background: var(--card-bg); color: var(--text-secondary); }
+.modal-btn-confirm { background: var(--gradient); color: #fff; }
+.modal-btn-danger { background: #EF4444; color: #fff; }
+
+/* 滑块 */
+.slider-container {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.slider {
+  flex: 1;
+  -webkit-appearance: none;
+  height: 4px;
+  background: rgba(255,255,255,0.15);
+  border-radius: 2px;
+  outline: none;
+}
+
+.slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  background: var(--gradient);
+  cursor: pointer;
+  transition: transform 0.2s;
+}
+
+.slider::-webkit-slider-thumb:active {
+  transform: scale(1.2);
+}
+
+.slider-value {
+  font-size: 14px;
+  color: var(--text-secondary);
+  min-width: 32px;
+  text-align: right;
+}
+
+/* 危险操作 */
+.danger-item .setting-name {
+  color: #EF4444;
+}
+
+/* 缓存清除提示 */
+.cache-info {
+  font-size: 14px;
+  color: var(--text-hint);
+}
+
+/* 滚动条 */
+::-webkit-scrollbar { display: none; }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <button class="header-back" onclick="goBack()">&#x276E;</button>
+  <div class="header-title">设置</div>
+  <div style="width:36px;"></div>
+</header>
+
+<div class="content">
+
+  <!-- 账号安全 -->
+  <div class="section-group">
+    <div class="section-label">账号安全</div>
+    <div class="setting-card">
+      <div class="setting-item" onclick="showModal('changePassword')">
+        <div class="setting-icon security">🔐</div>
+        <div class="setting-info">
+          <div class="setting-name">修改密码</div>
+        </div>
+        <div class="setting-action">&#x276F;</div>
+      </div>
+      <div class="setting-item" onclick="showModal('deviceManage')">
+        <div class="setting-icon security">📱</div>
+        <div class="setting-info">
+          <div class="setting-name">设备管理</div>
+          <div class="setting-desc">当前登录设备：2台</div>
+        </div>
+        <div class="setting-action">&#x276F;</div>
+      </div>
+      <div class="setting-item" onclick="showModal('securityNotice')">
+        <div class="setting-icon security">⚠️</div>
+        <div class="setting-info">
+          <div class="setting-name">异常登录提醒</div>
+          <div class="setting-desc">发现异常登录时及时通知</div>
+        </div>
+        <div class="toggle-switch on" onclick="toggleSwitch(event, this)"></div>
+      </div>
+      <div class="setting-item danger-item" onclick="showModal('deleteAccount')">
+        <div class="setting-icon security">🗑️</div>
+        <div class="setting-info">
+          <div class="setting-name">注销账号</div>
+          <div class="setting-desc">永久删除所有数据</div>
+        </div>
+        <div class="setting-action">&#x276F;</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 隐私设置 -->
+  <div class="section-group">
+    <div class="section-label">隐私设置</div>
+    <div class="setting-card">
+      <div class="setting-item">
+        <div class="setting-icon privacy">🟢</div>
+        <div class="setting-info">
+          <div class="setting-name">显示在线状态</div>
+          <div class="setting-desc">允许他人看到你的在线状态</div>
+        </div>
+        <div class="toggle-switch on" onclick="toggleSwitch(event, this)"></div>
+      </div>
+      <div class="setting-item">
+        <div class="setting-icon privacy">👁️</div>
+        <div class="setting-info">
+          <div class="setting-name">记录访客</div>
+          <div class="setting-desc">开启后他人访问你的主页会留下记录</div>
+        </div>
+        <div class="toggle-switch on" onclick="toggleSwitch(event, this)"></div>
+      </div>
+      <div class="setting-item">
+        <div class="setting-icon privacy">📍</div>
+        <div class="setting-info">
+          <div class="setting-name">显示距离</div>
+          <div class="setting-desc">向他人展示你的大致距离</div>
+        </div>
+        <div class="toggle-switch" onclick="toggleSwitch(event, this)"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 通知设置 -->
+  <div class="section-group">
+    <div class="section-label">通知设置</div>
+    <div class="setting-card">
+      <div class="setting-item">
+        <div class="setting-icon notification">🔔</div>
+        <div class="setting-info">
+          <div class="setting-name">消息推送</div>
+          <div class="setting-desc">接收新消息的推送通知</div>
+        </div>
+        <div class="toggle-switch on" onclick="toggleSwitch(event, this)"></div>
+      </div>
+      <div class="setting-item">
+        <div class="setting-icon notification">🎉</div>
+        <div class="setting-info">
+          <div class="setting-name">活动提醒</div>
+          <div class="setting-desc">平台活动和节日提醒</div>
+        </div>
+        <div class="toggle-switch" onclick="toggleSwitch(event, this)"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 通用设置 -->
+  <div class="section-group">
+    <div class="section-label">通用设置</div>
+    <div class="setting-card">
+      <div class="setting-item" onclick="showModal('language')">
+        <div class="setting-icon general">🌍</div>
+        <div class="setting-info">
+          <div class="setting-name">语言</div>
+        </div>
+        <div class="setting-action">
+          <span style="font-size:13px; margin-right:4px;">简体中文</span>&#x276F;
+        </div>
+      </div>
+      <div class="setting-item">
+        <div class="setting-icon general">🔤</div>
+        <div class="setting-info">
+          <div class="setting-name">字体大小</div>
+        </div>
+        <div class="slider-container">
+          <input type="range" class="slider" min="12" max="20" value="15" oninput="document.getElementById('fontSizeVal').textContent=this.value+'px'">
+          <span class="slider-value" id="fontSizeVal">15px</span>
+        </div>
+      </div>
+      <div class="setting-item" onclick="clearCache()">
+        <div class="setting-icon general">🗄️</div>
+        <div class="setting-info">
+          <div class="setting-name">清除缓存</div>
+        </div>
+        <div class="cache-info">24.5 MB</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- 弹窗 -->
+<div class="modal-overlay" id="modalOverlay" onclick="hideModal(event)">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-title" id="modalTitle">提示</div>
+    <div class="modal-desc" id="modalDesc">内容</div>
+    <div class="modal-btns" id="modalBtns"></div>
+  </div>
+</div>
+
+<script>
+function goBack() {
+  if (window.history.length > 1) { window.history.back(); }
+  else { window.location.href = 'index.html'; }
+}
+
+function toggleSwitch(e, el) {
+  e.stopPropagation();
+  el.classList.toggle('on');
+}
+
+function showModal(type) {
+  const overlay = document.getElementById('modalOverlay');
+  const title = document.getElementById('modalTitle');
+  const desc = document.getElementById('modalDesc');
+  const btns = document.getElementById('modalBtns');
+
+  const configs = {
+    changePassword: {
+      title: '修改密码',
+      desc: '为保障账号安全，建议定期修改密码。点击后我们将发送验证邮件至您的注册邮箱。',
+      btns: [{ label: '取消', type: 'cancel' }, { label: '发送验证邮件', type: 'confirm' }]
+    },
+    deviceManage: {
+      title: '设备管理',
+      desc: '当前登录设备：\n1. iPhone 15 Pro (在线)\n2. MacBook Air (1小时前)\n\n您可以在设备列表中移除不信任的设备。',
+      btns: [{ label: '关闭', type: 'cancel' }, { label: '管理设备', type: 'confirm' }]
+    },
+    securityNotice: {
+      title: '异常登录提醒',
+      desc: '开启后，当检测到新设备登录或异地登录时，将通过推送和邮件提醒您。',
+      btns: [{ label: '取消', type: 'cancel' }, { label: '确定', type: 'confirm' }]
+    },
+    deleteAccount: {
+      title: '注销账号',
+      desc: '⚠️ 此操作不可恢复！\n\n注销后，您的所有数据（包括聊天记录、照片、积分等）将被永久删除。',
+      btns: [{ label: '再想想', type: 'cancel' }, { label: '确认注销', type: 'danger' }]
+    },
+    language: {
+      title: '选择语言',
+      desc: '当前语言：简体中文\n\n可选语言：简体中文、English、日本語、繁體中文',
+      btns: [{ label: '关闭', type: 'cancel' }, { label: '切换语言', type: 'confirm' }]
+    }
+  };
+
+  const config = configs[type] || { title: '提示', desc: '操作成功', btns: [{ label: '确定', type: 'confirm' }] };
+  title.textContent = config.title;
+  desc.textContent = config.desc;
+
+  let btnHtml = '';
+  config.btns.forEach(b => {
+    const cls = b.type === 'cancel' ? 'modal-btn-cancel' : b.type === 'danger' ? 'modal-btn-danger' : 'modal-btn-confirm';
+    btnHtml += `<button class="modal-btn ${cls}" onclick="handleModalAction('${b.label}')">${b.label}</button>`;
+  });
+  btns.innerHTML = btnHtml;
+  overlay.classList.add('active');
+}
+
+function hideModal(e) {
+  if (e && e.target !== e.currentTarget) return;
+  document.getElementById('modalOverlay').classList.remove('active');
+}
+
+function handleModalAction(label) {
+  document.getElementById('modalOverlay').classList.remove('active');
+}
+
+function clearCache() {
+  showModal('clearCache');
+  const overlay = document.getElementById('modalOverlay');
+  document.getElementById('modalTitle').textContent = '清除缓存';
+  document.getElementById('modalDesc').textContent = '确定要清除缓存吗？这将删除临时文件，不会影响您的个人数据。';
+  document.getElementById('modalBtns').innerHTML = `
+    <button class="modal-btn modal-btn-cancel" onclick="hideModal(event)">取消</button>
+    <button class="modal-btn modal-btn-confirm" onclick="doClearCache()">确认清除</button>
+  `;
+  overlay.classList.add('active');
+}
+
+function doClearCache() {
+  document.getElementById('modalOverlay').classList.remove('active');
+  document.querySelector('.cache-info').textContent = '0 B';
+}
+</script>
+</body>
+</html>

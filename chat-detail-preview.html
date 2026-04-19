@@ -1,0 +1,2928 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>聊天详情 - IU交互空间 M09消息中心</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- 错误提示样式 -->
+  <style>
+    .loading-screen {
+      position: fixed;
+      inset: 0;
+      background: #1E1B38;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      color: white;
+      font-family: 'Inter', sans-serif;
+    }
+    .loading-spinner {
+      width: 40px;
+      height: 40px;
+      border: 3px solid rgba(179,158,235,0.2);
+      border-top-color: #B39EEB;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .error-screen {
+      position: fixed;
+      inset: 0;
+      background: #1E1B38;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      color: white;
+      font-family: 'Inter', sans-serif;
+      padding: 20px;
+      text-align: center;
+    }
+    .error-screen.show {
+      display: flex;
+      flex-direction: column;
+    }
+    .retry-btn {
+      margin-top: 20px;
+      padding: 12px 32px;
+      background: linear-gradient(135deg, #B39EEB, #F1A7C5);
+      border: none;
+      border-radius: 12px;
+      color: white;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 200ms;
+    }
+    .retry-btn:hover {
+      transform: scale(1.05);
+    }
+  </style>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; padding: 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #1E1B38; display: flex; justify-content: center; }
+    #root { width: 100%; height: 100vh; position: relative; overflow: hidden; background: #1E1B38; }
+    ::-webkit-scrollbar { width: 3px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(179,158,235,0.25); border-radius: 2px; }
+
+    @keyframes fadeInUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes slideInFromBottom { from { opacity: 0; transform: translateY(20px) scale(0.95); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    @keyframes slideInRight { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: translateX(0); } }
+    @keyframes slideInLeft { from { opacity: 0; transform: translateX(-20px); } to { opacity: 1; transform: translateX(0); } }
+    @keyframes panelSlideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+    @keyframes scaleIn { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: scale(1); } }
+    @keyframes fadeOut { from { opacity: 1; } to { opacity: 0; } }
+    @keyframes voiceWave { 0%, 100% { height: 4px; } 50% { height: 16px; } }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+    .msg-fade-in-up { animation: fadeInUp 0.3s ease-out forwards; }
+    .msg-send-anim { animation: slideInFromBottom 0.2s ease-out forwards; }
+    .msg-slide-right { animation: slideInRight 0.3s ease-out forwards; }
+    .msg-slide-left { animation: slideInLeft 0.3s ease-out forwards; }
+    .panel-slide-up { animation: panelSlideUp 0.25s ease-out forwards; box-shadow: 0 -4px 20px rgba(0,0,0,0.2); }
+    .menu-scale-in { animation: scaleIn 0.18s ease-out forwards; box-shadow: 0 8px 24px rgba(0,0,0,0.3); }
+
+    .voice-bar { display: inline-block; width: 3px; margin: 0 1.5px; border-radius: 2px; background: currentColor; vertical-align: middle; }
+    .voice-playing .voice-bar:nth-child(1) { animation: voiceWave 0.6s ease-in-out infinite 0s; }
+    .voice-playing .voice-bar:nth-child(2) { animation: voiceWave 0.6s ease-in-out infinite 0.1s; }
+    .voice-playing .voice-bar:nth-child(3) { animation: voiceWave 0.6s ease-in-out infinite 0.2s; }
+    .voice-playing .voice-bar:nth-child(4) { animation: voiceWave 0.6s ease-in-out infinite 0.15s; }
+    .voice-playing .voice-bar:nth-child(5) { animation: voiceWave 0.6s ease-in-out infinite 0.05s; }
+
+    .gradient-border {
+      position: relative;
+      border-radius: 50%;
+      padding: 2px;
+      background: linear-gradient(135deg, #B39EEB, #F1A7C5);
+    }
+    .gradient-border img { border-radius: 50%; display: block; }
+
+    .msg-bubble-self { background: linear-gradient(135deg, #B39EEB, #A788D8); color: white; border-radius: 16px; padding: 10pt 14pt; max-width: 70%; word-break: break-word; line-height: 1.5; font-size: 14px; position: relative; box-shadow: 0 2px 8px rgba(179,158,235,0.2); }
+    .msg-bubble-other { background: rgba(255, 255, 255, 0.08); color: #e8e8f0; border-radius: 16px; padding: 10pt 14pt; max-width: 70%; word-break: break-word; line-height: 1.5; font-size: 14px; position: relative; }
+    .msg-system { background: rgba(255, 255, 255, 0.06); color: rgba(255, 255, 255, 0.45); border-radius: 8pt; padding: 6pt 16pt; font-size: 12px; text-align: center; max-width: 80%; margin: 0 auto; }
+
+    .time-divider { text-align: center; margin: 10pt 0; }
+    .time-divider span { background: rgba(255, 255, 255, 0.08); color: rgba(255, 255, 255, 0.5); font-size: 13px; padding: 4pt 12pt; border-radius: 8pt; display: inline-block; }
+
+    .btn-press:active { transform: scale(0.95); transition: transform 0.1s; }
+
+    .toggle-switch { width: 40px; height: 22px; background: #ddd; border-radius: 11px; position: relative; cursor: pointer; transition: background 0.25s; flex-shrink: 0; }
+    .toggle-switch.on { background: #B39EEB; }
+    .toggle-switch::after { content: ''; width: 18px; height: 18px; background: white; border-radius: 50%; position: absolute; top: 2px; left: 2px; transition: transform 0.25s; box-shadow: 0 1px 3px rgba(0,0,0,0.2); }
+    .toggle-switch.on::after { transform: translateX(18px); }
+
+    .pin-tag { position: absolute; top: -20px; left: 0; font-size: 11px; color: #B39EEB; font-weight: 600; white-space: nowrap; background: linear-gradient(135deg, #B39EEB 0%, #F1A7C5 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+
+    /* 置顶消息视觉区分 */
+    .message-pinned-wrapper {
+      background-color: rgba(240, 247, 255, 0.08);
+      border-left: 3px solid #B39EEB;
+      border-radius: 8px;
+      margin-bottom: 4px;
+      padding: 2px 0;
+    }
+    .message-pinned-wrapper + .message-pinned-wrapper {
+      margin-bottom: 2px;
+    }
+
+    /* 禁用的菜单项增强 */
+    .context-menu-item.disabled {
+      color: rgba(255,255,255,0.3) !important;
+      pointer-events: none;
+      cursor: not-allowed;
+      opacity: 0.4;
+    }
+    .fail-icon { position: absolute; right: -22px; top: 50%; transform: translateY(-50%); color: #FF3B30; font-weight: bold; font-size: 16px; cursor: pointer; }
+    .unread-dot { width: 8px; height: 8px; background: #007AFF; border-radius: 50%; display: inline-block; margin-right: 6px; flex-shrink: 0; }
+
+    .quote-block { background: rgba(0,0,0,0.15); border-left: 3px solid rgba(255,255,255,0.2); padding: 6pt 8pt; border-radius: 4pt 4pt 0 0; margin-bottom: 4pt; font-size: 12px; color: rgba(255,255,255,0.55); }
+    .quote-block.self-quote { background: rgba(255,255,255,0.15); border-left-color: rgba(255,255,255,0.4); color: rgba(255,255,255,0.75); }
+
+    .dada-card { background: rgba(255, 255, 255, 0.08); border-radius: 10pt; padding: 12pt; min-width: 220px; box-shadow: 0 2px 8px rgba(0,0,0,0.15); border: 1px solid rgba(255,255,255,0.08); }
+    .gift-card { background: rgba(255, 255, 255, 0.08); border-radius: 10pt; padding: 10pt 14pt; min-width: 180px; display: flex; align-items: center; gap: 10pt; box-shadow: 0 2px 8px rgba(0,0,0,0.1); border: 1px solid rgba(255,255,255,0.06); }
+
+    .img-thumb { border-radius: 8pt; object-fit: cover; cursor: pointer; transition: transform 0.2s; max-width: 200px; display: block; }
+    .img-thumb:hover { transform: scale(1.02); }
+
+    .lightbox-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 9999; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+    .lightbox-overlay img { max-width: 90vw; max-height: 90vh; border-radius: 8pt; }
+
+    .context-menu { position: absolute; background: rgba(30, 27, 56, 0.95); border: 1px solid rgba(179,158,235,0.2); border-radius: 12pt; box-shadow: 0 8px 32px rgba(0,0,0,0.4); z-index: 200; min-width: 150px; overflow: hidden; }
+    .context-menu-item { padding: 12pt 16pt; font-size: 14px; color: rgba(255,255,255,0.9); cursor: pointer; display: flex; align-items: center; gap: 8px; transition: all 0.15s; border-bottom: 1px solid rgba(255,255,255,0.06); }
+    .context-menu-item:last-child { border-bottom: none; }
+    .context-menu-item:hover { background: rgba(179,158,235,0.15); color: white; }
+    .context-menu-item.danger { color: #F1A7C5; }
+    .context-menu-item.disabled { color: rgba(255,255,255,0.3); pointer-events: none; }
+
+    .more-panel-bg { position: absolute; bottom: 0; left: 0; right: 0; z-index: 150; }
+    .emoji-panel-bg { position: absolute; bottom: 0; left: 0; right: 0; z-index: 150; height: 50vh; }
+
+    .overlay-mask { position: absolute; inset: 0; background: rgba(0,0,0,0.4); z-index: 99; }
+
+    .sender-name { font-size: 11px; color: #B39EEB; margin-bottom: 3px; margin-left: 4px; font-weight: 500; letter-spacing: 0.2px; }
+    .member-count-link { color: #B39EEB; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; transition: all 0.2s; }
+    .member-count-link:hover { color: #F1A7C5; opacity: 0.9; }
+    .member-count-link:active { transform: scale(0.96); }
+
+    /* 好友验证面板 */
+    .friend-verify-panel {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      z-index: 1000;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .verify-overlay {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.5);
+    }
+    .verify-content {
+      position: relative;
+      width: 100%;
+      max-width: 420px;
+      background: #2D2949;
+      border-radius: 20px 20px 0 0;
+      padding: 24px 20px 34px;
+      animation: slideUp 0.25s ease-out;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+    .verify-title {
+      font-size: 17px;
+      font-weight: 600;
+      color: #fff;
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    .preset-messages {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .preset-btn {
+      padding: 12px 16px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(179,158,235,0.3);
+      border-radius: 12px;
+      color: rgba(255,255,255,0.8);
+      font-size: 14px;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .preset-btn:hover, .preset-btn:active {
+      background: rgba(179,158,235,0.15);
+      border-color: #B39EEB;
+    }
+    .verify-input {
+      width: 100%;
+      height: 80px;
+      padding: 12px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 12px;
+      color: #fff;
+      font-size: 14px;
+      resize: none;
+      outline: none;
+      margin-bottom: 8px;
+      box-sizing: border-box;
+    }
+    .verify-input:focus {
+      border-color: #B39EEB;
+    }
+    .char-count {
+      text-align: right;
+      font-size: 12px;
+      color: rgba(255,255,255,0.6);
+      margin-bottom: 16px;
+    }
+    .verify-actions {
+      display: flex;
+      gap: 12px;
+    }
+    .btn-cancel {
+      flex: 1;
+      padding: 14px;
+      background: transparent;
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 12px;
+      color: rgba(255,255,255,0.7);
+      font-size: 15px;
+      cursor: pointer;
+    }
+    .btn-send {
+      flex: 2;
+      padding: 14px;
+      background: linear-gradient(135deg, #B39EEB 0%, #F1A7C5 100%);
+      border: none;
+      border-radius: 12px;
+      color: #fff;
+      font-size: 15px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    /* +好友按钮 */
+    .add-friend-btn {
+      padding: 6px 14px;
+      background: rgba(179,158,235,0.2);
+      border: 1px solid rgba(179,158,235,0.5);
+      border-radius: 16px;
+      color: #B39EEB;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .add-friend-btn:hover {
+      background: rgba(179,158,235,0.3);
+    }
+    .add-friend-btn.sent {
+      background: rgba(255,255,255,0.1);
+      border-color: rgba(255,255,255,0.2);
+      color: rgba(255,255,255,0.4);
+      cursor: not-allowed;
+    }
+
+    /* ===== Emoji收藏功能样式 ===== */
+    #favoriteEmojiGrid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 8px;
+      padding: 12px;
+    }
+    .fav-emoji-item {
+      width: 40px;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      background: rgba(255,255,255,0.05);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    .fav-emoji-item:hover, .fav-emoji-item:active {
+      background: rgba(179,158,235,0.2);
+      transform: scale(1.1);
+    }
+    .empty-favorites {
+      grid-column: 1 / -1;
+      text-align: center;
+      color: rgba(255,255,255,0.4);
+      padding: 20px;
+      font-size: 13px;
+    }
+
+    /* ===== WebSocket网络状态提示条 ===== */
+    .network-status-bar {
+      position: relative;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 8px 16px;
+      font-size: 13px;
+      animation: slideDown 0.25s ease-out;
+      z-index: 100;
+      flex-shrink: 0;
+    }
+
+    .network-status-bar.connected {
+      background: linear-gradient(135deg, rgba(16,185,129,0.15), rgba(5,150,105,0.15));
+      border-bottom: 1px solid rgba(16,185,129,0.3);
+      color: #10B981;
+    }
+
+    .network-status-bar.disconnected {
+      background: linear-gradient(135deg, rgba(245,158,11,0.15), rgba(239,68,68,0.15));
+      border-bottom: 1px solid rgba(245,158,11,0.3);
+      color: #FBBF24;
+    }
+
+    .network-status-bar.polling {
+      background: linear-gradient(135deg, rgba(249,115,22,0.15), rgba(239,68,68,0.15));
+      border-bottom: 1px solid rgba(249,115,22,0.3);
+      color: #FB923C;
+    }
+
+    .network-status-content {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .network-icon {
+      font-size: 14px;
+    }
+
+    .network-text {
+      font-weight: 500;
+    }
+
+    /* 网络状态加载旋转动画 */
+    .network-status-bar .loading-spinner {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border: 2px solid currentColor;
+      border-top-color: transparent;
+      opacity: 0.5;
+      border-radius: 50%;
+      animation: networkSpin 0.8s linear infinite;
+    }
+
+    @keyframes networkSpin {
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes slideDown {
+      from {
+        transform: translateY(-100%);
+        opacity: 0;
+      }
+      to {
+        transform: translateY(0);
+        opacity: 1;
+      }
+    }
+
+    /* ===== 内容审核反馈机制样式 ===== */
+    /* 禁言提示条 */
+    .ban-notice {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: linear-gradient(135deg, rgba(245,158,11,0.15), rgba(239,68,68,0.15));
+      border-bottom: 1px solid rgba(245,158,11,0.3);
+      padding: 10px 16px;
+      font-size: 13px;
+      color: #FBBF24;
+      animation: fadeInUp 0.3s ease-out;
+    }
+    .ban-icon {
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+    .ban-text {
+      flex: 1;
+      line-height: 1.4;
+    }
+    #banTimeLeft {
+      color: #FF3B30;
+      font-weight: 600;
+    }
+
+    /* 审核失败消息 */
+    .review-failed {
+      opacity: 0.6 !important;
+      background: rgba(255,255,255,0.03) !important;
+    }
+    .review-failed-tag {
+      color: #FF3B30;
+      font-size: 12px;
+      text-align: center;
+      padding: 4px 0;
+      margin-top: 4px;
+      display: block;
+    }
+
+    @keyframes fadeOutReview {
+      from { opacity: 1; }
+      to { opacity: 0; }
+    }
+
+    /* ===== 视频多选面板样式 ===== */
+    .video-multi-select-panel {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      z-index: 1000;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .vms-overlay {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.5);
+    }
+    .vms-content {
+      position: relative;
+      width: 100%;
+      max-width: 420px;
+      height: 85vh;
+      background: #2D2949;
+      border-radius: 20px 20px 0 0;
+      display: flex;
+      flex-direction: column;
+      animation: slideUp 0.25s ease-out;
+    }
+    .vms-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 20px;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+    .vms-cancel {
+      padding: 6px 14px;
+      background: transparent;
+      border: none;
+      color: rgba(255,255,255,0.6);
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .vms-title {
+      font-size: 17px;
+      font-weight: 600;
+      color: #fff;
+    }
+    .vms-mode-btn {
+      padding: 6px 16px;
+      background: linear-gradient(135deg, #B39EEB, #F1A7C5);
+      border: none;
+      border-radius: 16px;
+      color: #fff;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .vms-mode-btn.active {
+      background: rgba(255,255,255,0.2);
+    }
+    .vms-tip {
+      padding: 10px 20px;
+      font-size: 12px;
+      color: rgba(255,255,255,0.5);
+      text-align: center;
+    }
+    .vms-grid {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .vms-item {
+      position: relative;
+      background: rgba(255,255,255,0.05);
+      border-radius: 12px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .vms-item:hover:not(.disabled) {
+      background: rgba(179,158,235,0.15);
+    }
+    .vms-item.selected {
+      border: 2px solid #B39EEB;
+      background: rgba(179,158,235,0.1);
+    }
+    .vms-item.disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+    .vms-thumb {
+      height: 70px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 32px;
+      background: rgba(0,0,0,0.2);
+    }
+    .vms-info {
+      padding: 8px;
+    }
+    .vms-name {
+      font-size: 12px;
+      color: rgba(255,255,255,0.9);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .vms-meta {
+      font-size: 11px;
+      color: rgba(255,255,255,0.5);
+      margin-top: 2px;
+    }
+    .vms-check {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: rgba(0,0,0,0.5);
+      border: 2px solid rgba(255,255,255,0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      color: #fff;
+    }
+    .vms-check.checked {
+      background: linear-gradient(135deg, #B39EEB, #F1A7C5);
+      border-color: transparent;
+    }
+    .vms-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 20px;
+      border-top: 1px solid rgba(255,255,255,0.1);
+    }
+    .vms-info-text {
+      font-size: 13px;
+      color: rgba(255,255,255,0.7);
+    }
+    .vms-confirm {
+      padding: 10px 24px;
+      background: linear-gradient(135deg, #B39EEB, #F1A7C5);
+      border: none;
+      border-radius: 12px;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    /* 上传进度 */
+    .upload-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+    }
+    .upload-item {
+      background: rgba(255,255,255,0.05);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .upload-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: rgba(255,255,255,0.9);
+      margin-bottom: 8px;
+    }
+    .progress-bar {
+      height: 6px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 3px;
+      overflow: hidden;
+      margin-bottom: 4px;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #B39EEB, #F1A7C5);
+      border-radius: 3px;
+      transition: width 0.3s ease;
+    }
+    .progress-text {
+      font-size: 12px;
+      color: rgba(255,255,255,0.6);
+      text-align: right;
+    }
+    .upload-cancel {
+      float: right;
+      padding: 4px 12px;
+      background: rgba(255,59,48,0.2);
+      border: none;
+      border-radius: 8px;
+      color: #FF3B30;
+      font-size: 12px;
+      cursor: pointer;
+      margin-top: 4px;
+    }
+
+    /* ===== @成员选择弹窗样式 ===== */
+    .mention-popup {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .mention-overlay {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.4);
+    }
+    .mention-content {
+      position: relative;
+      width: 90%;
+      max-width: 320px;
+      max-height: 400px;
+      background: #2D2949;
+      border-radius: 16px;
+      overflow: hidden;
+      animation: fadeInScale 0.2s ease-out;
+    }
+    .mention-header {
+      padding: 14px 16px;
+      font-size: 15px;
+      font-weight: 600;
+      color: #fff;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+      text-align: center;
+    }
+    .mention-list {
+      max-height: 340px;
+      overflow-y: auto;
+      padding: 8px;
+    }
+    .mention-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .mention-item:hover, .mention-item:active {
+      background: rgba(179,158,235,0.15);
+    }
+    .mention-avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+    .mention-member-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .mention-nickname {
+      font-size: 14px;
+      color: rgba(255,255,255,0.95);
+      font-weight: 500;
+    }
+    .mention-role {
+      font-size: 11px;
+      margin-top: 2px;
+      font-weight: 500;
+    }
+    .mention-search-input {
+      width: 100%;
+      padding: 8px 12px;
+      margin: 0 8px 8px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 10px;
+      color: #fff;
+      font-size: 13px;
+      outline: none;
+      box-sizing: border-box;
+    }
+    .mention-search-input::placeholder {
+      color: rgba(255,255,255,0.35);
+    }
+    .mention-search-input:focus {
+      border-color: rgba(179,158,235,0.5);
+    }
+
+    /* @提及高亮 */
+    .mention-highlight {
+      color: #B39EEB;
+      font-weight: 600;
+      background: rgba(179,158,235,0.15);
+      padding: 1px 4px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .mention-highlight:hover {
+      background: rgba(179,158,235,0.25);
+    }
+
+    @keyframes fadeInScale {
+      from { transform: scale(0.95); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+  <!-- 加载中提示 -->
+  <div class="loading-screen" id="loadingScreen">
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 16px;">
+      <div class="loading-spinner"></div>
+      <div style="font-size: 14px; color: rgba(255,255,255,0.6);">正在加载聊天...</div>
+    </div>
+  </div>
+
+  <!-- 错误提示 -->
+  <div class="error-screen" id="errorScreen">
+    <div style="font-size: 48px;">⚠️</div>
+    <div style="font-size: 18px; font-weight: 600; margin-top: 12px;">页面加载失败</div>
+    <div style="font-size: 14px; color: rgba(255,255,255,0.6); margin-top: 8px; max-width: 280px;">
+      可能是网络问题或资源加载失败，请检查网络连接后重试
+    </div>
+    <button class="retry-btn" onclick="retryLoad()">重新加载</button>
+  </div>
+
+  <div id="root"></div>
+
+  <!-- 初始化保护脚本 -->
+  <script>
+    // 显示loading
+    document.addEventListener('DOMContentLoaded', function() {
+      console.log('DOM加载完成');
+    });
+
+    // 等待页面加载完成后初始化
+    window.addEventListener('load', function() {
+      console.log('页面加载完成，开始检查依赖...');
+
+      // 延迟执行，确保所有脚本都加载完
+      setTimeout(function() {
+        try {
+          // 检查关键依赖
+          if (typeof React === 'undefined') {
+            throw new Error('React 库未加载，请检查网络连接');
+          }
+          if (typeof ReactDOM === 'undefined') {
+            throw new Error('ReactDOM 库未加载，请检查网络连接');
+          }
+          if (typeof Babel === 'undefined') {
+            throw new Error('Babel 编译器未加载，请检查网络连接');
+          }
+
+          console.log('✅ 所有依赖加载成功');
+          console.log('- React 版本:', React.version);
+          console.log('- ReactDOM 版本:', ReactDOM.version);
+
+          // 如果5秒后loading还在显示，强制隐藏并渲染
+          setTimeout(function() {
+            var loadingEl = document.getElementById('loadingScreen');
+            var rootEl = document.getElementById('root');
+            if (loadingEl && loadingEl.style.display !== 'none') {
+              console.warn('⚠️ 加载超时，强制隐藏loading');
+              loadingEl.style.display = 'none';
+              // 如果root还是空的，显示错误
+              if (rootEl && rootEl.innerHTML.trim() === '') {
+                console.error('❌ React渲染失败，root为空');
+                showError();
+              }
+            }
+          }, 5000);
+
+        } catch (error) {
+          console.error('❌ 依赖检查失败:', error.message);
+          var errorEl = document.getElementById('errorScreen');
+          var loadingEl = document.getElementById('loadingScreen');
+          if (loadingEl) loadingEl.style.display = 'none';
+          if (errorEl) {
+            errorEl.classList.add('show');
+            // 更新错误信息
+            var errorMsg = errorEl.querySelector('div:nth-child(2)');
+            if (errorMsg) errorMsg.textContent = error.message;
+            var errorDesc = errorEl.querySelector('div:nth-child(3)');
+            if (errorDesc) errorDesc.textContent = '请刷新页面重试，或检查网络连接后重新访问';
+          }
+        }
+      }, 200); // 增加到200ms
+    });
+
+    // 全局错误捕获（只处理严重的JS错误）
+    window.addEventListener('error', function(e) {
+      // 忽略资源加载错误（图片、字体等）
+      if (e.target !== window) return;
+
+      // 完全忽略跨域脚本错误（CDN资源产生的无害错误）
+      if (!e.message || e.message === 'Script error' || e.message.includes('Script error')) {
+        return true; // 静默处理，不输出任何日志
+      }
+
+      console.error('全局JavaScript错误:', e.message, e.filename, e.lineno);
+
+      // 只在真正的JavaScript错误时显示错误页面
+      var loadingEl = document.getElementById('loadingScreen');
+      var errorEl = document.getElementById('errorScreen');
+      if (loadingEl) loadingEl.style.display = 'none';
+      if (errorEl) errorEl.classList.add('show');
+
+      // 更新错误信息
+      var errorMsg = errorEl.querySelector('div:nth-child(2)');
+      if (errorMsg) errorMsg.textContent = 'JavaScript 错误: ' + e.message;
+      var errorDesc = errorEl.querySelector('div:nth-child(3)');
+      if (errorDesc) errorDesc.textContent = '文件: ' + (e.filename || '未知') + ':' + (e.lineno || '未知行号');
+
+      // 防止默认行为
+      return false;
+    });
+
+    // 捕获异步错误
+    window.addEventListener('unhandledrejection', function(e) {
+      console.error('未处理的Promise拒绝:', e.reason);
+
+      var loadingEl = document.getElementById('loadingScreen');
+      var errorEl = document.getElementById('errorScreen');
+      if (loadingEl) loadingEl.style.display = 'none';
+      if (errorEl) {
+        errorEl.classList.add('show');
+        var errorMsg = errorEl.querySelector('div:nth-child(2)');
+        if (errorMsg) errorMsg.textContent = '异步操作错误: ' + (e.reason?.message || e.reason || '未知错误');
+      }
+
+      e.preventDefault();
+    });
+  </script>
+
+  <script type="text/babel">
+    const { useState, useRef, useEffect, useCallback } = React;
+
+    // ==================== Lucide Icon Component ====================
+    function LucideIcon({ name, size = 18, color = 'currentColor', strokeWidth = 2, className = '', style = {} }) {
+      useEffect(() => {
+        if (typeof lucide !== 'undefined') {
+          lucide.createIcons();
+        }
+      }, [name]);
+      return React.createElement('i', {
+        'data-lucide': name,
+        style: { width: size, height: size, color: color, strokeWidth: strokeWidth, ...style },
+        className: className
+      });
+    }
+
+    // ==================== 错误边界组件 ====================
+    class ErrorBoundary extends React.Component {
+      constructor(props) {
+        super(props);
+        this.state = { hasError: false, error: null };
+      }
+
+      static getDerivedStateFromError(error) {
+        return { hasError: true, error };
+      }
+
+      componentDidCatch(error, errorInfo) {
+        console.error('Chat Detail Error:', error, errorInfo);
+        // 显示错误提示
+        hideLoading();
+        showError();
+      }
+
+      render() {
+        if (this.state.hasError) {
+          return null; // 让底层的 error-screen 显示
+        }
+        return this.props.children;
+      }
+    }
+
+    // ==================== 全局函数 ====================
+    function hideLoading() {
+      const loadingEl = document.getElementById('loadingScreen');
+      if (loadingEl) loadingEl.style.display = 'none';
+    }
+
+    function showError() {
+      const errorEl = document.getElementById('errorScreen');
+      if (errorEl) errorEl.classList.add('show');
+    }
+
+    function hideError() {
+      const errorEl = document.getElementById('errorScreen');
+      if (errorEl) errorEl.classList.remove('show');
+    }
+
+    window.retryLoad = function() {
+      hideError();
+      document.getElementById('loadingScreen').style.display = 'flex';
+      window.location.reload();
+    };
+
+    // ==================== 检查依赖是否加载完成 ====================
+    function checkDependencies() {
+      if (typeof React === 'undefined') {
+        console.error('React 未加载');
+        showError();
+        hideLoading();
+        return false;
+      }
+      if (typeof ReactDOM === 'undefined') {
+        console.error('ReactDOM 未加载');
+        showError();
+        hideLoading();
+        return false;
+      }
+      if (typeof Babel === 'undefined') {
+        console.error('Babel 未加载');
+        showError();
+        hideLoading();
+        return false;
+      }
+      return true;
+    }
+
+    const EMOJI_LIST = ['😀','😃','😄','😁','😆','😅','🤣','😂','🙂','🙃','😉','😊','😇','🥰','😍','🤩','😘','😗','😚','😙','🥲','😋','😛','😜','🤪','😝','🤑','🤗','🤭','🤫','🤔','🫡','🤐','🤨','😐','😑','😶','🫥','😏','😒','🙄','😬','🤥','😌','😔','😪','🤤','😴','😷','🤒','🤕','🤢','🤮','🧵','👋','🤚','🖐️','✋','🖖','👌','🤏','✌️','🤞','🤟','🤘','🤙','👈','👉','👆','🖕','👇','☝️','👍','👎','✊','👊','🤛','🤜','👏','🙌','👐','🤲','🤝','🙏','❤️','🧡','💛','💚','💙','💜','🖤','🤍','🤎','💔','❣️','💕','💞','💓','💗','💖','💘','💝','💟','☮️','✝️','☪️','🕉️','☸️','✡️','🔯','🕎','☯️','☦️','🛐','⭐','🌟','✨','⚡','🔥','💫','🌈'];
+    const RECENT_EMOJI = ['😊','❤️','👍','🎉','🔥','😂','💪','👏'];
+
+    // ==================== Emoji收藏功能 ====================
+    const MAX_FAVORITES = 100;
+    let emojiFavorites = JSON.parse(localStorage.getItem('emojiFavorites') || '[]');
+
+    // 预置一些默认收藏（用于演示）
+    if (emojiFavorites.length === 0) {
+      emojiFavorites = ['😀', '❤️', '👍', '🎉', '💐', '⭐', '🔥', '✨'];
+      localStorage.setItem('emojiFavorites', JSON.stringify(emojiFavorites));
+    }
+
+    // 判断是否为纯Emoji消息
+    function isPureEmoji(text) {
+      const emojiRegex = /^[\p{Emoji_Presentation}\p{Extended_Pictographic}\s]+$/u;
+      return emojiRegex.test(text.trim()) && text.trim().length <= 10;
+    }
+
+    // 收藏Emoji
+    function addToFavorites(emoji) {
+      if (emojiFavorites.includes(emoji)) {
+        return false; // 该表情已在收藏中
+      }
+      if (emojiFavorites.length >= MAX_FAVORITES) {
+        return false; // 最多收藏100个表情
+      }
+      emojiFavorites.push(emoji);
+      localStorage.setItem('emojiFavorites', JSON.stringify(emojiFavorites));
+      return true;
+    }
+
+    // 从收藏中移除
+    function removeFromFavorites(emoji) {
+      const index = emojiFavorites.indexOf(emoji);
+      if (index > -1) {
+        emojiFavorites.splice(index, 1);
+        localStorage.setItem('emojiFavorites', JSON.stringify(emojiFavorites));
+        renderFavoriteEmojis();
+      }
+    }
+
+    // 渲染收藏的Emoji列表
+    function renderFavoriteEmojis() {
+      var container = document.getElementById('favoriteEmojiGrid');
+      if (!container) return;
+
+      if (emojiFavorites.length === 0) {
+        container.innerHTML = '<div class="empty-favorites">暂无收藏表情</div>';
+        return;
+      }
+
+      container.innerHTML = emojiFavorites.map(function(emoji) {
+        return '<span class="fav-emoji-item" onclick="window._insertEmojiGlobal(\'' + emoji + '\')" oncontextmenu="event.preventDefault(); window._showRemoveConfirm(\'' + emoji + '\')">' + emoji + '</span>';
+      }).join('');
+    }
+
+    // 显示删除确认（右键/长按收藏的Emoji）
+    window._showRemoveConfirm = function(emoji) {
+      if (confirm('确定要移除 "' + emoji + '" 吗？')) {
+        removeFromFavorites(emoji);
+        window._showToastGlobal('已移除');
+      }
+    };
+
+    // 读取URL参数判断聊天类型（添加安全检查）
+    let urlParams;
+    let conversationType = 'private';
+    try {
+      urlParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
+      conversationType = urlParams.get('type') || 'private';
+    } catch (e) {
+      console.warn('URL参数解析失败，使用默认值:', e);
+      conversationType = 'private';
+    }
+
+    // 暴露conversationType到全局，供@提及功能使用
+    window.conversationType = conversationType;
+
+    console.log('聊天类型:', conversationType); // 调试日志
+
+    // 私聊mock数据
+    const privateMessages = [
+      { id: 1, type: 'time', time: '今天 09:00' },
+      { id: 2, type: 'text', sender: 'other', content: '你好呀，看到你的搭搭活动了！看起来很有意思~', time: '09:01' },
+      { id: 3, type: 'text', sender: 'self', content: '嗨你好！是的，明天中午一起吃火锅呀', time: '09:02' },
+      { id: 4, type: 'text', sender: 'other', content: '太好了！我超爱吃火锅的 🍲', time: '09:03' },
+      { id: 5, type: 'image', sender: 'self', content: './assets/local-images/img_ef0c8413a346c9d7a81c.jpg', time: '09:05' },
+      { id: 6, type: 'text', sender: 'other', content: '哇这家店看起来不错诶！在哪个位置呀？', time: '09:06' },
+      { id: 7, type: 'location', sender: 'self', address: '北京市朝阳区建国路88号星巴克(高新店)', time: '09:08' },
+      { id: 8, type: 'text', sender: 'other', content: '好的好的我知道了，离我不远~', time: '09:10' },
+      { id: 9, type: 'voice', sender: 'other', duration: 5, unread: true, time: '09:12' },
+      { id: 10, type: 'voice', sender: 'self', duration: 8, unread: false, time: '09:13' },
+      { id: 11, type: 'dada-invite', sender: 'self', title: '一起吃火锅呀！', date: '明天 12:00', location: '星巴克(高新店)', status: 'active', time: '09:15' },
+      { id: 12, type: 'text', sender: 'other', content: '收到邀请啦！那我先报名了哈', time: '09:16' },
+      { id: 13, type: 'quote-reply', sender: 'other', quoteText: '你好呀，看到你的搭搭活动了！看起来很有意思~', replyContent: '好漂亮！我也想参加', time: '09:18' },
+      { id: 14, type: 'video', sender: 'other', thumbnail: './assets/local-images/img_850e37657203dc5649f8.jpg', duration: 45, time: '09:20' },
+      { id: 15, type: 'gift', sender: 'self', giftName: '玫瑰花束', giftIcon: '🌹', count: 1, points: 520, time: '09:22' },
+      { id: 16, type: 'system', content: '林小雨已加入搭搭活动「一起吃火锅呀！」', icon: 'users', time: '09:25' },
+      { id: 17, type: 'time', time: '今天 10:30' },
+      { id: 18, type: 'text', sender: 'self', content: '对了，你之前说想看的那部电影我找到了', time: '10:31', pinned: true },
+      { id: 19, type: 'text', sender: 'other', content: '真的吗？哪部啊？', time: '10:32' },
+      { id: 20, type: 'text', sender: 'self', content: '就是《星际穿越》呀，诺兰导演的科幻大片！', time: '10:33', failed: true },
+      { id: 21, type: 'recall', content: '你撤回了一条消息', time: '10:35' },
+      { id: 22, type: 'delete', content: '你删除了一条消息', time: '10:36' },
+      { id: 23, type: 'text', sender: 'other', content: '哈哈好的，那我们明天见啦！记得准时哦~', time: '10:38' },
+      { id: 24, type: 'text', sender: 'self', content: '没问题！期待明天见面 🎉', time: '10:39' },
+      { id: 25, type: 'dada-invite', sender: 'other', title: '周末一起爬山吧', date: '周六 08:30', location: '香山公园北门', status: 'expired', time: '10:42' },
+      { id: 26, type: 'text', sender: 'other', content: '这个已经过期了呢，不过我们可以重新发起一个~', time: '10:43' },
+      { id: 27, type: 'image', sender: 'other', content: './assets/local-images/img_64838ca1328a29c4565e.jpg', time: '10:45' },
+      { id: 28, type: 'quote-reply', sender: 'self', quoteText: '[图片]', replyContent: '这张风景照拍得真好看！是在哪里拍的？', time: '10:47' },
+    ];
+
+    // 群聊mock数据（包含多个发送者）
+    const groupMessages = [
+      { id: 1, type: 'time', time: '今天 09:00' },
+      { id: 2, type: 'text', sender: 'other', senderName: '张三', avatarSeed: '张三', content: '大家好！明天徒步活动的集合地点确认了吗？', time: '09:01' },
+      { id: 3, type: 'text', sender: 'other', senderName: '李四', avatarSeed: '李四', content: '确认了，就在香山公园东门哦~', time: '09:03' },
+      { id: 4, type: 'text', sender: 'self', content: '收到！我会准时到的 🎒', time: '09:05' },
+      { id: 5, type: 'text', sender: 'other', senderName: '王五', avatarSeed: '王五', content: '太好了！我已经准备好装备了', time: '09:07' },
+      { id: 6, type: 'image', sender: 'other', senderName: '赵六', avatarSeed: '赵六', content: './assets/local-images/img_a849d44dffd2ba0e53ea.jpg', time: '09:10' },
+      { id: 7, type: 'text', sender: 'self', content: '这张照片风景真不错！是上次去的吗？', time: '09:12' },
+      { id: 8, type: 'text', sender: 'other', senderName: '赵六', avatarSeed: '赵六', content: '是的！期待明天也能拍到这么美的照片 📸', time: '09:14' },
+      { id: 9, type: 'voice', sender: 'other', senderName: '张三', avatarSeed: '张三', duration: 6, unread: true, time: '09:16' },
+      { id: 10, type: 'text', sender: 'other', senderName: '李四', avatarSeed: '李四', content: '大家记得带够水和干粮哦', time: '09:18' },
+      { id: 11, type: 'dada-invite', sender: 'self', title: '香山公园徒步活动', date: '明天 08:00', location: '香山公园东门', status: 'active', time: '09:20' },
+      { id: 12, type: 'text', sender: 'other', senderName: '王五', avatarSeed: '王五', content: '已报名！+1', time: '09:22' },
+      { id: 13, type: 'system', content: '周七 加入了群聊', icon: '👋', time: '09:25' },
+      { id: 14, type: 'time', time: '今天 10:00' },
+      { id: 15, type: 'text', sender: 'other', senderName: '周七', avatarSeed: '周七', content: '大家好！我是新加入的成员', time: '10:02' },
+      { id: 16, type: 'text', sender: 'other', senderName: '张三', avatarSeed: '张三', content: '欢迎欢迎！👏', time: '10:04' },
+      { id: 17, type: 'gift', sender: 'self', giftName: '运动水壶', giftIcon: '🏆', count: 1, points: 100, time: '10:06' },
+      { id: 101, type: 'text', sender: 'self', content: '@林小鹿 记得带相机哦，上次你拍的照片超棒的！', time: '10:07' },
+      { id: 102, type: 'text', sender: 'other', senderName: '韩宇轩', avatarSeed: '韩宇轩', content: '@苏晴 @顾北辰 你们俩到了记得在群里说一声~', time: '10:09' },
+      { id: 18, type: 'quote-reply', sender: 'other', senderName: '李四', avatarSeed: '李四', quoteText: '大家记得带够水和干粮哦', replyContent: '好的，我都准备好了！', time: '10:08' },
+      { id: 19, type: 'text', sender: 'self', content: '明天天气预报说晴天，适合户外活动 ☀️', time: '10:10' },
+      { id: 20, type: 'video', sender: 'other', senderName: '赵六', avatarSeed: '赵六', thumbnail: './assets/local-images/img_0c102948e38982b455a4.jpg', duration: 32, time: '10:12' },
+    ];
+
+    // 根据类型选择数据源
+    const mockMessages = conversationType === 'group' ? groupMessages : privateMessages;
+
+    function App() {
+      const [messages, setMessages] = useState(mockMessages);
+      const [inputText, setInputText] = useState('');
+      const [showEmojiPanel, setShowEmojiPanel] = useState(false);
+      const [showMorePanel, setShowMorePanel] = useState(false);
+      const [showMoreMenu, setShowMoreMenu] = useState(false);
+      const [doNotDisturb, setDoNotDisturb] = useState(false);
+      const [emojiTab, setEmojiTab] = useState('recent');
+      const [contextMenu, setContextMenu] = useState(null);
+      const [lightboxImg, setLightboxImg] = useState(null);
+      const [playingVoiceId, setPlayingVoiceId] = useState(null);
+      const messagesEndRef = useRef(null);
+      const longPressTimerRef = useRef(null);
+
+      // ==================== 内容审核反馈机制 ====================
+      const [isBanned, setIsBanned] = useState(false);
+      const [banRemainingTime, setBanRemainingTime] = useState(0);
+      const [violationCount, setViolationCount] = useState(0);
+      const [failedReviewMsgIds, setFailedReviewMsgIds] = useState(new Set());
+      const banTimerRef = useRef(null);
+
+      // ==================== 消息置顶数量限制 ====================
+      const MAX_PINNED = 5;
+
+      // 计算当前会话的置顶消息数
+      const getPinnedCount = useCallback(() => {
+        return messages.filter(m => m.pinned).length;
+      }, [messages]);
+
+      // 检查是否可以置顶某条消息
+      const canPinMessage = useCallback((msgId) => {
+        const msg = messages.find(m => m.id === msgId);
+        if (msg && msg.pinned) {
+          return true; // 已置顶的消息可以取消置顶
+        }
+        return getPinnedCount() < MAX_PINNED;
+      }, [messages, getPinnedCount]);
+
+      useEffect(() => {
+        scrollToBottom();
+      }, [messages]);
+
+      // Emoji收藏面板初始化：当打开面板且切换到收藏Tab时渲染
+      useEffect(() => {
+        if (showEmojiPanel && emojiTab === 'favorite') {
+          // 使用requestAnimationFrame确保DOM已渲染
+          requestAnimationFrame(() => {
+            renderFavoriteEmojis();
+          });
+        }
+      }, [showEmojiPanel, emojiTab]);
+
+      // 暴露全局桥接函数，供DOM事件调用（收藏的Emoji点击插入）
+      useEffect(() => {
+        window._insertEmojiGlobal = function(emoji) {
+          // 通过React状态更新输入框
+          var inputEl = document.getElementById('chat-input');
+          if (inputEl) {
+            var nativeInputValueSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+            nativeInputValueSetter.call(inputEl, inputEl.value + emoji);
+            inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+        };
+        window._showToastGlobal = function(msg) {
+          // 尝试调用React的showToast
+          if (typeof showToast === 'function') {
+            showToast(msg);
+          }
+        };
+      }, []);
+
+      // 监听调试事件（控制台命令触发）
+      useEffect(() => {
+        const handleTriggerBan = (e) => triggerBan(e.detail || 30);
+        const handleTriggerViolation = () => {
+          const lastMsg = messages[messages.length - 1];
+          if (lastMsg && lastMsg.sender === 'self') handleReviewFailed(lastMsg.id);
+          else showLongToast('没有可触发的消息，请先发送一条消息');
+        };
+        const handleLiftBan = () => liftBan();
+
+        document.addEventListener('debugTriggerBan', handleTriggerBan);
+        document.addEventListener('debugTriggerViolation', handleTriggerViolation);
+        document.addEventListener('debugLiftBan', handleLiftBan);
+
+        return () => {
+          document.removeEventListener('debugTriggerBan', handleTriggerBan);
+          document.removeEventListener('debugTriggerViolation', handleTriggerViolation);
+          document.removeEventListener('debugLiftBan', handleLiftBan);
+        };
+      }, [messages]);
+
+      // 消息排序：置顶消息优先，按置顶时间倒序；未置顶消息按原始顺序
+      const getSortedMessages = useCallback(() => {
+        return [...messages].sort((a, b) => {
+          // 置顶消息优先
+          if (a.pinned && !b.pinned) return -1;
+          if (!a.pinned && b.pinned) return 1;
+          // 都是置顶的，按置顶时间倒序（最近置顶的在前面）
+          if (a.pinned && b.pinned) return (b.pinnedAt || 0) - (a.pinnedAt || 0);
+          // 都没置顶，保持原始顺序（按id升序）
+          return a.id - b.id;
+        });
+      }, [messages]);
+
+      // 使用排序后的消息列表进行渲染
+      const sortedMessages = getSortedMessages();
+
+      const scrollToBottom = () => {
+        setTimeout(() => {
+          if (messagesEndRef.current) {
+            messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
+          }
+        }, 100);
+      };
+
+      const handleSend = () => {
+        if (!inputText.trim()) return;
+        if (isBanned) {
+          showLongToast('您已被禁言，无法发送消息');
+          return;
+        }
+
+        // 检查是否有待引用的消息
+        const quotingMsg = window._quotingMessage;
+        const now = Date.now();
+
+        let newMsg;
+        if (quotingMsg) {
+          // 发送引用回复消息
+          newMsg = {
+            id: now,
+            type: 'quote-reply',
+            sender: 'self',
+            quoteText: quotingMsg.type === 'text' ? quotingMsg.content : `[${quotingMsg.type}]`,
+            replyContent: inputText.trim(),
+            time: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }),
+            _sentTime: now,
+            quoteLevel: quotingMsg.quoteLevel || 1,
+            _anim: true
+          };
+          // 清除引用状态
+          window._quotingMessage = null;
+        } else {
+          // 普通消息
+          newMsg = {
+            id: now,
+            type: 'text',
+            sender: 'self',
+            content: inputText.trim(),
+            time: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }),
+            _sentTime: now,
+            _anim: true
+          };
+        }
+
+        setMessages(prev => [...prev, newMsg]);
+        setInputText('');
+        setShowEmojiPanel(false);
+        setShowMorePanel(false);
+
+        // 触发内容审核模拟
+        simulateContentReview(newMsg.id, inputText.trim());
+      };
+
+      // ==================== 内容审核反馈机制核心函数 ====================
+
+      // 模拟内容审核（10%概率或包含"违规"关键词触发）
+      const simulateContentReview = (messageId, content) => {
+        const shouldFail = Math.random() < 0.1 || content.includes('违规');
+
+        setTimeout(() => {
+          if (shouldFail) {
+            handleReviewFailed(messageId);
+          }
+        }, 1500);
+      };
+
+      // 处理审核不通过
+      const handleReviewFailed = (messageId) => {
+        setFailedReviewMsgIds(prev => {
+          const newSet = new Set(prev);
+          newSet.add(messageId);
+          return newSet;
+        });
+
+        // 增加违规计数
+        setViolationCount(prev => {
+          const newCount = prev + 1;
+
+          // 显示长时间Toast
+          showLongToast('您发送的消息未通过审核，请勿发送违规内容', 3000);
+
+          // 检查是否需要禁言（3次违规触发30分钟禁言）
+          if (newCount >= 3) {
+            setTimeout(() => triggerBan(30), 500);
+          }
+
+          return newCount;
+        });
+      };
+
+      // 触发禁言
+      const triggerBan = (minutes) => {
+        setIsBanned(true);
+        setBanRemainingTime(minutes * 60);
+
+        // 开始倒计时
+        if (banTimerRef.current) clearInterval(banTimerRef.current);
+        banTimerRef.current = setInterval(() => {
+          setBanRemainingTime(prev => {
+            const newVal = prev - 1;
+            if (newVal <= 0) {
+              liftBan();
+            }
+            return newVal;
+          });
+        }, 1000);
+      };
+
+      // 解除禁言
+      const liftBan = () => {
+        setIsBanned(false);
+        setBanRemainingTime(0);
+        setViolationCount(0);
+        if (banTimerRef.current) {
+          clearInterval(banTimerRef.current);
+          banTimerRef.current = null;
+        }
+        showToast('禁言已解除，可以正常发言了');
+      };
+
+      // 长时间Toast提示
+      const showLongToast = (msg, duration = 3000) => {
+        // 先清除可能存在的旧toast
+        const existing = document.getElementById('reviewToast');
+        if (existing) existing.remove();
+
+        const toast = document.createElement('div');
+        toast.id = 'reviewToast';
+        toast.className = 'toast toast-long';
+        toast.textContent = msg;
+        toast.style.cssText = `
+          position: fixed;
+          top: 80px;
+          left: 50%;
+          transform: translateX(-50%);
+          background: rgba(255,59,48,0.95);
+          color: white;
+          padding: 12px 24px;
+          border-radius: 12px;
+          font-size: 14px;
+          z-index: 2000;
+          animation: fadeInUp 0.2s ease;
+        `;
+        document.body.appendChild(toast);
+
+        setTimeout(() => {
+          toast.style.animation = 'fadeOutReview 0.2s ease forwards';
+          setTimeout(() => toast.remove(), 200);
+        }, duration);
+      };
+
+      // ==================== 长按菜单生成函数 ====================
+      const MAX_QUOTE_LEVEL = 3;
+
+      // 获取长按菜单项（统一管理菜单项顺序）
+      const getMenuItems = (msg) => {
+        const items = [];
+        const isSelf = msg.sender === 'self';
+        const isEmojiMsg = msg.type === 'text' && isPureEmoji(msg.content);
+
+        const now = Date.now();
+        const msgTime = msg._sentTime || now;
+        const elapsed = (now - msgTime) / 1000; // 秒
+        const remaining = Math.max(0, 120 - elapsed); // 2分钟窗口
+
+        // 1. 复制（始终显示）
+        items.push({ label: '复制', icon: '✂️', action: () => copyMessage(msg) });
+
+        // 2. 转发（始终显示）
+        items.push({ label: '转发', icon: '↪️', action: () => forwardMessage(msg) });
+
+        // 3. 引用回复（始终显示，但受嵌套层级限制）
+        const currentLevel = msg.quoteLevel || 0;
+        if (currentLevel >= MAX_QUOTE_LEVEL) {
+          items.push({ label: '引用回复', icon: '💬', action: () => {}, disabled: true, title: '引用回复最多嵌套3层' });
+        } else {
+          items.push({ label: '引用回复', icon: '💬', action: () => handleQuoteReply(msg) });
+        }
+
+        // 4. 撤回（仅自己消息，2分钟内有效，带倒计时）
+        if (isSelf) {
+          if (remaining > 0) {
+            const remainingSec = Math.ceil(remaining);
+            if (remainingSec <= 30) {
+              // 剩余30秒内显示红色倒计时
+              items.push({
+                label: `撤回 (${remainingSec}秒后失效)`,
+                icon: '↩️',
+                action: () => handleRecall(msg.id),
+                labelClass: 'recall-countdown'
+              });
+            } else {
+              items.push({
+                label: '撤回',
+                icon: '↩️',
+                action: () => handleRecall(msg.id)
+              });
+            }
+          }
+          // 超过2分钟不显示撤回选项（或可选择性隐藏）
+        }
+
+        // 收藏表情（仅纯Emoji消息）
+        if (isEmojiMsg) {
+          items.push({ label: '收藏表情', icon: '☆', action: () => handleFavoriteEmoji(msg.content) });
+        }
+
+        // 5. 置顶/取消置顶
+        items.push({
+          label: msg.pinned ? '取消置顶' : '置顶',
+          icon: 'pin',
+          action: () => handlePinToggle(msg.id),
+          disabled: !msg.pinned && getPinnedCount() >= MAX_PINNED,
+          title: (!msg.pinned && getPinnedCount() >= MAX_PINNED) ? '最多置顶5条消息' : undefined
+        });
+
+        // 6. 删除（危险操作，红色警示）
+        items.push({ label: '删除', icon: '🗑️', action: () => handleDelete(msg.id), isDanger: true });
+
+        return items;
+      };
+
+      // 复制消息
+      const copyMessage = (msg) => {
+        const textToCopy = msg.type === 'text' ? msg.content : '[消息内容]';
+        // 尝试使用现代剪贴板API
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(textToCopy).then(() => {
+            showToast('已复制到剪贴板');
+          }).catch(() => {
+            fallbackCopy(textToCopy);
+          });
+        } else {
+          fallbackCopy(textToCopy);
+        }
+        closeContextMenu();
+      };
+
+      // 降级复制方案
+      const fallbackCopy = (text) => {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        try {
+          document.execCommand('copy');
+          showToast('已复制到剪贴板');
+        } catch (e) {
+          showToast('复制失败，请手动复制');
+        }
+        document.body.removeChild(textarea);
+      };
+
+      // 转发消息（带来源标注）
+      const forwardMessage = (msg) => {
+        const senderName = msg.sender === 'self' ? '我' : (msg.senderName || '林小雨');
+        const forwardedMsg = formatForwardedMessage(msg, senderName);
+        
+        // 存储待转发的消息（实际应用中会打开联系人选择器）
+        window._pendingForward = forwardedMsg;
+        showToast(`来自 ${senderName} 的转发 - 请选择转发的会话`);
+        closeContextMenu();
+        
+        // TODO: 实际应用中这里会打开联系人/会话选择面板
+        console.log('[转发]', forwardedMsg);
+      };
+
+      // 格式化转发消息
+      const formatForwardedMessage = (originalMsg, senderName) => {
+        const content = originalMsg.type === 'text' ? originalMsg.content :
+                        originalMsg.type === 'image' ? '[图片]' :
+                        originalMsg.type === 'voice' ? '[语音]' :
+                        originalMsg.type === 'video' ? '[视频]' :
+                        originalMsg.type === 'quote-reply' ? originalMsg.replyContent :
+                        '[消息]';
+        
+        return {
+          type: 'forward',
+          content: content,
+          prefix: `来自 ${senderName} 的转发`,
+          originalSender: senderName,
+          originalTime: originalMsg.timestamp || Date.now(),
+          preview: content.substring(0, 50) + (content.length > 50 ? '...' : ''),
+          originalMsgType: originalMsg.type
+        };
+      };
+
+      const handleLongPress = (e, msg) => {
+        if (msg.type === 'system' || msg.type === 'time' || msg.type === 'recall' || msg.type === 'delete') return;
+        e.preventDefault();
+        const rect = e.currentTarget.getBoundingClientRect();
+        const containerRect = document.getElementById('root').getBoundingClientRect();
+        let x = rect.left + containerRect.left;
+        let y = rect.top - 80;
+        if (y < 60) y = rect.bottom + containerRect.top + 10;
+        if (x > 280) x = x - 120;
+
+        setContextMenu({
+          x, y,
+          msgId: msg.id,
+          items: getMenuItems(msg)
+        });
+      };
+
+      const handleTouchStart = (e, msg) => {
+        if (msg.type === 'system' || msg.type === 'time' || msg.type === 'recall' || msg.type === 'delete') return;
+        longPressTimerRef.current = setTimeout(() => handleLongPress(e, msg), 300);
+      };
+
+      const handleTouchEnd = () => {
+        if (longPressTimerRef.current) {
+          clearTimeout(longPressTimerRef.current);
+          longPressTimerRef.current = null;
+        }
+      };
+
+      const handleRecall = (id) => {
+        const idx = messages.findIndex(m => m.id === id);
+        if (idx >= 0) {
+          const recallMsg = { id: Date.now(), type: 'recall', content: '你撤回了一条消息', time: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) };
+          setMessages(prev => [...prev.slice(0, idx), recallMsg, ...prev.slice(idx + 1)]);
+          showToast('消息已撤回');
+        }
+        closeContextMenu();
+      };
+
+      const handleDelete = (id) => {
+        const msg = messages.find(m => m.id === id);
+        const msgPreview = msg ? (msg.type === 'text' ? msg.content.substring(0, 20) + (msg.content.length > 20 ? '...' : '') : `[${msg.type}]`) : '此消息';
+
+        if (confirm(`确定要删除这条消息吗？\n\n"${msgPreview}"\n\n删除后无法恢复。`)) {
+          const idx = messages.findIndex(m => m.id === id);
+          if (idx >= 0) {
+            const deleteMsg = { id: Date.now(), type: 'delete', content: '你删除了一条消息', time: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) };
+            setMessages(prev => [...prev.slice(0, idx), deleteMsg, ...prev.slice(idx + 1)]);
+            showToast('消息已删除');
+          }
+        }
+        closeContextMenu();
+      };
+
+      const handleQuoteReply = (msg) => {
+        const currentLevel = msg.quoteLevel || 0;
+
+        if (currentLevel >= MAX_QUOTE_LEVEL) {
+          showToast('引用回复最多嵌套3层');
+          closeContextMenu();
+          return;
+        }
+
+        // 设置当前正在引用的消息（包含层级信息）
+        window._quotingMessage = {
+          ...msg,
+          quoteLevel: currentLevel + 1
+        };
+
+        setInputText('');
+        closeContextMenu();
+        document.getElementById('chat-input')?.focus();
+        showToast(`引用回复模式已激活（第${currentLevel + 1}层）`);
+      };
+
+      const handlePinToggle = (id) => {
+        const msg = messages.find(m => m.id === id);
+        if (!msg) return;
+
+        if (msg.pinned) {
+          // 取消置顶
+          setMessages(prev => prev.map(m => m.id === id ? { ...m, pinned: false, pinnedAt: null } : m));
+          showToast('已取消置顶');
+        } else {
+          // 检查置顶数量限制
+          if (getPinnedCount() >= MAX_PINNED) {
+            showToast('最多置顶5条消息');
+            closeContextMenu();
+            return;
+          }
+          // 执行置顶，记录置顶时间
+          setMessages(prev => prev.map(m => m.id === id ? { ...m, pinned: true, pinnedAt: new Date().getTime() } : m));
+          showToast('已置顶');
+        }
+        closeContextMenu();
+      };
+
+      // 收藏表情处理函数
+      const handleFavoriteEmoji = (emojiText) => {
+        if (addToFavorites(emojiText)) {
+          showToast('已收藏表情');
+          // 延迟渲染，确保面板DOM已更新
+          setTimeout(() => renderFavoriteEmojis(), 50);
+        } else if (emojiFavorites.includes(emojiText)) {
+          showToast('该表情已在收藏中');
+        } else {
+          showToast('最多收藏100个表情');
+        }
+        closeContextMenu();
+      };
+
+      const closeContextMenu = () => setContextMenu(null);
+
+      const toggleVoicePlay = (id) => {
+        setPlayingVoiceId(prev => prev === id ? null : id);
+      };
+
+      const insertEmoji = (emoji) => {
+        setInputText(prev => prev + emoji);
+      };
+
+      const clearChat = () => {
+        if (confirm('确定清空所有聊天记录？此操作不可恢复')) {
+          setMessages([]);
+          setShowMoreMenu(false);
+          showToast('聊天记录已清空');
+        }
+      };
+
+      const [toast, setToast] = useState(null);
+      const showToast = (msg) => {
+        setToast(msg);
+        setTimeout(() => setToast(null), 2000);
+      };
+
+      // 创建搭搭弹窗状态
+      const [showDadaModal, setShowDadaModal] = useState(false);
+      const [dadaForm, setDadaForm] = useState({
+        title: '',
+        purpose: 'dining',
+        date: '',
+        time: '',
+        location: '',
+        maxPeople: '2',
+        remark: ''
+      });
+
+      const PURPOSE_OPTIONS = [
+        { value: 'dining', label: '吃饭', lucide: 'utensils' },
+        { value: 'movie', label: '看电影', lucide: 'film' },
+        { value: 'sports', label: '运动', lucide: 'person-standing' },
+        { value: 'shopping', label: '逛街', lucide: 'shopping-bag' },
+        { value: 'study', label: '学习', lucide: 'book-open' },
+        { value: 'travel', label: '旅行', lucide: 'plane' },
+        { value: 'other', label: '其他', lucide: 'pin' },
+      ];
+
+      const handleDadaInputChange = (field, value) => {
+        setDadaForm(prev => ({ ...prev, [field]: value }));
+      };
+
+      const handleDadaSubmit = () => {
+        if (!dadaForm.title.trim()) {
+          showToast('请输入搭搭标题');
+          return;
+        }
+        if (!dadaForm.date) {
+          showToast('请选择日期');
+          return;
+        }
+        if (!dadaForm.location.trim()) {
+          showToast('请选择地点');
+          return;
+        }
+
+        // 创建搭搭邀请消息
+        const now = Date.now();
+        const newMsg = {
+          id: now,
+          type: 'dada-invite',
+          sender: 'self',
+          title: dadaForm.title,
+          purpose: dadaForm.purpose,
+          date: dadaForm.date + ' ' + (dadaForm.time || '待定'),
+          location: dadaForm.location,
+          maxPeople: dadaForm.maxPeople,
+          remark: dadaForm.remark,
+          status: 'active',
+          time: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }),
+          _anim: true
+        };
+
+        setMessages(prev => [...prev, newMsg]);
+        setShowDadaModal(false);
+        setDadaForm({
+          title: '',
+          purpose: 'dining',
+          date: '',
+          time: '',
+          location: '',
+          maxPeople: '2',
+          remark: ''
+        });
+        showToast('搭搭邀请已发送');
+      };
+
+      const handleDadaReset = () => {
+        setDadaForm({
+          title: '',
+          purpose: 'dining',
+          date: '',
+          time: '',
+          location: '',
+          maxPeople: '2',
+          remark: ''
+        });
+      };
+
+      const renderMessage = (msg, index) => {
+        switch (msg.type) {
+          case 'time':
+            return <div key={msg.id} className="time-divider"><span>{msg.time}</span></div>;
+
+          case 'system':
+            return (
+              <div key={msg.id} className="flex justify-center my-2 msg-fade-in-up" style={{animationDelay: `${index * 0.03}s`}}>
+                <div className="msg-system">{msg.icon && <LucideIcon name={msg.icon} size={12} />}{msg.content}</div>
+              </div>
+            );
+
+          case 'recall':
+            return (
+              <div key={msg.id} className="flex justify-center my-2">
+                <div className="msg-system">你撤回了一条消息</div>
+              </div>
+            );
+
+          case 'delete':
+            return (
+              <div key={msg.id} className="flex justify-center my-2">
+                <div className="msg-system">你删除了一条消息</div>
+              </div>
+            );
+
+          default:
+            const isSelf = msg.sender === 'self';
+            const isGroupChat = conversationType === 'group';
+            const messageContent = (
+              <div
+                className={`flex ${isSelf ? 'justify-end' : 'justify-start'} items-end gap-2 my-1 px-3 ${msg._anim ? 'msg-send-anim' : isSelf ? 'msg-slide-right' : 'msg-slide-left'}`}
+                style={{ animationDelay: `${index * 0.03}s` }}
+                onMouseDown={(e) => handleTouchStart(e, msg)}
+                onMouseUp={handleTouchEnd}
+                onMouseLeave={handleTouchEnd}
+                onTouchStart={(e) => handleTouchStart(e, msg)}
+                onTouchEnd={handleTouchEnd}
+              >
+                {!isSelf && (
+                  <img src={`./assets/local-images/pravatar-${Math.abs((isGroupChat && msg.avatarSeed ? msg.avatarSeed : '林小雨').split('').reduce((a,b) => a + b.charCodeAt(0), 0) % 70) + 1}.jpg`} alt="" className="w-9 h-9 rounded-full flex-shrink-0 mt-1" />
+                )}
+                <div className={`relative ${isSelf ? '' : ''}`} style={{ maxWidth: '70%' }}>
+                  {isGroupChat && !isSelf && msg.senderName && (
+                    <div className="sender-name">{msg.senderName}</div>
+                  )}
+                  {msg.pinned && <div className="pin-tag"><LucideIcon name="pin" size={11} color="rgba(255,255,255,0.6)" /> 已置顶</div>}
+                  {renderBubbleContent(msg, isSelf)}
+                  {msg.failed && <div className="fail-icon btn-press" onClick={() => showToast('点击重发或删除')}>!</div>}
+                </div>
+              </div>
+            );
+            // 置顶消息添加视觉区分包裹
+            return msg.pinned ? (
+              <div key={msg.id} className="message-pinned-wrapper">{messageContent}</div>
+            ) : (
+              <div key={msg.id}>{messageContent}</div>
+            );
+        }
+      };
+
+      const renderBubbleContent = (msg, isSelf) => {
+        const bubbleClass = isSelf ? 'msg-bubble-self' : 'msg-bubble-other';
+
+        switch (msg.type) {
+          case 'text':
+            return (
+              <div>
+                <div className={`${bubbleClass} ${failedReviewMsgIds.has(msg.id) ? 'review-failed' : ''}`}
+                  dangerouslySetInnerHTML={{ __html: parseMentions(msg.content) }}
+                />
+                {failedReviewMsgIds.has(msg.id) && (
+                  <div className="review-failed-tag">⚠️ 审核未通过</div>
+                )}
+              </div>
+            );
+
+          case 'image':
+            return (
+              <div className={`${bubbleClass} p-1`} style={{padding: '4px'}}>
+                <img src={msg.content} alt="图片" className="img-thumb rounded-lg" style={{maxWidth:'200px'}} onClick={() => setLightboxImg(msg.content)} />
+              </div>
+            );
+
+          case 'voice':
+            return (
+              <div className={`${bubbleClass} flex items-center gap-2 cursor-pointer select-none ${playingVoiceId === msg.id ? 'voice-playing' : ''}`} style={{minWidth: '120px'}} onClick={() => toggleVoicePlay(msg.id)}>
+                {msg.unread && <span className="unread-dot"></span>}
+                <div className="flex items-center gap-0.5">
+                  {[...Array(5)].map((_, i) => <span key={i} className="voice-bar" style={{height: playingVoiceId === msg.id ? undefined : `${6 + Math.random() * 12}px`}}></span>)}
+                </div>
+                <span className="ml-auto text-xs opacity-80">{String(Math.floor(msg.duration / 60)).padStart(2,'0')}:{String(msg.duration % 60).padStart(2,'0')}</span>
+              </div>
+            );
+
+          case 'video':
+            return (
+              <div className={`${bubbleClass} p-0 relative`} style={{padding: '0', minWidth: '160px'}}>
+                <img src={msg.thumbnail} alt="视频缩略图" className="rounded-lg w-full" style={{maxWidth:'200px', borderRadius: '8pt', display: 'block'}} />
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <div className="w-12 h-12 bg-black/50 rounded-full flex items-center justify-center backdrop-blur-sm">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="white"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                  </div>
+                </div>
+                <div className="absolute bottom-2 right-2 bg-black/65 text-white text-xs px-1.5 py-0.5 rounded">
+                  {Math.floor(msg.duration / 60)}:{String(msg.duration % 60).padStart(2,'0')}
+                </div>
+              </div>
+            );
+
+          case 'location':
+            return (
+              <div className={`${bubbleClass} p-0`} style={{padding: '0'}}>
+                <div className="bg-gray-200 rounded-lg flex items-center justify-center" style={{width: '200px', height: '100px', borderRadius: '8pt 8pt 0 0'}}>
+                  <svg width="32" height="32" viewBox="0 0 24 24" fill="#999"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
+                </div>
+                <div className="p-2 pt-1 text-sm flex items-start gap-1">
+                    <LucideIcon name="map-pin" size={14} /><span className="truncate">{msg.address}</span>
+                  </div>
+              </div>
+            );
+
+          case 'dada-invite':
+            return (
+              <div className={`p-0 ${isSelf ? '' : ''}`}>
+                <div className={`dada-card ${isSelf ? 'bg-gradient-to-br from-purple-100 to-pink-100' : ''}`}>
+                  <div className="flex items-center gap-2 mb-2">
+                    <span className="text-base">📅</span>
+                    <span className="font-semibold text-sm text-gray-800">搭搭邀请</span>
+                    {msg.status === 'expired' && <span className="ml-auto text-xs bg-gray-200 text-gray-500 px-2 py-0.5 rounded-full">已过期</span>}
+                    {msg.status === 'full' && <span className="ml-auto text-xs bg-gray-200 text-gray-500 px-2 py-0.5 rounded-full">已满员</span>}
+                  </div>
+                  <div className="text-gray-800 font-medium text-sm mb-1 pl-7">{msg.title}</div>
+                  <div className="text-gray-500 text-xs pl-7 space-y-0.5">
+                    <div><LucideIcon name="clock" size={12} /> {msg.date}</div>
+                    <div><LucideIcon name="map-pin" size={12} /> {msg.location}</div>
+                  </div>
+                </div>
+              </div>
+            );
+
+          case 'gift':
+            return (
+              <div className="p-0">
+                <div className={`gift-card ${isSelf ? 'bg-gradient-to-br from-purple-50 to-pink-50' : ''}`}>
+                  <span className="text-3xl">{msg.giftIcon}</span>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-xs text-gray-400"><LucideIcon name="gift" size={12} /> 精美礼品</div>
+                    <div className="font-semibold text-sm text-gray-800">{msg.giftName} ×{msg.count}</div>
+                    <div className="text-xs text-pink-500 font-medium">{msg.points} 积分</div>
+                  </div>
+                </div>
+              </div>
+            );
+
+          case 'quote-reply':
+            return (
+              <div className={bubbleClass}>
+                <div className={`quote-block ${isSelf ? 'self-quote' : ''}`}>› {msg.quoteText.length > 20 ? msg.quoteText.substring(0, 20) + '...' : msg.quoteText}</div>
+                <div>{msg.replyContent}</div>
+              </div>
+            );
+
+          case 'forward':
+            return (
+              <div className={`${bubbleClass} forward-msg-container`}>
+                <div className="forward-prefix">{msg.prefix}</div>
+                <div className="forward-preview">{msg.preview}</div>
+                <div className="forward-meta">{msg.originalTime ? new Date(msg.originalTime).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) : ''}</div>
+              </div>
+            );
+
+          default:
+            return null;
+        }
+      };
+
+      return (
+        <>
+        <div className="h-full flex flex-col relative">
+          {/* ===== 渐变光晕背景层已移除 - 简洁风格 ===== */}
+
+          {/* ===== Top Navigation Bar ===== */}
+          <div className="sticky top-0 flex items-center justify-between px-4 py-3 flex-shrink-0 z-50 relative" style={{
+            background: 'rgba(30, 27, 56, 0.9)',
+            borderBottom: '1px solid rgba(179,158,235,0.18)'
+          }}>
+            <button
+              className="w-9 h-9 flex items-center justify-center text-white/90 btn-press rounded-full active:bg-white/10"
+              onClick={() => window.location.href = 'message-center-preview.html'}
+            >
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+            </button>
+            <div className="flex items-center gap-2.5">
+              {conversationType === 'group' ? (
+                <>
+                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#B39EEB] to-[#F1A7C5] flex items-center justify-center text-white font-semibold text-base shadow-lg shadow-purple-500/20">
+                    <LucideIcon name="users" size={20} />
+                  </div>
+                  <div className="flex flex-col items-start -space-y-0.5">
+                    <span className="text-white font-semibold text-[17px] leading-tight">徒步活动群</span>
+                    <span
+                      className="member-count-link text-xs font-medium"
+                      onClick={() => window.location.href = 'group-members-preview.html'}
+                    >
+                      (8人)
+                    </span>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="gradient-border">
+                    <img src="./assets/local-images/pravatar-5.jpg" alt="头像" className="w-10 h-10" />
+                  </div>
+                  <span className="text-white font-semibold text-[17px]">林小雨</span>
+                </>
+              )}
+            </div>
+            <div className="flex items-center gap-1">
+              {conversationType !== 'group' && (
+                <button id="addFriendBtn" className="add-friend-btn btn-press whitespace-nowrap font-medium" onClick={() => openFriendVerify()}>
+                  ＋ 好友
+                </button>
+              )}
+              <button className="w-9 h-9 flex items-center justify-center text-white/90 btn-press rounded-full active:bg-white/10" onClick={() => {
+                if (conversationType === 'group') {
+                  window.location.href = 'social-space-group-manage-preview.html';
+                } else {
+                  setShowMoreMenu(!showMoreMenu);
+                }
+              }}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
+              </button>
+            </div>
+          </div>
+
+          {/* ===== WebSocket断连提示条 ===== */}
+          <div id="networkStatusBar" className="network-status-bar" style={{display:'none'}}>
+            <div className="network-status-content">
+              <span id="networkIcon" className="network-icon">⚠️</span>
+              <span id="networkText" className="network-text">网络连接中...</span>
+              <div id="loadingSpinner" className="loading-spinner"></div>
+            </div>
+          </div>
+
+          {/* ===== More Actions Menu ===== */}
+          {showMoreMenu && (
+            <>
+              <div className="overlay-mask" onClick={() => setShowMoreMenu(false)} />
+              <div className="absolute right-3 top-14 z-[200] menu-scale-in context-menu" style={{width: '160px'}}>
+                <div className="context-menu-item danger" onClick={clearChat}>
+                  <span>清空聊天记录</span>
+                </div>
+                <div className="context-menu-item" onClick={() => setDoNotDisturb(!doNotDisturb)}>
+                  <span className="flex-1">消息免打扰</span>
+                  <div className={`toggle-switch ${doNotDisturb ? 'on' : ''}`} onClick={(e) => { e.stopPropagation(); setDoNotDisturb(!doNotDisturb); }}></div>
+                </div>
+                <div className="context-menu-item" onClick={() => { setShowMoreMenu(false); showToast('举报已提交'); }}>
+                  <span>举报</span>
+                </div>
+                <div className="context-menu-item" style={{borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '10px', marginTop: '4px'}} onClick={() => { setShowMoreMenu(false); if (typeof window.simulateNetworkDisconnect === 'function') window.simulateNetworkDisconnect(); }}>
+                  <span><LucideIcon name="wifi-off" size={14} /> 模拟网络断连</span>
+                </div>
+                <div className="context-menu-item" onClick={() => { setShowMoreMenu(false); if (typeof window.simulateNetworkPolling === 'function') window.simulateNetworkPolling(); }}>
+                  <span><LucideIcon name="radio" size={14} /> 模拟轮询降级</span>
+                </div>
+                <div className="context-menu-item" onClick={() => { setShowMoreMenu(false); if (typeof window.setNetworkStatus === 'function') window.setNetworkStatus('connected'); }}>
+                  <span>✅ 恢复网络</span>
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* ===== 禁言提示条 ===== */}
+          {isBanned && (
+            <div className="ban-notice" id="banNotice">
+              <div className="ban-icon">⚠️</div>
+              <div className="ban-text">
+                您的账号因发送违规内容已被临时禁言，剩余<span id="banTimeLeft">{Math.floor(banRemainingTime / 60)}分{banRemainingTime % 60 > 0 ? banRemainingTime % 60 + '秒' : ''}</span>
+              </div>
+            </div>
+          )}
+
+          {/* ===== Message List (Scrollable) ===== */}
+          <div className="flex-1 overflow-y-auto py-3 relative" id="message-list" onClick={closeContextMenu}>
+            {sortedMessages.map((msg, i) => renderMessage(msg, i))}
+            <div ref={messagesEndRef}></div>
+          </div>
+
+          {/* ===== Context Menu (Long Press) ===== */}
+          {contextMenu && (
+            <>
+              <div className="overlay-mask" onClick={closeContextMenu} />
+              <div className="fixed menu-scale-in context-menu" style={{left: contextMenu.x, top: contextMenu.y}}>
+                {contextMenu.items.map((item, i) => (
+                  <div
+                    key={i}
+                    className={`context-menu-item ${item.isDanger ? 'is-danger' : ''} ${item.danger ? 'danger' : ''} ${item.disabled ? 'disabled' : ''}`}
+                    onClick={() => { if (!item.disabled) item.action(); }}
+                    title={item.title || ''}
+                  >
+                    <span>{typeof item.icon === 'string' && item.icon.length < 20 ? <LucideIcon name={item.icon} size={16} /> : item.icon}</span>
+                    <span className={item.labelClass || ''}>{item.label}</span>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+
+          {/* ===== Bottom Input Toolbar ===== */}
+          <div className="flex-shrink-0 relative z-50 pb-safe" style={{
+            background: 'rgba(30, 27, 56, 0.95)',
+            borderTop: '1px solid rgba(255,255,255,0.10)',
+            padding: '12px 16px'
+          }}>
+            <div className="flex items-end gap-2">
+              <button
+                className="w-10 h-10 flex items-center justify-center text-white/70 btn-press rounded-xl active:bg-white/10 flex-shrink-0 transition-all hover:bg-white/5"
+                style={{border: '1px solid rgba(255,255,255,0.08)'}}
+                onClick={() => showToast('语音输入')}
+              >
+                <span className="text-lg"><LucideIcon name="mic" size={20} /></span>
+              </button>
+              <div className="flex-1 relative">
+                <input
+                  id="chat-input"
+                  type="text"
+                  value={inputText}
+                  onChange={(e) => setInputText(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && handleSend()}
+                  placeholder={isBanned ? "您已被禁言..." : "输入消息..."}
+                  className="w-full text-white placeholder-white/35 rounded-xl px-4 py-2.5 text-sm outline-none transition-all"
+                  style={{
+                    background: isBanned ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.08)',
+                    border: '1px solid rgba(255,255,255,0.10)',
+                    opacity: isBanned ? 0.5 : 1
+                  }}
+                  disabled={isBanned}
+                  onFocus={(e) => {
+                    if (isBanned) { e.target.blur(); return; }
+                    e.target.style.border = '1px solid rgba(179,158,235,0.4)';
+                    setShowEmojiPanel(false);
+                    setShowMorePanel(false);
+                  }}
+                  onBlur={(e) => {
+                    e.target.style.border = '1px solid rgba(255,255,255,0.10)';
+                  }}
+                />
+              </div>
+              <button
+                className={`w-10 h-10 flex items-center justify-center btn-press rounded-xl flex-shrink-0 transition-all ${showEmojiPanel ? 'bg-white/15 text-white' : 'text-white/70 active:bg-white/10 hover:bg-white/5'}`}
+                style={{border: showEmojiPanel ? '1px solid rgba(179,158,235,0.3)' : '1px solid rgba(255,255,255,0.08)'}}
+                onClick={() => { setShowEmojiPanel(!showEmojiPanel); setShowMorePanel(false); }}
+              >
+                <span className="text-lg">😊</span>
+              </button>
+              <button
+                className={`w-10 h-10 flex items-center justify-center btn-press rounded-xl flex-shrink-0 transition-all ${showMorePanel ? 'bg-white/15 text-white' : 'text-white/70 active:bg-white/10 hover:bg-white/5'}`}
+                style={{border: showMorePanel ? '1px solid rgba(179,158,235,0.3)' : '1px solid rgba(255,255,255,0.08)'}}
+                onClick={() => { setShowMorePanel(!showMorePanel); setShowEmojiPanel(false); }}
+              >
+                <span className="text-lg font-light">＋</span>
+              </button>
+              <button
+                className={`px-4 py-2 rounded-xl text-sm font-medium btn-press flex-shrink-0 transition-all ${inputText.trim() && !isBanned ? 'text-white shadow-lg' : 'text-white/30 cursor-not-allowed'}`}
+                style={inputText.trim() && !isBanned ? {
+                  background: '#B39EEB',
+                  boxShadow: '0 2px 12px rgba(179,158,235,0.3)'
+                } : {
+                  background: 'rgba(255,255,255,0.08)',
+                  border: '1px solid rgba(255,255,255,0.08)',
+                  opacity: isBanned ? 0.5 : 1
+                }}
+                onClick={handleSend}
+                disabled={!inputText.trim() || isBanned}
+              >
+                发送
+              </button>
+            </div>
+          </div>
+
+          {/* ===== Emoji Panel ===== */}
+          {showEmojiPanel && (
+            <>
+              <div className="overlay-mask" onClick={() => setShowEmojiPanel(false)} />
+              <div className="emoji-panel-bg rounded-t-2xl panel-slide-up flex flex-col" style={{
+                background: 'rgba(30, 27, 56, 0.98)',
+                borderTop: '1px solid rgba(179,158,235,0.18)'
+              }}>
+                <div className="flex px-4 pt-3" style={{borderBottom: '1px solid rgba(255,255,255,0.08)'}}>
+                  {[
+                    { key: 'recent', label: '最近使用' },
+                    { key: 'favorite', label: '收藏' },
+                    { key: 'all', label: '全部Emoji' }
+                  ].map(tab => (
+                    <button
+                      key={tab.key}
+                      className={`pb-2 mr-6 text-sm font-medium transition-colors relative ${emojiTab === tab.key ? 'text-[#B39EEB]' : 'text-white/40'}`}
+                      onClick={() => setEmojiTab(tab.key)}
+                    >
+                      {tab.label}
+                      {emojiTab === tab.key && <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#B39EEB] rounded-full"></div>}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex-1 overflow-y-auto p-3">
+                  <div className="grid grid-cols-8 gap-1">
+                    {(emojiTab === 'recent' ? RECENT_EMOJI : emojiTab === 'favorite' ? ['❤️','🔥','🎉','💪','😊','👍'] : EMOJI_LIST).map((emoji, i) => (
+                      <button
+                        key={i}
+                        className="w-10 h-10 flex items-center justify-center text-xl rounded-lg btn-press transition-all hover:bg-white/10 active:bg-white/15"
+                        style={{color: 'white'}}
+                        onClick={() => insertEmoji(emoji)}
+                      >
+                        {emoji}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="h-6" style={{background: 'rgba(30, 27, 56, 0.99)'}}></div>
+              </div>
+            </>
+          )}
+
+          {/* ===== More Panel ===== */}
+          {showMorePanel && (
+            <>
+              <div className="overlay-mask" onClick={() => setShowMorePanel(false)} />
+              <div className="more-panel-bg rounded-t-2xl panel-slide-up" style={{
+                background: 'rgba(30, 27, 56, 0.98)',
+                borderTop: '1px solid rgba(179,158,235,0.18)'
+              }}>
+                <div className="p-5 grid grid-cols-4 gap-y-6 gap-x-2">
+                  {[
+                    { icon: 'camera', label: '图片', action: () => { showToast('选择图片'); setShowMorePanel(false); }},
+                    { icon: 'video', label: '视频', action: () => { openVideoMultiSelect(); setShowMorePanel(false); }},
+                    { icon: 'map-pin', label: '位置', action: () => { showToast('发送位置'); setShowMorePanel(false);}},
+                  { icon: 'gift', label: '礼物', action: () => { window.location.href = 'virtual-gift-panel.html'; setShowMorePanel(false);}},
+                  ].map((item, i) => (
+                    <button key={i} className="flex flex-col items-center gap-1.5 btn-press" onClick={item.action}>
+                      <div className="w-12 h-12 rounded-2xl flex items-center justify-center transition-all hover:scale-105" style={{
+                        background: 'rgba(179,158,235,0.12)', borderRadius: '14px'
+                      }}>
+                        <LucideIcon name={item.icon} size={24} color="#fff" />
+                      </div>
+                      <span className="text-xs text-white/70">{item.label}</span>
+                    </button>
+                  ))}
+                </div>
+                <div className="h-6" style={{background: 'rgba(30, 27, 56, 0.99)'}}></div>
+              </div>
+            </>
+          )}
+
+          {/* ===== Lightbox ===== */}
+          {lightboxImg && (
+            <div className="lightbox-overlay" onClick={() => setLightboxImg(null)}>
+              <img src={lightboxImg} alt="大图预览" />
+            </div>
+          )}
+
+          {/* ===== Toast ===== */}
+          {toast && (
+            <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-black/75 text-white text-sm px-5 py-2.5 rounded-lg z-[9999] shadow-lg" style={{maxWidth: '280px', textAlign: 'center'}}>
+              {toast}
+            </div>
+          )}
+        </div>
+        </>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(
+      <ErrorBoundary>
+        <App />
+      </ErrorBoundary>
+    );
+
+    // 隐藏加载提示
+    hideLoading();
+
+    // ==================== 内容审核调试辅助函数（控制台可用） ====================
+    window.debugTriggerBan = function(minutes) {
+      var evt = new CustomEvent('debugTriggerBan', { detail: minutes || 30 });
+      document.dispatchEvent(evt);
+      console.log('[调试] 已触发禁言 ' + (minutes || 30) + ' 分钟');
+    };
+
+    window.debugTriggerViolation = function() {
+      var evt = new CustomEvent('debugTriggerViolation');
+      document.dispatchEvent(evt);
+      console.log('[调试] 已触发审核不通过');
+    };
+
+    window.debugLiftBan = function() {
+      var evt = new CustomEvent('debugLiftBan');
+      document.dispatchEvent(evt);
+      console.log('[调试] 已解除禁言');
+    };
+
+    console.log('%c内容审核反馈机制已加载', 'color: #FBBF24; font-weight: bold;');
+    console.log('调试命令: window.debugTriggerBan(30) | window.debugTriggerViolation() | window.debugLiftBan()');
+  </script>
+
+  <!-- 视频多选界面 -->
+  <div id="videoMultiSelectPanel" class="video-multi-select-panel" style="display:none;">
+    <div class="vms-overlay" onclick="closeVideoMultiSelect()"></div>
+    <div class="vms-content">
+      <!-- 头部 -->
+      <div class="vms-header">
+        <button class="vms-cancel" onclick="closeVideoMultiSelect()">取消</button>
+        <h3 class="vms-title">选择视频</h3>
+        <button id="vmsModeBtn" class="vms-mode-btn" onclick="toggleMultiSelectMode()">选择</button>
+      </div>
+
+      <!-- 提示信息 -->
+      <div class="vms-tip">最多选择9个视频，总大小不超过200MB</div>
+
+      <!-- 视频网格列表 -->
+      <div class="vms-grid" id="videoGrid">
+        <!-- 动态渲染视频项 -->
+      </div>
+
+      <!-- 底部操作栏 -->
+      <div class="vms-footer" id="vmsFooter" style="display:none;">
+        <div class="vms-info">
+          已选择 <span id="vmsCount">0</span> 个视频（<span id="vmsSize">0</span>MB）
+        </div>
+        <button class="vms-confirm" onclick="confirmVideoSelection()">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 好友验证请求面板 -->
+  <div id="friendVerifyPanel" class="friend-verify-panel" style="display:none;">
+    <div class="verify-overlay" onclick="closeFriendVerify()"></div>
+    <div class="verify-content">
+      <h3 class="verify-title">添加好友</h3>
+
+      <div class="preset-messages">
+        <button class="preset-btn" onclick="selectPreset('你好，想加个好友~')">你好，想加个好友~</button>
+        <button class="preset-btn" onclick="selectPreset('很高兴认识你')">很高兴认识你</button>
+        <button class="preset-btn" onclick="selectPreset('交个朋友吧！')">交个朋友吧！</button>
+      </div>
+
+      <textarea id="verifyMessage" class="verify-input" placeholder="输入验证消息（选填）" maxlength="50" oninput="updateCharCount()"></textarea>
+      <div class="char-count"><span id="charCount">0</span>/50</div>
+
+      <div class="verify-actions">
+        <button class="btn-cancel" onclick="closeFriendVerify()">取消</button>
+        <button id="sendVerifyBtn" class="btn-send" onclick="sendFriendRequest()">发送请求</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- @成员选择弹窗 -->
+  <div id="mentionPopup" class="mention-popup" style="display:none;">
+    <div class="mention-overlay" onclick="closeMentionPopup()"></div>
+    <div class="mention-content">
+      <div class="mention-header">@ 选择成员</div>
+      <input type="text" class="mention-search-input" id="mentionSearchInput" placeholder="搜索成员..." oninput="filterMentionList(this.value)" />
+      <div class="mention-list" id="mentionList">
+        <!-- 动态渲染成员列表 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- 好友验证请求状态管理与交互函数 -->
+  <script>
+    // 好友请求状态管理
+    var friendRequestStatus = 'none'; // none | sent | accepted | rejected | hidden
+
+    // 打开验证面板
+    function openFriendVerify() {
+      if (friendRequestStatus === 'sent') {
+        // 尝试调用React组件内的showToast，如果不可用则使用alert
+        if (typeof window.showToastGlobal === 'function') {
+          window.showToastGlobal('已发送好友请求，请等待对方确认');
+        } else {
+          alert('已发送好友请求，请等待对方确认');
+        }
+        return;
+      }
+      document.getElementById('friendVerifyPanel').style.display = 'flex';
+      document.getElementById('verifyMessage').value = '';
+      updateCharCount();
+    }
+
+    // 关闭验证面板
+    function closeFriendVerify() {
+      document.getElementById('friendVerifyPanel').style.display = 'none';
+    }
+
+    // 选择预设消息
+    function selectPreset(msg) {
+      document.getElementById('verifyMessage').value = msg;
+      updateCharCount();
+    }
+
+    // 更新字数统计
+    function updateCharCount() {
+      var textarea = document.getElementById('verifyMessage');
+      var charCountEl = document.getElementById('charCount');
+      if (textarea && charCountEl) {
+        var len = textarea.value.length;
+        charCountEl.textContent = len;
+        if (len >= 50) {
+          charCountEl.style.color = '#FF3B30';
+        } else {
+          charCountEl.style.color = 'rgba(255,255,255,0.6)';
+        }
+      }
+    }
+
+    // 发送好友请求
+    function sendFriendRequest() {
+      var textarea = document.getElementById('verifyMessage');
+      var msg = (textarea && textarea.value.trim()) ? textarea.value.trim() : '你好，想加个好友~';
+
+      // 更新状态
+      friendRequestStatus = 'sent';
+
+      // 关闭面板
+      closeFriendVerify();
+
+      // 更新按钮状态
+      var btn = document.getElementById('addFriendBtn');
+      if (btn) {
+        btn.textContent = '已发送';
+        btn.classList.add('sent');
+        btn.setAttribute('onclick', '');
+        btn.onclick = null; // 移除点击事件
+      }
+
+      // Toast提示 - 尝试通过多种方式显示
+      if (typeof window.showToastGlobal === 'function') {
+        window.showToastGlobal('已发送好友请求');
+      } else {
+        console.log('已发送好友请求:', msg);
+        // 创建临时toast提示
+        showTemporaryToast('已发送好友请求');
+      }
+
+      console.log('发送好友请求:', msg);
+    }
+
+    // 临时Toast提示（当React的showToast不可用时使用）
+    function showTemporaryToast(message) {
+      var existing = document.getElementById('tempToast');
+      if (existing) existing.remove();
+
+      var toast = document.createElement('div');
+      toast.id = 'tempToast';
+      toast.textContent = message;
+      toast.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,0.75);color:white;padding:12px 24px;border-radius:10px;font-size:14px;z-index:10000;text-align:center;max-width:280px;';
+      document.body.appendChild(toast);
+
+      setTimeout(function() {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.3s ease';
+        setTimeout(function() { toast.remove(); }, 300);
+    }, 2000);
+  }
+
+  // ==================== WebSocket网络状态管理 ====================
+  const NETWORK_STATUS = {
+    CONNECTED: 'connected',
+    DISCONNECTED: 'disconnected',
+    POLLING: 'polling' // HTTP轮询降级
+  };
+
+  let currentNetworkStatus = NETWORK_STATUS.CONNECTED;
+
+  /**
+   * 更新网络状态显示
+   * @param {string} status - 网络状态: 'connected' | 'disconnected' | 'polling'
+   */
+  function setNetworkStatus(status) {
+    currentNetworkStatus = status;
+    var statusBar = document.getElementById('networkStatusBar');
+    var icon = document.getElementById('networkIcon');
+    var text = document.getElementById('networkText');
+    var spinner = document.getElementById('loadingSpinner');
+
+    if (!statusBar) {
+      console.warn('[NetworkStatus] 状态条元素未找到，请检查DOM结构');
+      return;
+    }
+
+    switch (status) {
+      case NETWORK_STATUS.CONNECTED:
+        // 已连接：短暂显示绿色提示然后消失
+        statusBar.className = 'network-status-bar connected';
+        icon.textContent = '✓';
+        text.textContent = '已连接';
+        spinner.style.display = 'none';
+        statusBar.style.display = 'flex';
+
+        // 1.5秒后自动隐藏
+        setTimeout(function() {
+          if (currentNetworkStatus === NETWORK_STATUS.CONNECTED) {
+            statusBar.style.display = 'none';
+          }
+        }, 1500);
+        console.log('[NetworkStatus] 已连接');
+        break;
+
+      case NETWORK_STATUS.DISCONNECTED:
+        // 断连：黄色警告横幅
+        statusBar.className = 'network-status-bar disconnected';
+        icon.textContent = '⚠️';
+        text.textContent = '网络连接中...';
+        spinner.style.display = 'inline-block';
+        statusBar.style.display = 'flex';
+        console.log('[NetworkStatus] 断连中...');
+        break;
+
+      case NETWORK_STATUS.POLLING:
+        // 轮询降级：橙色提示
+        statusBar.className = 'network-status-bar polling';
+        icon.textContent = '⚡';
+        text.textContent = '网络不稳定，消息可能有延迟';
+        spinner.style.display = 'inline-block';
+        statusBar.style.display = 'flex';
+        console.log('[NetworkStatus] 轮询降级模式');
+        break;
+
+      default:
+        console.warn('[NetworkStatus] 未知状态:', status);
+    }
+  }
+
+  /**
+   * 模拟网络断连（用于演示/调试）
+   * 断连5秒后自动恢复
+   */
+  function simulateNetworkDisconnect() {
+    setNetworkStatus(NETWORK_STATUS.DISCONNECTED);
+    console.log('[DEBUG] 模拟网络断连');
+
+    // 5秒后自动恢复（用于演示）
+    setTimeout(function() {
+      setNetworkStatus(NETWORK_STATUS.CONNECTED);
+      console.log('[DEBUG] 模拟网络恢复');
+    }, 5000);
+  }
+
+  /**
+   * 模拟轮询降级模式
+   */
+  function simulateNetworkPolling() {
+    setNetworkStatus(NETWORK_STATUS.POLLING);
+    console.log('[DEBUG] 模拟轮询降级模式');
+  }
+
+  // 全局暴露调试函数，供React组件和菜单调用
+  window.simulateNetworkDisconnect = simulateNetworkDisconnect;
+  window.simulateNetworkPolling = simulateNetworkPolling;
+  window.setNetworkStatus = setNetworkStatus;
+  window.NETWORK_STATUS = NETWORK_STATUS;
+
+  // ==================== 视频多选发送功能 ====================
+
+  // 视频多选状态
+  const MAX_VIDEOS = 9;
+  const MAX_TOTAL_SIZE = 200; // MB
+  let isMultiSelectMode = false;
+  let selectedVideos = [];
+
+  // 模拟视频数据
+  const mockVideos = [
+    { id: 1, name: '视频1.mp4', size: 15, duration: '0:30', thumb: 'video' },
+    { id: 2, name: '视频2.mp4', size: 25, duration: '1:15', thumb: 'film' },
+    { id: 3, name: '视频3.mp4', size: 45, duration: '2:00', thumb: 'video' },
+    { id: 4, name: '视频4.mp4', size: 30, duration: '1:30', thumb: 'video' },
+    { id: 5, name: '视频5.mp4', size: 60, duration: '3:00', thumb: 'film' },
+    { id: 6, name: '视频6.mp4', size: 20, duration: '0:45', thumb: 'video' },
+    { id: 7, name: '视频7.mp4', size: 50, duration: '2:30', thumb: 'film' },
+    { id: 8, name: '视频8.mp4', size: 35, duration: '1:45', thumb: 'video' },
+    { id: 9, name: '视频9.mp4', size: 40, duration: '2:10', thumb: 'video' },
+    { id: 10, name: '视频10.mp4', size: 55, duration: '2:50', thumb: 'film' },
+    { id: 11, name: '视频11.mp4', size: 80, duration: '4:00', thumb: 'film' },
+    { id: 12, name: '视频12.mp4', size: 70, duration: '3:30', thumb: 'video' }
+  ];
+
+  // 打开视频多选界面
+  function openVideoMultiSelect() {
+    document.getElementById('videoMultiSelectPanel').style.display = 'flex';
+    renderVideoGrid();
+  }
+
+  // 关闭
+  function closeVideoMultiSelect() {
+    document.getElementById('videoMultiSelectPanel').style.display = 'none';
+    selectedVideos = [];
+    isMultiSelectMode = false;
+    var btn = document.getElementById('vmsModeBtn');
+    if (btn) {
+      btn.textContent = '选择';
+      btn.classList.remove('active');
+    }
+    updateVMSFooter();
+  }
+
+  // 切换多选模式
+  function toggleMultiSelectMode() {
+    isMultiSelectMode = !isMultiSelectMode;
+    var btn = document.getElementById('vmsModeBtn');
+    btn.textContent = isMultiSelectMode ? '取消' : '选择';
+    btn.classList.toggle('active', isMultiSelectMode);
+
+    if (!isMultiSelectMode) {
+      selectedVideos = [];
+      updateVMSFooter();
+      renderVideoGrid();
+    } else {
+      renderVideoGrid(); // 刷新以显示复选框
+    }
+  }
+
+  // 渲染视频网格
+  function renderVideoGrid() {
+    var grid = document.getElementById('videoGrid');
+    if (!grid) return;
+
+    grid.innerHTML = mockVideos.map(function(video) {
+      var isSelected = selectedVideos.some(function(v) { return v.id === video.id; });
+      var isDisabled = !isSelected &&
+                      (selectedVideos.length >= MAX_VIDEOS ||
+                       (getTotalSize() + video.size) > MAX_TOTAL_SIZE);
+
+      return '<div class="vms-item ' + (isSelected ? 'selected' : '') + ' ' + (isDisabled ? 'disabled' : '') + '" ' +
+             'data-id="' + video.id + '" ' +
+             'onclick="' + (isDisabled ? '' : 'toggleVideoSelection(' + video.id + ')') + '">' +
+        '<div class="vms-thumb"><i data-lucide="' + video.thumb + '" style="width:32px;height:32px"></i></div>' +
+        '<div class="vms-info">' +
+          '<div class="vms-name">' + video.name + '</div>' +
+          '<div class="vms-meta">' + video.duration + ' · ' + video.size + 'MB</div>' +
+        '</div>' +
+        (isMultiSelectMode ? '<div class="vms-check ' + (isSelected ? 'checked' : '') + '">' + (isSelected ? '&#10003;' : '') + '</div>' : '') +
+      '</div>';
+    }).join('');
+    if (typeof lucide !== 'undefined') { lucide.createIcons(); }
+  }
+
+  // 切换选中状态
+  function toggleVideoSelection(videoId) {
+    if (!isMultiSelectMode) return;
+
+    var video = mockVideos.find(function(v) { return v.id === videoId; });
+    if (!video) return;
+
+    var index = selectedVideos.findIndex(function(v) { return v.id === videoId; });
+
+    if (index > -1) {
+      // 取消选择
+      selectedVideos.splice(index, 1);
+    } else {
+      // 检查限制
+      if (selectedVideos.length >= MAX_VIDEOS) {
+        showVMSToast('已达到最大选择数量');
+        return;
+      }
+      if (getTotalSize() + video.size > MAX_TOTAL_SIZE) {
+        showVMSToast('视频总大小超出限制，请减少选择');
+        return;
+      }
+      // 添加选择
+      selectedVideos.push(video);
+    }
+
+    updateVMSFooter();
+    renderVideoGrid();
+  }
+
+  // 计算已选总大小
+  function getTotalSize() {
+    return selectedVideos.reduce(function(sum, v) { return sum + v.size; }, 0);
+  }
+
+  // 更新底部栏
+  function updateVMSFooter() {
+    var footer = document.getElementById('vmsFooter');
+    if (!footer) return;
+
+    if (selectedVideos.length > 0) {
+      footer.style.display = 'flex';
+      document.getElementById('vmsCount').textContent = selectedVideos.length;
+      document.getElementById('vmsSize').textContent = getTotalSize();
+    } else {
+      footer.style.display = 'none';
+    }
+  }
+
+  // 确认选择并显示上传进度
+  function confirmVideoSelection() {
+    closeVideoMultiSelect();
+    showUploadProgress(selectedVideos);
+  }
+
+  // 显示上传进度界面
+  function showUploadProgress(videos) {
+    var progressHtml = '<div id="uploadProgressPanel" class="video-multi-select-panel" style="display:flex;">' +
+      '<div class="vms-content">' +
+        '<div class="vms-header">' +
+          '<button class="vms-cancel" onclick="document.getElementById(\'uploadProgressPanel\').remove()">关闭</button>' +
+          '<h3 class="vms-title">正在上传</h3>' +
+          '<div></div>' +
+        '</div>' +
+        '<div class="upload-list">';
+
+    videos.forEach(function(video) {
+      progressHtml +=
+        '<div class="upload-item" data-video-id="' + video.id + '">' +
+          '<div class="upload-info">' +
+            '<span><i data-lucide="' + video.thumb + '" style="width:16px;height:16px"></i></span>' +
+            '<span>' + video.name + '</span>' +
+          '</div>' +
+          '<div class="progress-bar">' +
+            '<div class="progress-fill" id="progress' + video.id + '" style="width:0%"></div>' +
+          '</div>' +
+          '<div class="progress-text" id="progressText' + video.id + '">0%</div>' +
+          '<button class="upload-cancel" onclick="cancelUpload(' + video.id + ')">取消</button>' +
+        '</div>';
+    });
+
+    progressHtml += '</div></div></div>';
+
+    document.body.insertAdjacentHTML('beforeend', progressHtml);
+
+    // 模拟上传进度
+    videos.forEach(function(video, index) {
+      simulateUploadProgress(video.id, index * 500); // 错开启动时间
+    });
+  }
+
+  // 模拟上传进度
+  function simulateUploadProgress(videoId, delay) {
+    setTimeout(function() {
+      var progress = 0;
+      var interval = setInterval(function() {
+        progress += Math.random() * 15 + 5; // 随机增加5-20%
+        if (progress >= 100) {
+          progress = 100;
+          clearInterval(interval);
+
+          var item = document.querySelector('[data-video-id="' + videoId + '"]');
+          if (item) {
+            var textEl = document.getElementById('progressText' + videoId);
+            if (textEl) textEl.textContent = '✓ 完成';
+            var cancelBtn = item.querySelector('.upload-cancel');
+            if (cancelBtn) cancelBtn.style.display = 'none';
+          }
+
+          var videoName = mockVideos.find(function(v) { return v.id === videoId; });
+          showVMSToast('"' + (videoName ? videoName.name : '视频') + '" 上传完成');
+        }
+
+        var fill = document.getElementById('progress' + videoId);
+        var text = document.getElementById('progressText' + videoId);
+        if (fill && text) {
+          fill.style.width = Math.min(progress, 100) + '%';
+          text.textContent = Math.min(Math.round(progress), 100) + '%';
+        }
+      }, 300);
+    }, delay);
+  }
+
+  // 取消上传
+  function cancelUpload(videoId) {
+    var item = document.querySelector('[data-video-id="' + videoId + '"]');
+    if (item) {
+      item.style.opacity = '0.5';
+      item.style.pointerEvents = 'none';
+      var fill = item.querySelector('.progress-fill');
+      if (fill) fill.style.background = '#666';
+      showVMSToast('已取消上传');
+    }
+  }
+
+  // Toast提示（视频多选用）
+  function showVMSToast(msg) {
+    // 尝试调用React的showToast
+    if (typeof window._showToastGlobal === 'function') {
+      window._showToastGlobal(msg);
+    } else {
+      console.log('[视频多选] ' + msg);
+    }
+  }
+
+  // 全局暴露函数供React组件调用
+  window.openVideoMultiSelect = openVideoMultiSelect;
+  window.closeVideoMultiSelect = closeVideoMultiSelect;
+  window.toggleMultiSelectMode = toggleMultiSelectMode;
+  window.toggleVideoSelection = toggleVideoSelection;
+  window.confirmVideoSelection = confirmVideoSelection;
+  window.cancelUpload = cancelUpload;
+
+  console.log('%c视频多选发送功能已加载', 'color: #B39EEB; font-weight: bold;');
+
+  window.addEventListener('load', function() {
+    setTimeout(function() {
+      setNetworkStatus(NETWORK_STATUS.CONNECTED);
+    }, 2000);
+  });
+
+  // ==================== @成员提及功能 ====================
+  const groupMembers = [
+    { id: 1, nickname: '林小鹿', avatar: '🦌', role: 'owner' },
+    { id: 2, nickname: '韩宇轩', avatar: '😎', role: 'admin' },
+    { id: 3, nickname: '苏晴', avatar: '☀️', role: 'member' },
+    { id: 4, nickname: '顾北辰', avatar: '🌙', role: 'member' },
+    { id: 5, nickname: '夏浅浅', avatar: '🌸', role: 'member' },
+    { id: 6, nickname: '赵星辰', avatar: '⭐', role: 'member' },
+    { id: 7, nickname: '周子墨', avatar: '📚', role: 'member' },
+    { id: 8, nickname: '许安然', avatar: '🍃', role: 'member' }
+  ];
+
+  const ROLE_LABELS = {
+    owner: '群主',
+    admin: '管理员',
+    member: ''
+  };
+
+  const ROLE_COLORS = {
+    owner: '#F59E0B',
+    admin: '#3B82F6',
+    member: 'rgba(255,255,255,0.5)'
+  };
+
+  let mentionTriggerPos = -1; // @符号在输入框中的位置
+
+  // 显示@成员选择弹窗
+  function showMentionPopup() {
+    var convType = window.conversationType || conversationType;
+    if (convType !== 'group') return;
+
+    var popup = document.getElementById('mentionPopup');
+    if (!popup) return;
+
+    // 清空搜索框
+    var searchInput = document.getElementById('mentionSearchInput');
+    if (searchInput) searchInput.value = '';
+
+    renderMentionList();
+    popup.style.display = 'flex';
+
+    // 自动聚焦搜索框
+    setTimeout(function() {
+      if (searchInput) searchInput.focus();
+    }, 100);
+  }
+
+  // 关闭弹窗
+  function closeMentionPopup() {
+    var popup = document.getElementById('mentionPopup');
+    if (popup) popup.style.display = 'none';
+    mentionTriggerPos = -1;
+  }
+
+  // 渲染成员列表
+  function renderMentionList(filter) {
+    var list = document.getElementById('mentionList');
+    if (!list) return;
+
+    filter = filter || '';
+    var filtered = groupMembers.filter(function(m) {
+      return m.nickname.toLowerCase().includes(filter.toLowerCase());
+    });
+
+    list.innerHTML = filtered.map(function(member) {
+      var roleHtml = ROLE_LABELS[member.role]
+        ? '<div class="mention-role" style="color:' + ROLE_COLORS[member.role] + '">' + ROLE_LABELS[member.role] + '</div>'
+        : '';
+      return '<div class="mention-item" onclick="selectMember(' + member.id + ', \'' + member.nickname + '\')">' +
+        '<div class="mention-avatar">' + member.avatar + '</div>' +
+        '<div class="mention-member-info">' +
+          '<div class="mention-nickname">' + member.nickname + '</div>' +
+          roleHtml +
+        '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  // 过滤成员列表（搜索框输入时调用）
+  function filterMentionList(keyword) {
+    renderMentionList(keyword);
+  }
+
+  // 选择成员 - 将@替换为@昵称并插入到输入框
+  function selectMember(id, nickname) {
+    var inputEl = document.getElementById('chat-input');
+    if (!inputEl || mentionTriggerPos === -1) return;
+
+    var currentValue = inputEl.value;
+    var newValue = currentValue.substring(0, mentionTriggerPos) + '@' + nickname + ' ' + currentValue.substring(mentionTriggerPos + 1);
+
+    // 通过React的setter更新状态（触发React重新渲染）
+    var nativeInputValueSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+    nativeInputValueSetter.call(inputEl, newValue);
+    inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+
+    inputEl.focus();
+
+    // 设置光标到插入内容后面
+    var newPos = mentionTriggerPos + nickname.length + 2;
+    try {
+      inputEl.setSelectionRange(newPos, newPos);
+    } catch(e) {}
+
+    closeMentionPopup();
+  }
+
+  // 解析消息中的@提及，返回带高亮标签的HTML字符串
+  function parseMentions(text) {
+    if (!text) return text;
+    var mentionRegex = /@(\S+)/g;
+    return text.replace(mentionRegex, '<span class="mention-highlight" onclick="handleMentionClick(\'$1\')">$&</span>');
+  }
+
+  // 点击@提及昵称时的回调
+  function handleMentionClick(nickname) {
+    console.log('[Mention] 被点击的成员:', nickname);
+    // 可扩展：跳转到该成员资料页或显示Toast
+    if (typeof window.showToastGlobal === 'function') {
+      window.showToastGlobal('查看 @' + nickname + ' 的资料');
+    } else {
+      showTemporaryToast('查看 @' + nickname + ' 的资料');
+    }
+  }
+
+  // 监听输入框@符号输入（在DOM层面监听，配合React的onChange使用）
+  function setupMentionListener() {
+    var inputEl = document.getElementById('chat-input');
+    if (!inputEl) {
+      // 延迟重试，等待React渲染完成
+      setTimeout(setupMentionListener, 500);
+      return;
+    }
+
+    // 使用input事件监听（与React的onChange兼容）
+    inputEl.addEventListener('input', function(e) {
+      var value = e.target.value;
+      var pos = e.target.selectionStart;
+
+      // 检测是否输入了@符号（且前面没有文字或是空格后的@）
+      if (value[pos - 1] === '@') {
+        // 确保不是已经在@某人的过程中重复触发
+        // 检查当前@是否是独立的（前面是空格、开头，或者紧跟在已有文本后）
+        var charBeforeAt = pos >= 2 ? value[pos - 2] : '';
+        if (charBeforeAt === '' || charBeforeAt === ' ' || charBeforeAt === '\n') {
+          mentionTriggerPos = pos - 1;
+          showMentionPopup();
+        }
+      }
+    });
+
+    // ESC键关闭弹窗
+    inputEl.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape') {
+        closeMentionPopup();
+      }
+    });
+  }
+
+  // 页面加载完成后初始化@功能
+  window.addEventListener('DOMContentLoaded', function() {
+    setTimeout(setupMentionListener, 800);
+  });
+
+  // 全局暴露函数供HTML onclick使用
+  window.closeMentionPopup = closeMentionPopup;
+  window.selectMember = selectMember;
+  window.filterMentionList = filterMentionList;
+  window.handleMentionClick = handleMentionClick;
+  window.parseMentions = parseMentions;
+
+  console.log('%c@成员提及功能已加载', 'color: #B39EEB; font-weight: bold;');
+  </script>
+</body>
+</html>

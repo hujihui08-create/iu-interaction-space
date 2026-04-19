@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>条件匹配结果页</title>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://unpkg.com/framer-motion@10.16.4/dist/framer-motion.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: #1E1B38;
+      overflow: hidden;
+    }
+    #root {
+      width: 100vw;
+      height: 100vh;
+    }
+    /* 隐藏滚动条 */
+    .hide-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .hide-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* 多行文本截断 */
+    .line-clamp-2 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .note-success-toast {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 9999;
+      padding: 24px 32px;
+      border-radius: 12pt;
+      background: linear-gradient(135deg, #B39EEB, #F1A7C5);
+      box-shadow: 0 8px 32px rgba(179,158,235,0.4);
+      text-align: center;
+      min-width: 260px;
+    }
+    .note-success-toast p {
+      margin: 0 0 12px;
+      font-size: 16px;
+      font-weight: 600;
+      color: white;
+    }
+    .note-success-toast a {
+      color: white;
+      text-decoration: underline;
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    /* 通用 Toast 提示 */
+    .toast {
+      position: fixed; top: 50%; left: 50%;
+      transform: translate(-50%, -50%) scale(0.8);
+      background: rgba(26, 26, 46, 0.85); color: #fff;
+      padding: 14px 28px; border-radius: 12px; font-size: 15px;
+      z-index: 10000; opacity: 0; visibility: hidden;
+      transition: all 0.3s ease; backdrop-filter: blur(8px);
+    }
+    .toast.show { opacity: 1; visibility: visible; transform: translate(-50%, -50%) scale(1); }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+    const { motion, AnimatePresence } = window.Motion || {};
+
+    // ============ 头像工具函数 ============
+    function getAvatarUrl(userId) {
+      if (!userId) return './assets/local-images/pravatar-68.jpg';
+      const hash = userId.split('').reduce((acc, char) => ((acc << 5) - acc) + char.charCodeAt(0), 0);
+      const imgId = (Math.abs(hash) % 70) + 1;
+      return `./assets/local-images/pravatar-${imgId}.jpg`;
+    }
+
+    // ============ 图标组件 ============
+    const ChevronLeft = ({ size = 24, className = "" }) => (
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className={className}
+      >
+        <path d="m15 18-6-6 6-6" />
+      </svg>
+    );
+
+    const Home = ({ size = 24, className = "" }) => (
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className={className}
+      >
+        <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+        <polyline points="9 22 9 12 15 12 15 22" />
+      </svg>
+    );
+
+    const Search = ({ size = 24, className = "" }) => (
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className={className}
+      >
+        <circle cx="11" cy="11" r="8" />
+        <path d="m21 21-4.3-4.3" />
+      </svg>
+    );
+
+    const MessageSquare = ({ size = 24, className = "" }) => (
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className={className}
+      >
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+      </svg>
+    );
+
+    // ============ 动画配置常量 ============
+    const SPRING_STANDARD = { type: "spring", stiffness: 300, damping: 25 };
+
+    // ============ 默认用户数据 ============
+    const defaultMatchedUsers = [
+      {
+        id: "1",
+        avatar: getAvatarUrl("cm_user1"),
+        username: "星辰大海",
+        isOnline: true,
+        matchPercent: 89,
+        bio: "喜欢旅行和摄影，用镜头记录世界的美好",
+        tags: ["旅行", "摄影", "ENFP"],
+      },
+      {
+        id: "2",
+        avatar: getAvatarUrl("cm_user2"),
+        username: "咖啡时光",
+        isOnline: true,
+        matchPercent: 76,
+        bio: "咖啡店老板，每天与香气为伴",
+        tags: ["咖啡", "美食", "创业"],
+      },
+      {
+        id: "3",
+        avatar: getAvatarUrl("cm_user3"),
+        username: "书虫小明",
+        isOnline: false,
+        matchPercent: 82,
+        bio: "每周读一本书，在文字中寻找宁静",
+        tags: ["阅读", "文学", "安静"],
+      },
+      {
+        id: "4",
+        avatar: getAvatarUrl("cm_user4"),
+        username: "运动达人",
+        isOnline: true,
+        matchPercent: 71,
+        bio: "健身房常客，享受汗水带来的快乐",
+        tags: ["健身", "跑步", "健康"],
+      },
+      {
+        id: "5",
+        avatar: getAvatarUrl("cm_user5"),
+        username: "音乐爱好者",
+        isOnline: false,
+        matchPercent: 85,
+        bio: "会弹吉他，用音乐表达内心的情感",
+        tags: ["音乐", "吉他", "创作"],
+      },
+    ];
+
+    // ============ UserCard 组件 ============
+    const UserCard = ({
+      id,
+      avatar,
+      username,
+      isOnline = false,
+      matchPercent,
+      bio,
+      tags,
+      onCardClick,
+      onMessageClick,
+      delay = 0,
+    }) => {
+      const handleCardClick = () => {
+        onCardClick?.(id);
+      };
+
+      const handleMessageClick = (e) => {
+        e.stopPropagation();
+        onMessageClick?.(id);
+      };
+
+      const getMatchGradient = (percent) => {
+        if (percent >= 80) return "from-[#22D59C] to-[#A3D9E8]";
+        if (percent >= 60) return "from-[#B39EEB] to-[#A3D9E8]";
+        if (percent >= 40) return "from-[#F1A7C5] to-[#B39EEB]";
+        return "from-[#FDE0A6] to-[#F1A7C5]";
+      };
+
+      const getMatchTextColor = (percent) => {
+        if (percent >= 80) return "text-[#22D59C]";
+        if (percent >= 60) return "text-[#B39EEB]";
+        if (percent >= 40) return "text-[#F1A7C5]";
+        return "text-[#FDE0A6]";
+      };
+
+      return (
+        <motion.div
+          className="relative rounded-[28px] p-5 border border-white/[0.08] cursor-pointer overflow-hidden"
+          style={{
+            background: "linear-gradient(135deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0.01) 100%)",
+            backdropFilter: "blur(20px)",
+          }}
+          initial={{ opacity: 0, y: 30 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay, ...SPRING_STANDARD }}
+          whileHover={{ scale: 1.02, y: -4 }}
+          whileTap={{ scale: 0.95 }}
+          onClick={handleCardClick}
+        >
+          {/* 顶部装饰线 */}
+          <div className="absolute top-0 left-6 right-6 h-px bg-gradient-to-r from-transparent via-white/10 to-transparent" />
+
+          {/* 头部区域：头像 + 用户名 + 匹配度 */}
+          <div className="flex items-start gap-4 mb-4">
+            {/* 头像区域 */}
+            <div className="relative shrink-0">
+              {/* 头像光晕效果 */}
+              <motion.div
+                className="absolute inset-0 rounded-full bg-gradient-to-br from-[#B39EEB] to-[#F1A7C5] blur-lg opacity-30"
+                animate={{ scale: [1, 1.15, 1] }}
+                transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
+              />
+              
+              {/* 头像容器 */}
+              <div className="relative w-16 h-16 rounded-full p-[2px] bg-gradient-to-br from-[#B39EEB] to-[#F1A7C5]">
+                <img
+                  src={avatar}
+                  alt={username}
+                  className="w-full h-full rounded-full object-cover border-2 border-[#1E1B38]"
+                />
+              </div>
+
+              {/* 在线状态指示器 */}
+              {isOnline && (
+                <motion.div
+                  className="absolute -bottom-0.5 -right-0.5 w-4 h-4 bg-[#22D59C] rounded-full border-2 border-[#1E1B38]"
+                  initial={{ scale: 0 }}
+                  animate={{ scale: 1 }}
+                  transition={{ delay: delay + 0.2, type: "spring", stiffness: 500, damping: 25 }}
+                >
+                  {/* 呼吸效果 */}
+                  <motion.div
+                    className="absolute inset-0 bg-[#22D59C] rounded-full"
+                    animate={{ scale: [1, 1.5, 1], opacity: [0.6, 0, 0.6] }}
+                    transition={{ duration: 2, repeat: Infinity }}
+                  />
+                </motion.div>
+              )}
+            </div>
+
+            {/* 用户信息区域 */}
+            <div className="flex-1 min-w-0">
+              {/* 用户名 */}
+              <h3 className="text-base font-bold text-white mb-1 truncate">{username}</h3>
+              
+              {/* 匹配度 */}
+              <div className="flex items-center gap-2">
+                <span className={`text-xs font-bold ${getMatchTextColor(matchPercent)}`}>
+                  {matchPercent}% 匹配
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* 匹配度进度条 */}
+          <div className="mb-4">
+            <div className="h-1.5 w-full rounded-full bg-white/[0.08] overflow-hidden">
+              <motion.div
+                className={`h-full rounded-full bg-gradient-to-r ${getMatchGradient(matchPercent)}`}
+                initial={{ width: 0 }}
+                animate={{ width: `${matchPercent}%` }}
+                transition={{ delay: delay + 0.1, duration: 0.8, ease: "easeOut" }}
+              />
+            </div>
+          </div>
+
+          {/* 个人简介 */}
+          <p className="text-sm text-white/60 mb-4 line-clamp-2 leading-relaxed">
+            {bio}
+          </p>
+
+          {/* 标签列表 */}
+          <div className="flex flex-wrap gap-2 mb-4">
+            {tags.slice(0, 3).map((tag, index) => (
+              <motion.span
+                key={index}
+                className="px-3 py-1 rounded-full text-[11px] font-medium bg-white/[0.04] border border-white/[0.06] text-white/70"
+                initial={{ opacity: 0, scale: 0.8 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: delay + 0.2 + index * 0.05, ...SPRING_STANDARD }}
+              >
+                {tag}
+              </motion.span>
+            ))}
+            {tags.length > 3 && (
+              <span className="px-3 py-1 rounded-full text-[11px] font-medium text-white/40">
+                +{tags.length - 3}
+              </span>
+            )}
+          </div>
+
+          {/* 传纸条按钮 */}
+          <motion.button
+            className="w-full py-3 rounded-full flex items-center justify-center gap-2 text-sm font-semibold text-white"
+            style={{
+              background: "linear-gradient(135deg, rgba(179,158,235,0.2) 0%, rgba(241,167,197,0.2) 100%)",
+              border: "1px solid rgba(255,255,255,0.1)",
+            }}
+            whileHover={{ 
+              scale: 1.02,
+              background: "linear-gradient(135deg, rgba(179,158,235,0.3) 0%, rgba(241,167,197,0.3) 100%)",
+            }}
+            whileTap={{ scale: 0.95 }}
+            onClick={handleMessageClick}
+          >
+            <MessageSquare size={16} className="text-[#B39EEB]" />
+            <span>传纸条</span>
+          </motion.button>
+        </motion.div>
+      );
+    };
+
+    // ============ 主页面组件 ============
+    const ConditionMatchResultPage = () => {
+      const [searchQuery, setSearchQuery] = useState("");
+      const [noteToast, setNoteToast] = useState(null);
+
+      // 根据搜索词过滤用户
+      const filteredUsers = defaultMatchedUsers.filter(
+        (user) =>
+          user.username.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          user.bio.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          user.tags.some((tag) =>
+            tag.toLowerCase().includes(searchQuery.toLowerCase())
+          )
+      );
+
+      // 处理返回按钮点击 - 返回到"我的"页面
+      const handleBackClick = () => {
+        window.location.href = "encounter-user-profile-preview.html";
+      };
+
+      // 处理首页快捷图标点击
+      const handleHomeClick = () => {
+        window.location.href = "home-preview.html";
+      };
+
+      // 处理用户卡片点击 - 跳转个人资料页
+      const handleUserCardClick = (userId) => {
+        alert(`跳转到用户 ${userId} 的个人资料页`);
+      };
+
+      // 处理传纸条按钮点击 - 跳转到统一发送页面
+      const handleMessageClick = (userId) => {
+        const user = filteredUsers.find(u => u.id === userId);
+        if (user) {
+          window.location.href = `note-paper-preview.html?from=match&type=condition&targetUserId=${user.id}&targetName=${encodeURIComponent(user.username)}`;
+        }
+      };
+
+      return (
+        <motion.div
+          className="relative w-full min-h-screen bg-[#1E1B38] text-white flex flex-col overflow-hidden"
+          initial={{ x: "100%" }}
+          animate={{ x: 0 }}
+          transition={{ duration: 0.35, ease: "easeOut" }}
+        >
+          {/* ========== 全局背景 ========== */}
+          <div className="fixed inset-0 bg-gradient-to-br from-[#1C1936] via-[#2B2455] to-[#16142E] pointer-events-none z-0" />
+
+          {/* 装饰光晕 */}
+          <div className="fixed inset-0 overflow-hidden pointer-events-none z-0">
+            <div className="absolute -top-32 -right-32 w-[500px] h-[500px] bg-[#B39EEB]/10 rounded-full blur-[120px]" />
+            <div className="absolute top-1/3 -left-40 w-[400px] h-[400px] bg-[#F1A7C5]/10 rounded-full blur-[140px]" />
+            <div className="absolute -bottom-40 right-0 w-96 h-96 bg-[#A3D9E8]/15 rounded-full blur-[100px]" />
+          </div>
+
+          {/* ========== 主内容区域 ========== */}
+          <main className="relative z-10 flex-1 flex flex-col overflow-hidden">
+            {/* 顶部导航栏 */}
+            <motion.header
+              className="flex items-center gap-3 px-4 pt-12 pb-4"
+              initial={{ opacity: 0, y: -20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.1, duration: 0.3 }}
+            >
+              {/* 返回按钮 */}
+              <motion.button
+                className="w-10 h-10 rounded-full flex items-center justify-center bg-white/[0.04] border border-white/[0.08]"
+                whileHover={{ scale: 1.05, backgroundColor: "rgba(255,255,255,0.08)" }}
+                whileTap={{ scale: 0.95 }}
+                onClick={handleBackClick}
+              >
+                <ChevronLeft size={24} className="text-white/80" />
+              </motion.button>
+
+              {/* 首页快捷图标 */}
+              <motion.button
+                className="w-10 h-10 rounded-full flex items-center justify-center bg-white/[0.04] border border-white/[0.08]"
+                whileHover={{ scale: 1.05, backgroundColor: "rgba(255,255,255,0.08)" }}
+                whileTap={{ scale: 0.95 }}
+                onClick={handleHomeClick}
+              >
+                <Home size={20} className="text-white/80" />
+              </motion.button>
+
+              {/* 页面标题 */}
+              <h1 className="text-lg font-bold text-white flex-1 text-center pr-20">
+                匹配结果
+              </h1>
+            </motion.header>
+
+            {/* 可滚动内容 */}
+            <div className="flex-1 overflow-y-auto px-4 pb-6 hide-scrollbar">
+              {/* 搜索框 */}
+              <motion.div
+                className="mb-5"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.15, duration: 0.35 }}
+              >
+                <div className="relative">
+                  <div className="absolute left-4 top-1/2 -translate-y-1/2">
+                    <Search size={18} className="text-white/40" />
+                  </div>
+                  <input
+                    type="text"
+                    placeholder="在结果中搜索..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-full h-12 pl-11 pr-4 rounded-2xl bg-white/[0.04] border border-white/[0.08] text-sm text-white placeholder:text-white/40 focus:outline-none focus:border-[#B39EEB]/50 transition-colors"
+                  />
+                </div>
+              </motion.div>
+
+              {/* 匹配人数提示 */}
+              <motion.div
+                className="mb-5"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.2, duration: 0.35 }}
+              >
+                <p className="text-sm text-white/60">
+                  为您找到
+                  <span className="text-[#B39EEB] font-bold mx-1">
+                    {filteredUsers.length}
+                  </span>
+                  位灵魂契合的搭友
+                </p>
+              </motion.div>
+
+              {/* 用户卡片列表 */}
+              <div className="flex flex-col gap-4">
+                {filteredUsers.map((user, index) => (
+                  <UserCard
+                    key={user.id}
+                    id={user.id}
+                    avatar={user.avatar}
+                    username={user.username}
+                    isOnline={user.isOnline}
+                    matchPercent={user.matchPercent}
+                    bio={user.bio}
+                    tags={user.tags}
+                    onCardClick={handleUserCardClick}
+                    onMessageClick={handleMessageClick}
+                    delay={0.25 + index * 0.1}
+                  />
+                ))}
+              </div>
+
+              {/* 无搜索结果提示 */}
+              {filteredUsers.length === 0 && (
+                <motion.div
+                  className="flex flex-col items-center justify-center py-16"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ delay: 0.3 }}
+                >
+                  <div className="w-20 h-20 rounded-full bg-white/[0.04] flex items-center justify-center mb-4">
+                    <Search size={32} className="text-white/30" />
+                  </div>
+                  <p className="text-white/50 text-sm">未找到匹配的搭友</p>
+                  <p className="text-white/30 text-xs mt-2">试试其他关键词</p>
+                </motion.div>
+              )}
+            </div>
+          </main>
+
+          {noteToast && (
+            <motion.div
+              className="note-success-toast"
+              initial={{ opacity: 0, scale: 0.9, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: -10 }}
+              transition={{ duration: 0.2 }}
+            >
+              <p>✉️ 传纸条发送成功！</p>
+              <a href="note-paper-preview.html?from=match&type=condition">继续传纸条 →</a>
+            </motion.div>
+          )}
+        </motion.div>
+      );
+    };
+
+    // 渲染应用
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<ConditionMatchResultPage />);
+  </script>
+
+    <div id="toast" class="toast"></div>
+</body>
+</html>

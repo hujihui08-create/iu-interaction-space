@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>收货地址 - SoulStar</title>
+<style>
+:root {
+  --purple: #B39EEB; --pink: #F1A7C5;
+  --gradient: linear-gradient(135deg, var(--purple), var(--pink));
+  --bg: #0f0e17; --card-bg: rgba(255, 255, 255, 0.08); --card-border: rgba(255, 255, 255, 0.12);
+  --text-primary: #ffffff; --text-secondary: rgba(255, 255, 255, 0.7); --text-hint: rgba(255, 255, 255, 0.5);
+  --radius: 16px; --radius-sm: 10px;
+  --safe-bottom: env(safe-area-inset-bottom, 20px);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: var(--bg); color: var(--text-primary);
+  min-height: 100vh; padding-bottom: var(--safe-bottom);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.header {
+  display: flex; align-items: center;
+  padding: 12px 16px; padding-top: calc(12px + env(safe-area-inset-top, 20px));
+  background: rgba(15, 14, 23, 0.95); position: sticky; top: 0; z-index: 100;
+}
+.header-back {
+  width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;
+  color: var(--text-primary); font-size: 20px; border: none; background: transparent;
+  border-radius: 50%; cursor: pointer; transition: transform 0.2s;
+}
+.header-back:active { transform: scale(0.9); }
+.header-title {
+  flex: 1; text-align: center; font-size: 17px; font-weight: 600;
+  background: var(--gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+}
+.header-add {
+  width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;
+  color: var(--text-primary); font-size: 22px; border: none; background: transparent;
+  cursor: pointer; transition: transform 0.2s;
+}
+.header-add:active { transform: scale(0.9) rotate(90deg); }
+
+.content { padding: 16px; padding-bottom: calc(80px + var(--safe-bottom)); }
+
+.limit-bar {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 0 4px 16px; font-size: 13px; color: var(--text-hint);
+}
+.limit-count { color: var(--purple); font-weight: 600; }
+
+.address-card {
+  background: var(--card-bg); border-radius: var(--radius);
+  border: 1px solid var(--card-border); padding: 16px;
+  margin-bottom: 12px; transition: transform 0.2s;
+  position: relative; overflow: hidden;
+  opacity: 0; transform: translateY(20px);
+}
+.address-card.visible { opacity: 1; transform: translateY(0); }
+
+.address-card.is-default { border-color: var(--purple); }
+.address-card.is-default::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0;
+  height: 3px; background: var(--gradient);
+}
+
+.addr-header { display: flex; align-items: flex-start; margin-bottom: 12px; }
+.addr-name { font-size: 16px; font-weight: 600; }
+.addr-phone { font-size: 13px; color: var(--text-secondary); margin-left: 12px; }
+.addr-default-tag {
+  margin-left: auto; padding: 3px 10px; border-radius: 12px;
+  background: rgba(179, 158, 235, 0.2); color: var(--purple);
+  font-size: 11px;
+}
+
+.addr-detail {
+  font-size: 14px; color: var(--text-secondary); line-height: 1.6;
+  padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.06);
+}
+
+.addr-actions {
+  display: flex; gap: 8px; margin-top: 12px;
+}
+.addr-btn {
+  flex: 1; padding: 8px; border-radius: var(--radius-sm); border: none;
+  font-size: 12px; cursor: pointer; transition: all 0.2s;
+}
+.addr-btn:active { transform: scale(0.95); }
+.addr-btn.edit { background: var(--card-bg); color: var(--text-secondary); }
+.addr-btn.delete { background: rgba(239, 68, 68, 0.15); color: #EF4444; }
+.addr-btn.default { background: var(--gradient); color: #fff; }
+
+/* 弹窗 */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+  display: none; align-items: flex-end; z-index: 1000;
+}
+.modal-overlay.active { display: flex; }
+.modal {
+  background: #1e1c2e; border-radius: var(--radius) var(--radius) 0 0;
+  padding: 24px 20px; width: 100%; max-width: 500px; margin: 0 auto;
+  animation: slideUp 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  max-height: 90vh; overflow-y: auto;
+}
+@keyframes slideUp {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+.modal-title {
+  font-size: 17px; font-weight: 600; margin-bottom: 20px; text-align: center;
+  background: var(--gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+}
+
+.form-group { margin-bottom: 16px; }
+.form-label { font-size: 13px; color: var(--text-secondary); margin-bottom: 6px; display: block; }
+.form-input {
+  width: 100%; padding: 12px 14px; border-radius: var(--radius-sm);
+  border: 1px solid var(--card-border); background: var(--card-bg);
+  color: var(--text-primary); font-size: 15px; outline: none;
+  transition: border-color 0.25s, box-shadow 0.25s;
+}
+.form-input:focus { border-color: var(--purple); box-shadow: 0 0 0 3px rgba(179, 158, 235, 0.2); }
+.form-input.error { border-color: #EF4444; }
+.form-input[readonly] { cursor: pointer; }
+.error-msg { font-size: 12px; color: #EF4444; margin-top: 4px; display: none; }
+.error-msg.visible { display: block; }
+
+.form-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+
+.modal-btns { display: flex; gap: 12px; margin-top: 20px; }
+.modal-btn {
+  flex: 1; padding: 14px; border-radius: var(--radius-sm); border: none;
+  font-size: 15px; font-weight: 600; cursor: pointer; transition: transform 0.2s;
+}
+.modal-btn:active { transform: scale(0.95); }
+.modal-btn-cancel { background: var(--card-bg); color: var(--text-secondary); }
+.modal-btn-confirm { background: var(--gradient); color: #fff; }
+
+/* 省市区选择器 */
+.picker-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+  display: none; align-items: flex-end; z-index: 1100;
+}
+.picker-overlay.active { display: flex; }
+.picker {
+  background: #1e1c2e; width: 100%; max-width: 500px; margin: 0 auto;
+  border-radius: var(--radius) var(--radius) 0 0;
+  animation: slideUp 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+.picker-header {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 16px 20px; border-bottom: 1px solid var(--card-border);
+}
+.picker-title { font-size: 15px; font-weight: 600; }
+.picker-done { color: var(--purple); background: none; border: none; font-size: 15px; cursor: pointer; }
+.picker-columns {
+  display: flex; height: 240px;
+}
+.picker-col {
+  flex: 1; overflow-y: auto; padding: 80px 0;
+}
+.picker-item {
+  padding: 10px 16px; text-align: center; font-size: 14px; color: var(--text-secondary);
+  cursor: pointer; transition: all 0.2s;
+}
+.picker-item.active { color: var(--text-primary); font-weight: 600; background: var(--card-bg); }
+
+/* 删除确认 */
+.confirm-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+  display: none; align-items: center; justify-content: center; z-index: 1200;
+}
+.confirm-overlay.active { display: flex; }
+.confirm-box {
+  background: #1e1c2e; border-radius: var(--radius);
+  padding: 24px 20px; width: 80%; max-width: 320px; text-align: center;
+  animation: modalIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+@keyframes modalIn {
+  from { opacity: 0; transform: scale(0.9); }
+  to { opacity: 1; transform: scale(1); }
+}
+.confirm-title { font-size: 17px; margin-bottom: 12px; }
+.confirm-desc { font-size: 14px; color: var(--text-secondary); margin-bottom: 20px; }
+
+::-webkit-scrollbar { display: none; }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <button class="header-back" onclick="goBack()">&#x276E;</button>
+  <div class="header-title">收货地址</div>
+  <button class="header-add" onclick="showAddModal()">+</button>
+</header>
+
+<div class="content">
+  <div class="limit-bar">
+    <span>最多可保存 <span class="limit-count">20</span> 个地址</span>
+    <span id="addrCountText">已保存 3 个</span>
+  </div>
+  <div id="addressList"></div>
+</div>
+
+<!-- 添加/编辑地址弹窗 -->
+<div class="modal-overlay" id="addrModal">
+  <div class="modal">
+    <div class="modal-title" id="modalTitle">添加地址</div>
+    <div class="form-group">
+      <label class="form-label">收货人</label>
+      <input class="form-input" type="text" id="addrName" placeholder="请输入收货人姓名" maxlength="20">
+      <div class="error-msg" id="nameError">请输入收货人姓名</div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">手机号</label>
+      <input class="form-input" type="tel" id="addrPhone" placeholder="请输入手机号" maxlength="11">
+      <div class="error-msg" id="phoneError">请输入有效的手机号码</div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">省/市/区</label>
+      <div class="form-row">
+        <input class="form-input" type="text" id="addrProvince" placeholder="省" readonly onclick="openPicker('province')">
+        <input class="form-input" type="text" id="addrCity" placeholder="市" readonly onclick="openPicker('city')">
+        <input class="form-input" type="text" id="addrDistrict" placeholder="区" readonly onclick="openPicker('district')">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">详细地址</label>
+      <input class="form-input" type="text" id="addrDetail" placeholder="街道、门牌号等" maxlength="100">
+      <div class="error-msg" id="detailError">请输入详细地址</div>
+    </div>
+    <div class="form-group">
+      <label class="form-label" style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+        <input type="checkbox" id="addrDefault" style="width:16px;height:16px;accent-color:var(--purple);">
+        设为默认地址
+      </label>
+    </div>
+    <div class="modal-btns">
+      <button class="modal-btn modal-btn-cancel" onclick="hideAddrModal()">取消</button>
+      <button class="modal-btn modal-btn-confirm" onclick="saveAddress()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 省市区选择器 -->
+<div class="picker-overlay" id="pickerOverlay" onclick="closePicker()">
+  <div class="picker" onclick="event.stopPropagation()">
+    <div class="picker-header">
+      <span class="picker-title">选择地区</span>
+      <button class="picker-done" onclick="closePicker()">确定</button>
+    </div>
+    <div class="picker-columns" id="pickerColumns"></div>
+  </div>
+</div>
+
+<!-- 删除确认 -->
+<div class="confirm-overlay" id="confirmOverlay">
+  <div class="confirm-box">
+    <div class="confirm-title">确认删除</div>
+    <div class="confirm-desc">确定要删除该地址吗？</div>
+    <div class="modal-btns">
+      <button class="modal-btn modal-btn-cancel" onclick="closeConfirm()">取消</button>
+      <button class="modal-btn modal-btn-confirm" style="background:#EF4444;" onclick="confirmDelete()">删除</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const provinceData = {
+  '上海市': { cities: {'上海市': ['浦东新区','黄浦区','静安区','徐汇区','长宁区','虹口区']} },
+  '北京市': { cities: {'北京市': ['朝阳区','海淀区','东城区','西城区','丰台区','通州区']} },
+  '广东省': { cities: {'广州市': ['天河区','越秀区','海珠区','白云区'],'深圳市': ['南山区','福田区','罗湖区','宝安区']} },
+  '浙江省': { cities: {'杭州市': ['西湖区','拱墅区','上城区','余杭区'],'宁波市': ['海曙区','鄞州区','江北区']} },
+  '江苏省': { cities: {'南京市': ['玄武区','秦淮区','建邺区','鼓楼区'],'苏州市': ['姑苏区','虎丘区','吴中区']} },
+};
+
+let addresses = [
+  { id: 1, name: '张三', phone: '138****1234', province: '上海市', city: '上海市', district: '浦东新区', detail: '张江路123号 星辰大厦A座801', isDefault: true },
+  { id: 2, name: '李四', phone: '159****5678', province: '北京市', city: '北京市', district: '朝阳区', detail: '望京SOHO T3 1808室', isDefault: false },
+  { id: 3, name: '王五', phone: '186****9012', province: '广东省', city: '深圳市', district: '南山区', detail: '科技园南路88号 创新大厦B座', isDefault: false },
+];
+
+let editingId = null;
+let deleteId = null;
+let pickerStage = 'province';
+let selectedProvince = '';
+let selectedCity = '';
+
+function renderAddresses() {
+  const list = document.getElementById('addressList');
+  const countText = document.getElementById('addrCountText');
+  countText.textContent = '已保存 ' + addresses.length + ' 个';
+
+  list.innerHTML = addresses.map((a, i) => `
+    <div class="address-card ${a.isDefault ? 'is-default' : ''}" style="transition-delay: ${i * 0.1}s">
+      <div class="addr-header">
+        <span class="addr-name">${a.name}</span>
+        <span class="addr-phone">${a.phone}</span>
+        ${a.isDefault ? '<span class="addr-default-tag">默认</span>' : ''}
+      </div>
+      <div class="addr-detail">${a.province} ${a.city} ${a.district}<br>${a.detail}</div>
+      <div class="addr-actions">
+        <button class="addr-btn edit" onclick="showEditModal(${a.id})">编辑</button>
+        ${!a.isDefault ? `<button class="addr-btn default" onclick="setDefault(${a.id})">设为默认</button>` : ''}
+        <button class="addr-btn delete" onclick="showDeleteConfirm(${a.id})">删除</button>
+      </div>
+    </div>
+  `).join('');
+
+  requestAnimationFrame(() => {
+    document.querySelectorAll('.address-card').forEach(c => c.classList.add('visible'));
+  });
+}
+
+function showAddModal() {
+  if (addresses.length >= 20) { alert('地址数量已达上限 (20个)'); return; }
+  editingId = null;
+  document.getElementById('modalTitle').textContent = '添加地址';
+  ['addrName','addrPhone','addrProvince','addrCity','addrDistrict','addrDetail'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('addrDefault').checked = false;
+  clearErrors();
+  document.getElementById('addrModal').classList.add('active');
+}
+
+function showEditModal(id) {
+  const a = addresses.find(x => x.id === id);
+  if (!a) return;
+  editingId = id;
+  document.getElementById('modalTitle').textContent = '编辑地址';
+  document.getElementById('addrName').value = a.name;
+  document.getElementById('addrPhone').value = a.phone;
+  document.getElementById('addrProvince').value = a.province;
+  document.getElementById('addrCity').value = a.city;
+  document.getElementById('addrDistrict').value = a.district;
+  document.getElementById('addrDetail').value = a.detail;
+  document.getElementById('addrDefault').checked = a.isDefault;
+  clearErrors();
+  document.getElementById('addrModal').classList.add('active');
+}
+
+function hideAddrModal() { document.getElementById('addrModal').classList.remove('active'); }
+function clearErrors() {
+  document.querySelectorAll('.error-msg').forEach(e => e.classList.remove('visible'));
+  document.querySelectorAll('.form-input').forEach(e => e.classList.remove('error'));
+}
+
+function saveAddress() {
+  clearErrors();
+  let valid = true;
+  const name = document.getElementById('addrName').value.trim();
+  const phone = document.getElementById('addrPhone').value.trim();
+  const province = document.getElementById('addrProvince').value;
+  const city = document.getElementById('addrCity').value;
+  const district = document.getElementById('addrDistrict').value;
+  const detail = document.getElementById('addrDetail').value.trim();
+  const isDefault = document.getElementById('addrDefault').checked;
+
+  if (!name) { document.getElementById('nameError').classList.add('visible'); document.getElementById('addrName').classList.add('error'); valid = false; }
+  if (!/^1[3-9]\d{9}$/.test(phone)) { document.getElementById('phoneError').classList.add('visible'); document.getElementById('addrPhone').classList.add('error'); valid = false; }
+  if (!detail) { document.getElementById('detailError').classList.add('visible'); document.getElementById('addrDetail').classList.add('error'); valid = false; }
+
+  if (!valid) return;
+
+  if (editingId) {
+    const a = addresses.find(x => x.id === editingId);
+    if (a) { a.name = name; a.phone = phone; a.province = province; a.city = city; a.district = district; a.detail = detail; a.isDefault = isDefault; }
+  } else {
+    if (addresses.length >= 20) { alert('地址数量已达上限'); return; }
+    addresses.push({ id: Date.now(), name, phone, province, city, district, detail, isDefault: addresses.length === 0 ? true : isDefault });
+  }
+
+  hideAddrModal();
+  renderAddresses();
+}
+
+function setDefault(id) {
+  addresses.forEach(a => a.isDefault = (a.id === id));
+  renderAddresses();
+}
+
+function showDeleteConfirm(id) { deleteId = id; document.getElementById('confirmOverlay').classList.add('active'); }
+function closeConfirm() { document.getElementById('confirmOverlay').classList.remove('active'); }
+function confirmDelete() {
+  addresses = addresses.filter(a => a.id !== deleteId);
+  closeConfirm();
+  renderAddresses();
+}
+
+// 省市区选择器
+function openPicker(stage) {
+  pickerStage = stage;
+  if (stage === 'province') {
+    selectedProvince = ''; selectedCity = '';
+  }
+  if (stage === 'city') {
+    selectedCity = '';
+  }
+  renderPicker();
+  document.getElementById('pickerOverlay').classList.add('active');
+}
+
+function renderPicker() {
+  const cols = document.getElementById('pickerColumns');
+  
+  if (pickerStage === 'province') {
+    const provinces = Object.keys(provinceData);
+    cols.innerHTML = `
+      <div class="picker-col">
+        ${provinces.map(p => `<div class="picker-item ${document.getElementById('addrProvince').value === p ? 'active' : ''}" onclick="selectProvince('${p}')">${p}</div>`).join('')}
+      </div>`;
+  } else if (pickerStage === 'city') {
+    const p = document.getElementById('addrProvince').value;
+    if (!p) { alert('请先选择省份'); closePicker(); return; }
+    selectedProvince = p;
+    const cities = Object.keys(provinceData[p].cities);
+    cols.innerHTML = `
+      <div class="picker-col">
+        <div class="picker-item" style="color:var(--text-hint)">${selectedProvince}</div>
+      </div>
+      <div class="picker-col">
+        ${cities.map(c => `<div class="picker-item ${document.getElementById('addrCity').value === c ? 'active' : ''}" onclick="selectCity('${c}')">${c}</div>`).join('')}
+      </div>`;
+  } else if (pickerStage === 'district') {
+    const p = document.getElementById('addrProvince').value;
+    const c = document.getElementById('addrCity').value;
+    if (!p || !c) { alert('请先选择省市'); closePicker(); return; }
+    selectedProvince = p; selectedCity = c;
+    const districts = provinceData[p].cities[c];
+    cols.innerHTML = `
+      <div class="picker-col"><div class="picker-item" style="color:var(--text-hint)">${selectedProvince}</div></div>
+      <div class="picker-col"><div class="picker-item" style="color:var(--text-hint)">${selectedCity}</div></div>
+      <div class="picker-col">
+        ${districts.map(d => `<div class="picker-item ${document.getElementById('addrDistrict').value === d ? 'active' : ''}" onclick="selectDistrict('${d}')">${d}</div>`).join('')}
+      </div>`;
+  }
+}
+
+function selectProvince(p) {
+  selectedProvince = p;
+  document.getElementById('addrProvince').value = p;
+  document.getElementById('addrCity').value = '';
+  document.getElementById('addrDistrict').value = '';
+  pickerStage = 'city';
+  renderPicker();
+}
+
+function selectCity(c) {
+  selectedCity = c;
+  document.getElementById('addrCity').value = c;
+  document.getElementById('addrDistrict').value = '';
+  pickerStage = 'district';
+  renderPicker();
+}
+
+function selectDistrict(d) {
+  document.getElementById('addrDistrict').value = d;
+  closePicker();
+}
+
+function closePicker() { document.getElementById('pickerOverlay').classList.remove('active'); }
+
+function goBack() {
+  if (window.history.length > 1) window.history.back();
+  else window.location.href = 'index.html';
+}
+
+renderAddresses();
+</script>
+</body>
+</html>

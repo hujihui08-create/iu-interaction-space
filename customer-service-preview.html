@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>在线客服 - SoulStar</title>
+<style>
+:root {
+  --purple: #B39EEB; --pink: #F1A7C5;
+  --gradient: linear-gradient(135deg, var(--purple), var(--pink));
+  --bg: #0f0e17; --card-bg: rgba(255, 255, 255, 0.08); --card-border: rgba(255, 255, 255, 0.12);
+  --text-primary: #ffffff; --text-secondary: rgba(255, 255, 255, 0.7); --text-hint: rgba(255, 255, 255, 0.5);
+  --radius: 16px; --radius-sm: 10px;
+  --safe-bottom: env(safe-area-inset-bottom, 20px);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: var(--bg); color: var(--text-primary);
+  min-height: 100vh; display: flex; flex-direction: column;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.header {
+  display: flex; align-items: center;
+  padding: 12px 16px; padding-top: calc(12px + env(safe-area-inset-top, 20px));
+  background: rgba(15, 14, 23, 0.95); position: sticky; top: 0; z-index: 100;
+}
+.header-back {
+  width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;
+  color: var(--text-primary); font-size: 20px; border: none; background: transparent;
+  border-radius: 50%; cursor: pointer; transition: transform 0.2s;
+}
+.header-back:active { transform: scale(0.9); }
+.header-info { flex: 1; margin-left: 8px; }
+.header-name { font-size: 15px; font-weight: 600; }
+.header-status { font-size: 11px; color: #22C55E; }
+.header-status.human { color: var(--pink); }
+.header-queue { font-size: 11px; color: #F59E0B; display: none; }
+
+/* 聊天区域 */
+.chat-area {
+  flex: 1; overflow-y: auto; padding: 16px;
+  padding-bottom: calc(80px + var(--safe-bottom));
+}
+
+.message {
+  display: flex; margin-bottom: 16px;
+  animation: msgIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+.message.user { justify-content: flex-end; }
+.message.bot { justify-content: flex-start; }
+
+@keyframes msgIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.msg-avatar {
+  width: 32px; height: 32px; border-radius: 50%;
+  background: var(--gradient); display: flex; align-items: center; justify-content: center;
+  font-size: 14px; margin-right: 8px; flex-shrink: 0;
+}
+.message.user .msg-avatar { display: none; }
+
+.msg-bubble {
+  max-width: 75%; padding: 10px 14px; border-radius: 16px;
+  font-size: 14px; line-height: 1.6;
+}
+.message.bot .msg-bubble {
+  background: var(--card-bg); border: 1px solid var(--card-border);
+  border-bottom-left-radius: 4px;
+}
+.message.user .msg-bubble {
+  background: var(--gradient); color: #fff;
+  border-bottom-right-radius: 4px;
+}
+
+.typing-indicator {
+  display: inline-flex; gap: 4px; padding: 4px 0;
+}
+.typing-dot {
+  width: 6px; height: 6px; border-radius: 50%; background: var(--text-hint);
+  animation: typingBounce 1.4s infinite;
+}
+.typing-dot:nth-child(2) { animation-delay: 0.2s; }
+.typing-dot:nth-child(3) { animation-delay: 0.4s; }
+@keyframes typingBounce {
+  0%, 60%, 100% { transform: translateY(0); }
+  30% { transform: translateY(-6px); }
+}
+
+/* 打字机效果 */
+.typewriter {
+  overflow: hidden;
+  white-space: pre-wrap;
+}
+
+/* 快捷问题 */
+.quick-questions {
+  padding: 12px 16px; border-top: 1px solid var(--card-border);
+  display: flex; gap: 8px; overflow-x: auto; flex-wrap: wrap;
+}
+.quick-btn {
+  padding: 8px 14px; border-radius: 20px; border: 1px solid var(--card-border);
+  background: var(--card-bg); color: var(--text-secondary); font-size: 12px;
+  cursor: pointer; transition: all 0.2s; white-space: nowrap; flex-shrink: 0;
+}
+.quick-btn:active { transform: scale(0.95); background: var(--gradient); color: #fff; border-color: transparent; }
+
+/* 输入栏 */
+.input-bar {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 12px; padding-bottom: calc(8px + var(--safe-bottom));
+  background: rgba(15, 14, 23, 0.95); border-top: 1px solid var(--card-border);
+  position: sticky; bottom: 0; z-index: 100;
+}
+.chat-input {
+  flex: 1; padding: 10px 14px; border-radius: 20px;
+  border: 1px solid var(--card-border); background: var(--card-bg);
+  color: var(--text-primary); font-size: 14px; outline: none;
+  transition: border-color 0.25s;
+}
+.chat-input:focus { border-color: var(--purple); }
+.send-btn {
+  width: 36px; height: 36px; border-radius: 50%; border: none;
+  background: var(--gradient); color: #fff; font-size: 16px;
+  cursor: pointer; transition: transform 0.2s; flex-shrink: 0;
+}
+.send-btn:active { transform: scale(0.9); }
+
+/* 转人工按钮 */
+.human-btn {
+  display: block; margin: 16px auto; padding: 10px 20px;
+  border-radius: 20px; border: 1px solid var(--pink);
+  background: transparent; color: var(--pink); font-size: 13px;
+  cursor: pointer; transition: all 0.2s;
+}
+.human-btn:active { transform: scale(0.95); background: rgba(241, 167, 197, 0.15); }
+
+/* 排队中 */
+.queue-notice {
+  display: none; text-align: center; padding: 12px;
+  background: rgba(245, 158, 11, 0.1); border-radius: var(--radius-sm);
+  margin: 0 16px 12px; font-size: 13px; color: #F59E0B;
+}
+.queue-notice.active { display: block; }
+.queue-num { font-weight: 700; font-size: 20px; }
+
+::-webkit-scrollbar { display: none; }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <button class="header-back" onclick="goBack()">&#x276E;</button>
+  <div class="header-info">
+    <div class="header-name" id="agentName">SoulStar AI助手</div>
+    <div class="header-status" id="agentStatus">在线</div>
+    <div class="header-queue" id="queueStatus">排队中 · 第 <span class="queue-num" id="queueNum">3</span> 位</div>
+  </div>
+  <div style="width:36px"></div>
+</header>
+
+<div class="chat-area" id="chatArea">
+  <!-- 消息在这里 -->
+</div>
+
+<div class="queue-notice" id="queueNotice">
+  正在为您转接人工客服，当前排队第 <span class="queue-num" id="queueNum2">3</span> 位
+</div>
+
+<div class="quick-questions" id="quickQuestions">
+  <button class="quick-btn" onclick="askQuick(this)">如何修改密码？</button>
+  <button class="quick-btn" onclick="askQuick(this)">充值未到账</button>
+  <button class="quick-btn" onclick="askQuick(this)">账号被封禁</button>
+  <button class="quick-btn" onclick="askQuick(this)">如何注销账号？</button>
+  <button class="quick-btn" onclick="askQuick(this)">积分规则</button>
+  <button class="quick-btn" onclick="askQuick(this)">举报功能</button>
+</div>
+
+<div class="input-bar">
+  <input class="chat-input" type="text" id="chatInput" placeholder="输入您的问题..." onkeydown="if(event.key==='Enter')sendMessage()">
+  <button class="send-btn" onclick="sendMessage()">➤</button>
+</div>
+
+<button class="human-btn" id="humanBtn" onclick="requestHuman()">转人工客服</button>
+
+<script>
+const botResponses = {
+  '如何修改密码？': '要修改密码，请前往「设置」→「账号安全」→「修改密码」，我们会发送验证邮件至您的注册邮箱，按照邮件中的指引完成修改即可。',
+  '充值未到账': '充值未到账的情况可能由以下原因造成：\n1. 网络延迟，请稍后查看\n2. 支付平台处理中\n3. 系统故障\n\n请提供您的订单号，我们将为您核实。',
+  '账号被封禁': '如果您的账号被封禁，请查看注册邮箱中收到的通知邮件，了解具体封禁原因和申诉流程。您也可以在此提交申诉。',
+  '如何注销账号？': '注销账号操作路径：「设置」→「账号安全」→「注销账号」。\n\n⚠️ 注意：注销后所有数据将永久删除且无法恢复。',
+  '积分规则': '积分获取方式：\n• 每日签到 +5 积分\n• 完成个人资料 +20 积分\n• 充值获得积分（不同档位有赠送）\n\n积分可用于：\n• 赠送礼物\n• 解锁高级功能\n• 兑换限定道具',
+  '举报功能': '在用户主页或个人资料页面，点击右上角「...」菜单，选择「举报」即可提交举报。我们会核实后处理。',
+};
+
+let isHumanMode = false;
+let isTyping = false;
+
+function init() {
+  addBotMessage('你好！我是 SoulStar AI 客服助手，很高兴为您服务 😊\n\n请问有什么可以帮助您的？您可以直接输入问题，或点击下方快捷问题。');
+}
+
+function addBotMessage(text, delay = 800) {
+  showTyping();
+  setTimeout(() => {
+    removeTyping();
+    const msg = createBotMessage(text);
+    document.getElementById('chatArea').appendChild(msg);
+    scrollToBottom();
+  }, delay);
+}
+
+function createUserMessage(text) {
+  const div = document.createElement('div');
+  div.className = 'message user';
+  div.innerHTML = `<div class="msg-bubble">${escapeHtml(text)}</div>`;
+  return div;
+}
+
+function createBotMessage(text) {
+  const div = document.createElement('div');
+  div.className = 'message bot';
+  
+  if (isHumanMode) {
+    div.innerHTML = `
+      <div class="msg-avatar" style="background:linear-gradient(135deg,#F1A7C5,#B39EEB);">👨‍💼</div>
+      <div class="msg-bubble">${escapeHtml(text)}</div>`;
+  } else {
+    div.innerHTML = `
+      <div class="msg-avatar">🤖</div>
+      <div class="msg-bubble">${escapeHtml(text)}</div>`;
+  }
+  return div;
+}
+
+function showTyping() {
+  if (isTyping) return;
+  isTyping = true;
+  const div = document.createElement('div');
+  div.className = 'message bot';
+  div.id = 'typingMsg';
+  const avatarContent = isHumanMode ? '👨‍💼' : '🤖';
+  const avatarStyle = isHumanMode ? 'style="background:linear-gradient(135deg,#F1A7C5,#B39EEB);"' : '';
+  div.innerHTML = `
+    <div class="msg-avatar" ${avatarStyle}>${avatarContent}</div>
+    <div class="msg-bubble">
+      <div class="typing-indicator">
+        <div class="typing-dot"></div>
+        <div class="typing-dot"></div>
+        <div class="typing-dot"></div>
+      </div>
+    </div>`;
+  document.getElementById('chatArea').appendChild(div);
+  scrollToBottom();
+}
+
+function removeTyping() {
+  isTyping = false;
+  const el = document.getElementById('typingMsg');
+  if (el) el.remove();
+}
+
+function sendMessage() {
+  const input = document.getElementById('chatInput');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+
+  const msg = createUserMessage(text);
+  document.getElementById('chatArea').appendChild(msg);
+  scrollToBottom();
+
+  // 自动回复
+  if (isHumanMode) {
+    setTimeout(() => {
+      addBotMessage('好的，我已经记录了您的问题，正在为您处理中...', 1500);
+    }, 500);
+  } else {
+    const response = botResponses[text] || '感谢您的提问！这个问题我还在学习中，建议您在下方点击「转人工客服」获取更详细的帮助。';
+    addBotMessage(response, 1000 + Math.random() * 1000);
+  }
+}
+
+function askQuick(btn) {
+  const text = btn.textContent;
+  document.getElementById('chatInput').value = text;
+  sendMessage();
+}
+
+function requestHuman() {
+  document.getElementById('humanBtn').style.display = 'none';
+  document.getElementById('quickQuestions').style.display = 'none';
+  document.getElementById('queueNotice').classList.add('active');
+  document.getElementById('queueStatus').style.display = 'block';
+  document.getElementById('agentStatus').textContent = '排队中...';
+  document.getElementById('agentStatus').className = 'header-status human';
+
+  let queueNum = 3;
+  document.getElementById('queueNum').textContent = queueNum;
+  document.getElementById('queueNum2').textContent = queueNum;
+
+  const queueInterval = setInterval(() => {
+    queueNum--;
+    document.getElementById('queueNum').textContent = queueNum;
+    document.getElementById('queueNum2').textContent = queueNum;
+    if (queueNum <= 0) {
+      clearInterval(queueInterval);
+      connectHuman();
+    }
+  }, 2000);
+}
+
+function connectHuman() {
+  document.getElementById('queueNotice').classList.remove('active');
+  document.getElementById('queueStatus').style.display = 'none';
+  document.getElementById('agentName').textContent = '客服小明';
+  document.getElementById('agentStatus').textContent = '为您服务中';
+  document.getElementById('agentStatus').className = 'header-status human';
+  isHumanMode = true;
+
+  addBotMessage('您好！我是客服小明，很高兴为您服务 🌟\n\n请问有什么可以帮助您的？', 500);
+}
+
+function scrollToBottom() {
+  const chat = document.getElementById('chatArea');
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function escapeHtml(text) {
+  return text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');
+}
+
+function goBack() {
+  if (window.history.length > 1) window.history.back();
+  else window.location.href = 'index.html';
+}
+
+init();
+</script>
+</body>
+</html>

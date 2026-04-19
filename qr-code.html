@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>核销码 - SoulStar</title>
+<style>
+:root {
+  --purple: #B39EEB; --pink: #F1A7C5; --gradient: linear-gradient(135deg, var(--purple), var(--pink));
+  --bg: #1E1B38; --card-bg: rgba(255,255,255,0.05); --border: rgba(255,255,255,0.1);
+  --text: #fff; --text-secondary: rgba(255,255,255,0.6); --text-hint: rgba(255,255,255,0.4);
+  --orange: #FF9500; --green: #22D59C; --radius: 16px;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+.header { display: flex; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--border); background: rgba(30,27,56,0.95); backdrop-filter: blur(20px); }
+.header-back { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; color: var(--text); font-size: 20px; border: none; background: none; cursor: pointer; }
+.header-title { flex: 1; text-align: center; font-size: 17px; font-weight: 700; }
+
+.nav-links { padding: 12px 16px; display: flex; gap: 8px; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
+.nav-link { padding: 6px 12px; border-radius: 12px; background: rgba(255,255,255,0.05); border: 1px solid var(--border); font-size: 12px; color: var(--text-hint); text-decoration: none; }
+
+.content { display: flex; flex-direction: column; align-items: center; padding: 32px 16px; }
+
+.qr-container {
+  width: 224px; height: 224px; border-radius: 16px; background: white; padding: 16px;
+  display: flex; align-items: center; justify-content: center;
+  animation: fadeIn 0.3s ease;
+}
+@keyframes fadeIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+.qr-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; width: 180px; height: 180px; }
+.qr-cell { border-radius: 2px; }
+.qr-cell.dark { background: #1E1B38; }
+
+.order-id { margin-top: 20px; font-size: 14px; color: var(--text-secondary); }
+.order-id span { font-family: monospace; color: var(--text); }
+
+.countdown { margin-top: 16px; font-size: 32px; font-weight: 700; font-family: monospace; color: var(--purple); }
+.countdown-label { font-size: 13px; color: var(--text-hint); margin-top: 4px; }
+
+.btn-refresh {
+  margin-top: 24px; padding: 10px 24px; border-radius: 24px; background: var(--card-bg);
+  border: 1px solid var(--border); color: var(--text-secondary); font-size: 13px;
+  cursor: pointer; display: flex; align-items: center; gap: 6px;
+}
+.btn-refresh:disabled { opacity: 0.3; cursor: default; }
+.refresh-count { font-size: 12px; color: var(--text-hint); margin-top: 6px; }
+
+.instructions { width: 100%; max-width: 360px; margin-top: 32px; padding: 16px; border-radius: var(--radius); background: var(--card-bg); border: 1px solid var(--border); }
+.instructions h3 { font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+.instructions li { font-size: 12px; color: var(--text-hint); line-height: 1.8; margin-left: 20px; }
+
+.warning {
+  width: 100%; max-width: 360px; margin-top: 16px; padding: 12px; border-radius: 12px;
+  background: rgba(255,149,0,0.1); border: 1px solid rgba(255,149,0,0.2);
+  display: flex; align-items: center; gap: 8px;
+}
+.warning-icon { font-size: 16px; }
+.warning-text { font-size: 12px; color: var(--orange); }
+
+.bottom-bar { position: fixed; bottom: 0; left: 0; right: 0; padding: 12px 16px; background: rgba(30,27,56,0.95); backdrop-filter: blur(20px); border-top: 1px solid var(--border); }
+.btn-back { width: 100%; padding: 14px; border-radius: 24px; border: none; background: var(--card-bg); color: var(--text); font-weight: 600; font-size: 15px; cursor: pointer; }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <button class="header-back" onclick="goBack()">&#x276E;</button>
+  <div class="header-title">核销码</div>
+</header>
+
+<div class="nav-links">
+  <a href="virtual-gift-panel.html" class="nav-link">🎀 虚拟礼物</a>
+  <a href="real-gift-list.html" class="nav-link">🛍️ 现实礼物</a>
+  <a href="real-gift-detail.html" class="nav-link">📦 商品详情</a>
+  <a href="order-confirm.html" class="nav-link">📝 订单确认</a>
+  <a href="qr-code.html" class="nav-link">📱 核销码</a>
+  <a href="gift-record.html" class="nav-link">📋 礼物记录</a>
+  <a href="merchant-register.html" class="nav-link">📝 商家入驻</a>
+  <a href="merchant-audit.html" class="nav-link">⏳ 审核状态</a>
+</div>
+
+<div class="content">
+  <div class="qr-container">
+    <div class="qr-grid" id="qrGrid"></div>
+  </div>
+  
+  <div class="order-id">订单号: <span>GF20260415001</span></div>
+  
+  <div class="countdown" id="countdown">23:59:59</div>
+  <div class="countdown-label">有效期剩余</div>
+  
+  <button class="btn-refresh" onclick="refreshQR()">🔄 刷新二维码</button>
+  <div class="refresh-count">今日已刷新 <span id="refreshCount">1</span>/5</div>
+  
+  <div class="instructions">
+    <h3>使用说明</h3>
+    <ol>
+      <li>请在有效期内到店出示此二维码</li>
+      <li>商家扫码后即完成核销</li>
+      <li>二维码过期后请点击刷新</li>
+    </ol>
+  </div>
+  
+  <div class="warning">
+    <div class="warning-icon">⚠️</div>
+    <div class="warning-text">请勿将此二维码分享给他人，以免造成损失</div>
+  </div>
+</div>
+
+<div class="bottom-bar">
+  <button class="btn-back" onclick="goBack()">返回订单</button>
+</div>
+
+<script>
+// 生成随机二维码图案
+function generateQR() {
+  const grid = document.getElementById('qrGrid');
+  grid.innerHTML = '';
+  for (let i = 0; i < 49; i++) {
+    const cell = document.createElement('div');
+    cell.className = `qr-cell ${Math.random() > 0.4 ? 'dark' : ''}`;
+    grid.appendChild(cell);
+  }
+}
+
+let timeLeft = 86400;
+let refreshCount = 1;
+
+function updateCountdown() {
+  const h = Math.floor(timeLeft / 3600);
+  const m = Math.floor((timeLeft % 3600) / 60);
+  const s = timeLeft % 60;
+  document.getElementById('countdown').textContent = 
+    `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  if (timeLeft > 0) timeLeft--;
+}
+
+function refreshQR() {
+  if (refreshCount >= 5) return;
+  refreshCount++;
+  document.getElementById('refreshCount').textContent = refreshCount;
+  generateQR();
+  timeLeft = 86400;
+}
+
+function goBack() {
+  if (window.history.length > 1) window.history.back();
+  else window.location.href = 'gift-record.html';
+}
+
+generateQR();
+setInterval(updateCountdown, 1000);
+updateCountdown();
+</script>
+</body>
+</html>

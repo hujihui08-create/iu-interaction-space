@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>条件匹配 - IU空间</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://unpkg.com/framer-motion@10.16.4/dist/framer-motion.js"></script>
+  <script>
+    // 确保 Framer Motion 正确加载
+    if (typeof window.Motion === 'undefined') {
+      window.Motion = window.FramerMotion || {};
+    }
+  </script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: #1E1B38;
+      overflow-x: hidden;
+    }
+    #root {
+      min-height: 100vh;
+    }
+    /* 隐藏滚动条但保持滚动功能 */
+    .hide-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .hide-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* 自定义滑块样式 */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+    }
+    input[type="range"]::-moz-range-thumb {
+      border: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useRef, useEffect, useCallback, useMemo } = React;
+    const { motion, AnimatePresence } = window.Motion || {};
+    // ============ 图标组件 ============
+    const ChevronLeftIcon = ({ size = 24 }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="m15 18-6-6 6-6"/>
+      </svg>
+    );
+
+    const SearchIcon = ({ size = 22 }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="11" cy="11" r="8"/>
+        <path d="m21 21-4.3-4.3"/>
+      </svg>
+    );
+
+    const SlidersHorizontalIcon = ({ size = 20 }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M10 6h4"/>
+        <path d="M6 12h12"/>
+        <path d="M8 18h8"/>
+      </svg>
+    );
+
+    const XIcon = ({ size = 20 }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M18 6 6 18"/>
+        <path d="m6 6 12 12"/>
+      </svg>
+    );
+
+    const BriefcaseIcon = ({ size = 16, color = "currentColor" }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <rect width="20" height="14" x="2" y="7" rx="2" ry="2"/>
+        <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>
+      </svg>
+    );
+
+    const WalletIcon = ({ size = 16, color = "currentColor" }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/>
+        <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>
+      </svg>
+    );
+
+    const MapPinIcon = ({ size = 16, color = "currentColor" }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/>
+        <circle cx="12" cy="10" r="3"/>
+      </svg>
+    );
+
+    const SparklesIcon = ({ size = 16, color = "currentColor" }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/>
+        <path d="M5 3v4"/>
+        <path d="M19 17v4"/>
+        <path d="M3 5h4"/>
+        <path d="M17 19h4"/>
+      </svg>
+    );
+
+    const ChevronRightIcon = ({ size = 20 }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="m9 18 6-6-6-6"/>
+      </svg>
+    );
+
+    const CheckIcon = ({ size = 16 }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M20 6 9 17l-5-5"/>
+      </svg>
+    );
+
+    // ============ 动画配置常量 ============
+    const EASE_DECELERATE = [0.0, 0.0, 0.2, 1];
+    const DURATION_INSTANT = 0.2;
+    const DURATION_FAST = 0.25;
+    const DURATION_SLOW = 0.7;
+
+    // ============ 类型定义 ============
+    // 底部选择面板组件
+    const OCCUPATION_OPTIONS = [
+      { value: "it", label: "互联网/IT", icon: "briefcase" },
+      { value: "finance", label: "金融/银行", icon: "briefcase" },
+      { value: "education", label: "教育/培训", icon: "briefcase" },
+      { value: "medical", label: "医疗/健康", icon: "briefcase" },
+      { value: "media", label: "传媒/广告", icon: "briefcase" },
+      { value: "design", label: "设计/创意", icon: "briefcase" },
+      { value: "sales", label: "销售/市场", icon: "briefcase" },
+      { value: "management", label: "管理/行政", icon: "briefcase" },
+      { value: "student", label: "学生", icon: "briefcase" },
+      { value: "freelance", label: "自由职业", icon: "briefcase" },
+      { value: "other", label: "其他", icon: "briefcase" },
+    ];
+
+    const SALARY_OPTIONS = [
+      { value: "below_5k", label: "5K以下", icon: "wallet" },
+      { value: "5k_10k", label: "5K-10K", icon: "wallet" },
+      { value: "10k_20k", label: "10K-20K", icon: "wallet" },
+      { value: "20k_30k", label: "20K-30K", icon: "wallet" },
+      { value: "30k_50k", label: "30K-50K", icon: "wallet" },
+      { value: "above_50k", label: "50K以上", icon: "wallet" },
+    ];
+
+    const LOCATION_OPTIONS = [
+      { value: "xincheng", label: "新城区", icon: "mapPin" },
+      { value: "beilin", label: "碑林区", icon: "mapPin" },
+      { value: "lianhu", label: "莲湖区", icon: "mapPin" },
+      { value: "yanta", label: "雁塔区", icon: "mapPin" },
+      { value: "weiyang", label: "未央区", icon: "mapPin" },
+      { value: "baqiao", label: "灞桥区", icon: "mapPin" },
+      { value: "changan", label: "长安区", icon: "mapPin" },
+      { value: "gaoxin", label: "高新区", icon: "mapPin" },
+      { value: "qujiang", label: "曲江新区", icon: "mapPin" },
+    ];
+
+    const ZODIAC_OPTIONS = [
+      { value: "aries", label: "白羊座", icon: "sparkles" },
+      { value: "taurus", label: "金牛座", icon: "sparkles" },
+      { value: "gemini", label: "双子座", icon: "sparkles" },
+      { value: "cancer", label: "巨蟹座", icon: "sparkles" },
+      { value: "leo", label: "狮子座", icon: "sparkles" },
+      { value: "virgo", label: "处女座", icon: "sparkles" },
+      { value: "libra", label: "天秤座", icon: "sparkles" },
+      { value: "scorpio", label: "天蝎座", icon: "sparkles" },
+      { value: "sagittarius", label: "射手座", icon: "sparkles" },
+      { value: "capricorn", label: "摩羯座", icon: "sparkles" },
+      { value: "aquarius", label: "水瓶座", icon: "sparkles" },
+      { value: "pisces", label: "双鱼座", icon: "sparkles" },
+    ];
+
+    const getTypeTitle = (type) => {
+      const titles = {
+        occupation: "选择职业",
+        salary: "选择年薪范围",
+        location: "选择地区",
+        zodiac: "选择星座",
+      };
+      return titles[type];
+    };
+
+    const getTypeOptions = (type) => {
+      const options = {
+        occupation: OCCUPATION_OPTIONS,
+        salary: SALARY_OPTIONS,
+        location: LOCATION_OPTIONS,
+        zodiac: ZODIAC_OPTIONS,
+      };
+      return options[type];
+    };
+
+    // 底部选择面板组件
+    function BottomSelectPanel({ isOpen, type, selectedValue, onClose, onSelect }) {
+      const [tempSelected, setTempSelected] = useState(selectedValue);
+
+      useEffect(() => {
+        setTempSelected(selectedValue);
+      }, [selectedValue, isOpen]);
+
+      const title = getTypeTitle(type);
+      const options = getTypeOptions(type);
+
+      const getIcon = (iconType, size = 16, color = "currentColor") => {
+        const icons = {
+          briefcase: BriefcaseIcon,
+          wallet: WalletIcon,
+          mapPin: MapPinIcon,
+          sparkles: SparklesIcon,
+        };
+        const Icon = icons[iconType];
+        return Icon ? <Icon size={size} color={color} /> : null;
+      };
+
+      const handleSelect = (option) => {
+        setTempSelected(option.value);
+        onSelect(option.value, option.label);
+        setTimeout(() => {
+          onClose();
+        }, 200);
+      };
+
+      return (
+        <AnimatePresence>
+          {isOpen && (
+            <>
+              {/* 背景遮罩 */}
+              <motion.div
+                className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.2 }}
+                onClick={onClose}
+              />
+
+              {/* 面板内容 - 从底部弹入 */}
+              <motion.div
+                className="fixed inset-x-0 bottom-0 z-50 flex justify-center"
+                initial={{ y: "100%" }}
+                animate={{ y: 0 }}
+                exit={{ y: "100%" }}
+                transition={{
+                  duration: 0.35,
+                  ease: [0.0, 0.0, 0.2, 1],
+                }}
+              >
+                <div 
+                  className="w-full max-w-[440px] rounded-t-[32px] overflow-hidden flex flex-col"
+                  style={{
+                    height: "60vh",
+                    background: "linear-gradient(180deg, #1E1B38 0%, #16142E 100%)",
+                    borderTop: "1px solid rgba(255,255,255,0.08)",
+                    boxShadow: "0 -8px 32px rgba(0,0,0,0.3)",
+                  }}
+                >
+                  {/* 面板头部 */}
+                  <div className="flex items-center justify-between px-6 py-4 border-b border-white/[0.06]">
+                    <div className="flex items-center gap-3">
+                      <div 
+                        className="w-10 h-10 rounded-full flex items-center justify-center"
+                        style={{
+                          background: "rgba(255,255,255,0.05)",
+                          border: "1px solid rgba(255,255,255,0.08)",
+                        }}
+                      >
+                        {type === "occupation" && <BriefcaseIcon size={20} color="#B39EEB" />}
+                        {type === "salary" && <WalletIcon size={20} color="#F1A7C5" />}
+                        {type === "location" && <MapPinIcon size={20} color="#A3D9E8" />}
+                        {type === "zodiac" && <SparklesIcon size={20} color="#FDE0A6" />}
+                      </div>
+                      <h3 className="text-lg font-bold text-white">{title}</h3>
+                    </div>
+                    
+                    <motion.button
+                      className="w-9 h-9 rounded-full flex items-center justify-center text-white/50 hover:text-white hover:bg-white/[0.08] transition-colors"
+                      whileTap={{ scale: 0.9 }}
+                      onClick={onClose}
+                    >
+                      <XIcon size={20} />
+                    </motion.button>
+                  </div>
+
+                  {/* 选项列表 */}
+                  <div className="flex-1 overflow-y-auto px-4 py-4 hide-scrollbar">
+                    <div className="grid grid-cols-2 gap-3">
+                      {options.map((option, index) => {
+                        const isSelected = tempSelected === option.value;
+                        
+                        return (
+                          <motion.button
+                            key={option.value}
+                            className={`relative flex items-center gap-3 p-4 rounded-[20px] border transition-all duration-200 ${
+                              isSelected
+                                ? "border-[#B39EEB]/50 bg-[#B39EEB]/10"
+                                : "border-white/[0.06] bg-white/[0.02] hover:bg-white/[0.04]"
+                            }`}
+                            initial={{ opacity: 0, y: 20 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ delay: index * 0.03 }}
+                            whileTap={{ scale: 0.95 }}
+                            onClick={() => handleSelect(option)}
+                          >
+                            {/* 选中指示器 */}
+                            {isSelected && (
+                              <motion.div
+                                className="absolute inset-0 rounded-[20px]"
+                                style={{
+                                  background: "linear-gradient(135deg, rgba(179,158,235,0.15), rgba(241,167,197,0.15))",
+                                }}
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                              />
+                            )}
+
+                            <div className={`relative z-10 ${isSelected ? "text-[#B39EEB]" : "text-white/50"}`}>
+                              {getIcon(option.icon, 16)}
+                            </div>
+                            
+                            <span className={`relative z-10 text-sm font-medium ${
+                              isSelected ? "text-white" : "text-white/70"
+                            }`}>
+                              {option.label}
+                            </span>
+
+                            {/* 选中标记 */}
+                            {isSelected && (
+                              <motion.div
+                                className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-[#B39EEB] flex items-center justify-center"
+                                initial={{ scale: 0 }}
+                                animate={{ scale: 1 }}
+                                transition={{ type: "spring", stiffness: 500, damping: 25 }}
+                              >
+                                <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
+                                  <path
+                                    d="M1 4L3.5 6.5L9 1"
+                                    stroke="white"
+                                    strokeWidth="2"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                  />
+                                </svg>
+                              </motion.div>
+                            )}
+                          </motion.button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* 底部操作区 */}
+                  <div className="px-6 py-4 border-t border-white/[0.06]">
+                    <motion.button
+                      className="w-full py-3.5 rounded-full text-sm font-bold text-white"
+                      style={{
+                        background: "linear-gradient(135deg, #B39EEB, #F1A7C5)",
+                        boxShadow: "0 4px 16px rgba(179,158,235,0.3)",
+                      }}
+                      whileHover={{ scale: 1.02, y: -2 }}
+                      whileTap={{ scale: 0.95 }}
+                      onClick={onClose}
+                    >
+                      完成
+                    </motion.button>
+                  </div>
+                </div>
+              </motion.div>
+            </>
+          )}
+        </AnimatePresence>
+      );
+    }
+
+    // 星空背景组件
+    function StarBackground({ starCount = 50 }) {
+      const stars = useRef([]);
+
+      useEffect(() => {
+        stars.current = Array.from({ length: starCount }, (_, i) => ({
+          id: i,
+          x: Math.random() * 100,
+          y: Math.random() * 100,
+          size: Math.random() * 2 + 1,
+          opacity: Math.random() * 0.5 + 0.2,
+          delay: Math.random() * 3,
+        }));
+      }, [starCount]);
+
+      return (
+        <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
+          {stars.current.map((star) => (
+            <motion.div
+              key={star.id}
+              className="absolute rounded-full bg-white"
+              style={{
+                left: `${star.x}%`,
+                top: `${star.y}%`,
+                width: star.size,
+                height: star.size,
+              }}
+              animate={{
+                opacity: [star.opacity, star.opacity * 0.3, star.opacity],
+                scale: [1, 1.2, 1],
+              }}
+              transition={{
+                duration: 2 + Math.random() * 2,
+                repeat: Infinity,
+                delay: star.delay,
+                ease: "easeInOut",
+              }}
+            />
+          ))}
+        </div>
+      );
+    }
+
+    // 主页面组件
+    function ConditionMatchSearchPage() {
+      // 搜索条件状态
+      const [conditions, setConditions] = useState({
+        nickname: "",
+        ageRange: [18, 35],
+        gender: "all",
+        occupation: "",
+        occupationLabel: "",
+        salary: "",
+        salaryLabel: "",
+        location: "",
+        locationLabel: "",
+        zodiac: "",
+        zodiacLabel: "",
+      });
+
+      // UI 状态
+      const [isFocused, setIsFocused] = useState(false);
+      const [showAgeBubble, setShowAgeBubble] = useState(false);
+      const [panelOpen, setPanelOpen] = useState(false);
+      const [panelType, setPanelType] = useState("occupation");
+      const [showToast, setShowToast] = useState(false);
+
+      const inputRef = useRef(null);
+      const ageTimeoutRef = useRef(null);
+
+      // 自动获取焦点
+      useEffect(() => {
+        const timer = setTimeout(() => {
+          inputRef.current?.focus();
+        }, 600);
+        return () => clearTimeout(timer);
+      }, []);
+
+      // 清理定时器
+      useEffect(() => {
+        return () => {
+          if (ageTimeoutRef.current) {
+            clearTimeout(ageTimeoutRef.current);
+          }
+        };
+      }, []);
+
+      // 处理返回
+      const handleBack = () => {
+        window.location.href = "home-preview.html";
+      };
+
+      // 处理搜索输入
+      const handleNicknameChange = (e) => {
+        setConditions(prev => ({ ...prev, nickname: e.target.value }));
+      };
+
+      // 清除搜索
+      const handleClearNickname = () => {
+        setConditions(prev => ({ ...prev, nickname: "" }));
+        inputRef.current?.focus();
+      };
+
+      // 处理性别选择
+      const handleGenderChange = (gender) => {
+        setConditions(prev => ({ ...prev, gender }));
+      };
+
+      // 处理年龄范围变化
+      const handleAgeChange = (type, value) => {
+        setConditions(prev => {
+          const newRange = [...prev.ageRange];
+          if (type === "min") {
+            newRange[0] = Math.min(value, newRange[1] - 1);
+          } else {
+            newRange[1] = Math.max(value, newRange[0] + 1);
+          }
+          return { ...prev, ageRange: newRange };
+        });
+        
+        // 显示数值气泡
+        setShowAgeBubble(true);
+        if (ageTimeoutRef.current) {
+          clearTimeout(ageTimeoutRef.current);
+        }
+        ageTimeoutRef.current = setTimeout(() => {
+          setShowAgeBubble(false);
+        }, 1500);
+      };
+
+      // 打开选择面板
+      const openSelectPanel = (type) => {
+        setPanelType(type);
+        setPanelOpen(true);
+      };
+
+      // 关闭选择面板
+      const closeSelectPanel = () => {
+        setPanelOpen(false);
+      };
+
+      // 处理选择完成
+      const handleSelect = (type, value, label) => {
+        setConditions(prev => ({
+          ...prev,
+          [type]: value,
+          [`${type}Label`]: label,
+        }));
+      };
+
+      // 检查是否有设置任何条件
+      const hasAnyCondition = () => {
+        return (
+          conditions.nickname.trim() !== "" ||
+          conditions.gender !== "all" ||
+          conditions.occupation !== "" ||
+          conditions.salary !== "" ||
+          conditions.location !== "" ||
+          conditions.zodiac !== "" ||
+          conditions.ageRange[0] !== 18 ||
+          conditions.ageRange[1] !== 35
+        );
+      };
+
+      // 处理开始搜索
+      const handleStartSearch = () => {
+        if (!hasAnyCondition()) {
+          setShowToast(true);
+          setTimeout(() => setShowToast(false), 2000);
+          return;
+        }
+
+        window.location.href = "condition-match-result-preview.html";
+      };
+
+      // 获取条件项的显示文本
+      const getConditionDisplay = (type) => {
+        switch (type) {
+          case "occupation":
+            return conditions.occupationLabel || "选择职业";
+          case "salary":
+            return conditions.salaryLabel || "选择年薪";
+          case "location":
+            return conditions.locationLabel || "选择地区";
+          case "zodiac":
+            return conditions.zodiacLabel || "选择星座";
+          default:
+            return "请选择";
+        }
+      };
+
+      // 判断是否已设置某条件
+      const isConditionSet = (type) => {
+        switch (type) {
+          case "occupation":
+            return conditions.occupation !== "";
+          case "salary":
+            return conditions.salary !== "";
+          case "location":
+            return conditions.location !== "";
+          case "zodiac":
+            return conditions.zodiac !== "";
+          default:
+            return false;
+        }
+      };
+
+      return (
+        <div className="relative w-full min-h-screen bg-[#1E1B38] text-white flex overflow-hidden">
+          {/* ========== 星空背景 ========== */}
+          <StarBackground starCount={50} />
+
+          {/* ========== 主内容区域 ========== */}
+          <motion.main
+            className="relative z-10 flex-1 flex flex-col"
+            initial={{ y: "100%" }}
+            animate={{ y: 0 }}
+            transition={{ duration: 0.3, ease: EASE_DECELERATE }}
+          >
+            {/* 顶部导航栏 */}
+            <motion.header
+              className="flex items-center gap-4 px-4 pt-12 pb-4"
+              initial={{ opacity: 0, y: -20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: DURATION_SLOW, delay: 0.1 }}
+            >
+              {/* 返回按钮 */}
+              <motion.button
+                onClick={handleBack}
+                className="w-10 h-10 rounded-full bg-white/[0.06] border border-white/[0.08] flex items-center justify-center text-white/70 hover:bg-white/[0.1] hover:text-white transition-colors"
+                whileTap={{ scale: 0.9 }}
+                whileHover={{ scale: 1.05 }}
+              >
+                <ChevronLeftIcon size={24} />
+              </motion.button>
+
+              {/* 标题 */}
+              <h1 className="text-lg font-bold text-white">条件匹配</h1>
+            </motion.header>
+
+            {/* 可滚动内容区域 */}
+            <div className="flex-1 overflow-y-auto px-4 pb-8 hide-scrollbar">
+              {/* 昵称/ID搜索框 */}
+              <motion.div
+                className="mt-4 mb-6"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: DURATION_SLOW, delay: 0.15 }}
+              >
+                <motion.div
+                  className={`relative flex items-center gap-3 rounded-[28px] px-5 py-4 border transition-all duration-300 ${
+                    isFocused
+                      ? "border-[#B39EEB]/50 bg-white/[0.06] shadow-[0_0_24px_rgba(179,158,235,0.15)]"
+                      : "border-white/[0.06] bg-white/[0.02]"
+                  }`}
+                >
+                  <div className={`shrink-0 transition-colors duration-300 ${
+                    isFocused ? "text-[#B39EEB]" : "text-white/40"
+                  }`}>
+                    <SearchIcon size={22} />
+                  </div>
+                  <input
+                    ref={inputRef}
+                    type="text"
+                    placeholder="搜索昵称或ID..."
+                    value={conditions.nickname}
+                    onChange={handleNicknameChange}
+                    onFocus={() => setIsFocused(true)}
+                    onBlur={() => setIsFocused(false)}
+                    className="flex-1 bg-transparent text-white placeholder-white/30 outline-none font-medium text-base"
+                  />
+
+                  {/* 清除按钮 */}
+                  <AnimatePresence>
+                    {conditions.nickname && (
+                      <motion.button
+                        initial={{ opacity: 0, scale: 0.8 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.8 }}
+                        transition={{ duration: DURATION_INSTANT }}
+                        onClick={handleClearNickname}
+                        className="w-6 h-6 rounded-full bg-white/10 flex items-center justify-center text-white/50 hover:bg-white/20 hover:text-white/70 transition-colors"
+                      >
+                        <XIcon size={14} />
+                      </motion.button>
+                    )}
+                  </AnimatePresence>
+                </motion.div>
+              </motion.div>
+
+              {/* 年龄范围选择 */}
+              <motion.div
+                className="mb-6"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: DURATION_SLOW, delay: 0.2 }}
+              >
+                <div className="flex items-center justify-between mb-4">
+                  <span className="text-white/60 text-sm font-medium">年龄范围</span>
+                  <motion.span
+                    className="text-[#B39EEB] text-sm font-bold"
+                    animate={{ scale: showAgeBubble ? 1.1 : 1 }}
+                    transition={{ duration: 0.2 }}
+                  >
+                    {conditions.ageRange[0]} - {conditions.ageRange[1]} 岁
+                  </motion.span>
+                </div>
+
+                {/* 双滑块年龄选择器 */}
+                <div className="relative px-2">
+                  {/* 轨道背景 */}
+                  <div className="relative h-2 bg-white/[0.06] rounded-full">
+                    {/* 选中范围高亮 */}
+                    <motion.div
+                      className="absolute h-full rounded-full bg-gradient-to-r from-[#B39EEB] to-[#F1A7C5]"
+                      style={{
+                        left: `${((conditions.ageRange[0] - 18) / (50 - 18)) * 100}%`,
+                        right: `${100 - ((conditions.ageRange[1] - 18) / (50 - 18)) * 100}%`,
+                      }}
+                    />
+                  </div>
+
+                  {/* 最小值滑块 */}
+                  <motion.div
+                    className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 cursor-pointer"
+                    style={{ left: `${((conditions.ageRange[0] - 18) / (50 - 18)) * 100}%` }}
+                    whileHover={{ scale: 1.1 }}
+                    whileTap={{ scale: 0.95 }}
+                  >
+                    <input
+                      type="range"
+                      min={18}
+                      max={50}
+                      value={conditions.ageRange[0]}
+                      onChange={(e) => handleAgeChange("min", parseInt(e.target.value))}
+                      className="absolute inset-0 w-20 h-20 -translate-x-1/2 -translate-y-1/2 opacity-0 cursor-pointer"
+                      style={{ left: "50%", top: "50%" }}
+                    />
+                    <div className="w-6 h-6 rounded-full bg-gradient-to-br from-[#B39EEB] to-[#F1A7C5] border-2 border-white shadow-[0_2px_8px_rgba(179,158,235,0.5)] flex items-center justify-center">
+                      <div className="w-2 h-2 rounded-full bg-white" />
+                    </div>
+                  </motion.div>
+
+                  {/* 最大值滑块 */}
+                  <motion.div
+                    className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 cursor-pointer"
+                    style={{ left: `${((conditions.ageRange[1] - 18) / (50 - 18)) * 100}%` }}
+                    whileHover={{ scale: 1.1 }}
+                    whileTap={{ scale: 0.95 }}
+                  >
+                    <input
+                      type="range"
+                      min={18}
+                      max={50}
+                      value={conditions.ageRange[1]}
+                      onChange={(e) => handleAgeChange("max", parseInt(e.target.value))}
+                      className="absolute inset-0 w-20 h-20 -translate-x-1/2 -translate-y-1/2 opacity-0 cursor-pointer"
+                      style={{ left: "50%", top: "50%" }}
+                    />
+                    <div className="w-6 h-6 rounded-full bg-gradient-to-br from-[#B39EEB] to-[#F1A7C5] border-2 border-white shadow-[0_2px_8px_rgba(179,158,235,0.5)] flex items-center justify-center">
+                      <div className="w-2 h-2 rounded-full bg-white" />
+                    </div>
+                  </motion.div>
+
+                  {/* 数值气泡 */}
+                  <AnimatePresence>
+                    {showAgeBubble && (
+                      <motion.div
+                        className="absolute -top-10 left-1/2 -translate-x-1/2 px-3 py-1.5 rounded-full bg-gradient-to-r from-[#B39EEB] to-[#F1A7C5] text-white text-xs font-bold"
+                        initial={{ opacity: 0, y: 10, scale: 0.8 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: -10, scale: 0.8 }}
+                        transition={{ duration: 0.2 }}
+                      >
+                        {conditions.ageRange[0]} - {conditions.ageRange[1]} 岁
+                        <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-2 h-2 bg-[#B39EEB] rotate-45" />
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+
+                {/* 刻度标记 */}
+                <div className="flex justify-between mt-3 px-1">
+                  <span className="text-white/30 text-xs">18</span>
+                  <span className="text-white/30 text-xs">50</span>
+                </div>
+              </motion.div>
+
+              {/* 性别选择 */}
+              <motion.div
+                className="mb-6"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: DURATION_SLOW, delay: 0.25 }}
+              >
+                <span className="text-white/60 text-sm font-medium mb-4 block">性别</span>
+                <div className="relative flex bg-white/[0.03] rounded-[20px] p-1.5 border border-white/[0.06]">
+                  {/* 滑动下划线指示器 */}
+                  <motion.div
+                    className="absolute bottom-1.5 h-0.5 bg-gradient-to-r from-[#B39EEB] to-[#F1A7C5] rounded-full"
+                    initial={false}
+                    animate={{
+                      left: conditions.gender === "all" ? "4px" : conditions.gender === "male" ? "33.33%" : "66.66%",
+                      width: "calc(33.33% - 8px)",
+                    }}
+                    transition={{ duration: 0.2, ease: "easeOut" }}
+                  />
+
+                  {[
+                    { value: "all", label: "全部" },
+                    { value: "male", label: "男" },
+                    { value: "female", label: "女" },
+                  ].map((item) => (
+                    <motion.button
+                      key={item.value}
+                      onClick={() => handleGenderChange(item.value)}
+                      className={`flex-1 py-3 text-sm font-medium transition-colors duration-200 ${
+                        conditions.gender === item.value ? "text-white" : "text-white/50"
+                      }`}
+                      whileTap={{ scale: 0.95 }}
+                    >
+                      {item.label}
+                    </motion.button>
+                  ))}
+                </div>
+              </motion.div>
+
+              {/* 其他条件 */}
+              <motion.div
+                className="mb-8"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: DURATION_SLOW, delay: 0.3 }}
+              >
+                <div className="flex items-center justify-between mb-4">
+                  <span className="text-white/60 text-sm font-medium">其他条件</span>
+                  <span className="text-white/30 text-xs">点击选择</span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  {[
+                    { type: "occupation", label: "职业", icon: BriefcaseIcon, color: "#B39EEB" },
+                    { type: "salary", label: "年薪", icon: WalletIcon, color: "#F1A7C5" },
+                    { type: "location", label: "地区", icon: MapPinIcon, color: "#A3D9E8" },
+                    { type: "zodiac", label: "星座", icon: SparklesIcon, color: "#FDE0A6" },
+                  ].map((item, index) => {
+                    const Icon = item.icon;
+                    const isSet = isConditionSet(item.type);
+                    const displayText = getConditionDisplay(item.type);
+
+                    return (
+                      <motion.button
+                        key={item.type}
+                        onClick={() => openSelectPanel(item.type)}
+                        className={`relative flex items-center gap-3 p-4 rounded-[20px] border transition-all duration-200 ${
+                          isSet
+                            ? "border-[#B39EEB]/30 bg-[#B39EEB]/5"
+                            : "border-white/[0.06] bg-white/[0.02] hover:bg-white/[0.04]"
+                        }`}
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: 0.35 + index * 0.05 }}
+                        whileTap={{ scale: 0.95 }}
+                        whileHover={{ y: -2 }}
+                      >
+                        <div
+                          className="w-10 h-10 rounded-full flex items-center justify-center shrink-0"
+                          style={{
+                            background: isSet ? `${item.color}20` : "rgba(255,255,255,0.05)",
+                          }}
+                        >
+                          <Icon size={18} color={isSet ? item.color : "rgba(255,255,255,0.5)"} />
+                        </div>
+                        <div className="flex-1 min-w-0 text-left">
+                          <p className="text-white/40 text-xs mb-0.5">{item.label}</p>
+                          <p className={`text-sm font-medium truncate ${isSet ? "text-white" : "text-white/50"}`}>
+                            {displayText}
+                          </p>
+                        </div>
+
+                        {/* 已设置标记 */}
+                        {isSet && (
+                          <motion.div
+                            className="w-5 h-5 rounded-full flex items-center justify-center shrink-0"
+                            style={{ background: item.color }}
+                            initial={{ scale: 0 }}
+                            animate={{ scale: 1 }}
+                            transition={{ type: "spring", stiffness: 500, damping: 25 }}
+                          >
+                            <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
+                              <path
+                                d="M1 4L3.5 6.5L9 1"
+                                stroke="white"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              />
+                            </svg>
+                          </motion.div>
+                        )}
+                      </motion.button>
+                    );
+                  })}
+                </div>
+              </motion.div>
+
+              {/* 开始搜索按钮 */}
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: DURATION_SLOW, delay: 0.4 }}
+              >
+                <motion.button
+                  onClick={handleStartSearch}
+                  className="w-full py-4 rounded-full text-base font-bold text-white bg-gradient-to-r from-[#B39EEB] to-[#F1A7C5] shadow-[0_8px_32px_rgba(179,158,235,0.4)]"
+                  whileTap={{ scale: 0.97 }}
+                  whileHover={{ scale: 1.02, y: -2 }}
+                >
+                  <span className="flex items-center justify-center gap-2">
+                    <SlidersHorizontalIcon size={18} />
+                    开始搜索
+                  </span>
+                </motion.button>
+
+                {/* 提示文字 */}
+                <p className="text-center text-white/30 text-xs mt-4">
+                  设置条件，寻找与你最契合的那个TA
+                </p>
+              </motion.div>
+            </div>
+          </motion.main>
+
+          {/* ========== 底部选择面板 ========== */}
+          <BottomSelectPanel
+            isOpen={panelOpen}
+            type={panelType}
+            selectedValue={conditions[panelType]}
+            onClose={closeSelectPanel}
+            onSelect={(value, label) => handleSelect(panelType, value, label)}
+          />
+
+          {/* ========== 提示 Toast ========== */}
+          <AnimatePresence>
+            {showToast && (
+              <motion.div
+                className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-[60] px-6 py-4 rounded-[20px] bg-[#1E1B38]/95 backdrop-blur-xl border border-white/[0.08] shadow-[0_8px_32px_rgba(0,0,0,0.4)]"
+                initial={{ opacity: 0, scale: 0.8, y: 20 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.8, y: -20 }}
+                transition={{ duration: 0.2 }}
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-[#F1A7C5]/20 flex items-center justify-center">
+                    <div className="text-[#F1A7C5]"><SlidersHorizontalIcon size={20} /></div>
+                  </div>
+                  <p className="text-white font-medium">请至少设置一个搜索条件</p>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      );
+    }
+
+    // 渲染应用
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<ConditionMatchSearchPage />);
+  </script>
+</body>
+</html>

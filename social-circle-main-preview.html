@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>IU空间 - 社友圈</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/framer-motion@10.16.4/dist/framer-motion.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+        * { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+        body { margin: 0; padding: 0; overflow-x: hidden; background: #1E1B38; }
+        ::-webkit-scrollbar { width: 0px; background: transparent; }
+
+        .line-clamp-3 {
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        /* 瀑布流布局 */
+        .masonry-grid {
+            column-count: 2;
+            column-gap: 10px;
+        }
+
+        @media (min-width: 640px) {
+            .masonry-grid {
+                column-count: 3;
+                column-gap: 12px;
+            }
+        }
+
+        @media (min-width: 1024px) {
+            .masonry-grid {
+                column-count: 4;
+                column-gap: 12px;
+            }
+        }
+
+        .masonry-item {
+            break-inside: avoid;
+            margin-bottom: 10px;
+        }
+
+        /* 骨架屏闪烁动画 */
+        @keyframes shimmer {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+
+        .shimmer-wrapper {
+            position: relative;
+            overflow: hidden;
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .shimmer-wrapper::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(
+                90deg,
+                transparent 0%,
+                rgba(179, 158, 235, 0.15) 50%,
+                transparent 100%
+            );
+            animation: shimmer 1.5s ease-in-out infinite;
+        }
+
+        /* 下拉刷新动画 */
+        @keyframes refreshSpin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .refresh-spinning {
+            animation: refreshSpin 0.6s linear infinite;
+        }
+
+        /* Tab下划线动画 */
+        .tab-indicator {
+            transition: all 200ms cubic-bezier(0.4, 0, 0.2, 1);
+        }
+    </style>
+    <script>
+        function getAvatarUrl(seed) {
+            const avatarMap = {
+                'xiaoming': './assets/local-images/pravatar-11.jpg',
+                'xiaohong': './assets/local-images/pravatar-12.jpg',
+                'ajie': './assets/local-images/pravatar-13.jpg',
+                'xiaoyu': './assets/local-images/pravatar-14.jpg',
+                'xingkong': './assets/local-images/pravatar-15.jpg',
+                'lvxingzhe': './assets/local-images/pravatar-16.jpg',
+                'meishijia': './assets/local-images/pravatar-17.jpg',
+                'chengxuyuan': './assets/local-images/pravatar-18.jpg',
+                'sheyingshi': './assets/local-images/pravatar-19.jpg',
+                'jianshen': './assets/local-images/pravatar-20.jpg',
+                'dushu': './assets/local-images/pravatar-21.jpg',
+                'yinyueren': './assets/local-images/pravatar-22.jpg',
+                'chanshiguan': './assets/local-images/pravatar-23.jpg',
+                'designer': './assets/local-images/pravatar-24.jpg',
+                'dianying': './assets/local-images/pravatar-25.jpg',
+                'shougongyi': './assets/local-images/pravatar-26.jpg',
+                'gamer': './assets/local-images/pravatar-27.jpg',
+                'zhiwu': './assets/local-images/pravatar-28.jpg'
+            };
+            return avatarMap[seed] || `./assets/local-images/pravatar-${Math.abs(seed.split('').reduce((a, b) => a + b.charCodeAt(0), 0) % 70) + 1}.jpg`;
+        }
+    </script>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef, useCallback } = React;
+        // framer-motion UMD 将 API 挂在 window.Motion 上；动画组件命名空间为 .motion（不是把 exports 当作 motion）
+        const MotionLib = window.Motion || window.FramerMotion || {};
+        const motion = MotionLib.motion || MotionLib;
+
+        // 图标组件
+        const Search = ({ size, className }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />
+            </svg>
+        );
+
+        const Edit3 = ({ size, className }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <path d="M12 20h9" /><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+            </svg>
+        );
+
+        const Bell = ({ size, className }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+            </svg>
+        );
+
+        const Heart = ({ size, className, fill }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill={fill || "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+            </svg>
+        );
+
+        const MessageCircle = ({ size, className }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+            </svg>
+        );
+
+        const Share2 = ({ size, className }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" />
+                <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" /><line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+            </svg>
+        );
+
+        const Play = ({ size, className }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <polygon points="5 3 19 12 5 21 5 3" />
+            </svg>
+        );
+
+        const Pause = ({ size, className }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <rect x="6" y="4" width="4" height="16" /><rect x="14" y="4" width="4" height="16" />
+            </svg>
+        );
+
+        const Home = ({ size, className, fill, fillOpacity }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill={fill || "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} style={{ fillOpacity: fillOpacity || 1 }}>
+                <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><polyline points="9 22 9 12 15 12 15 22" />
+            </svg>
+        );
+
+        const Compass = ({ size, className, fill, fillOpacity }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill={fill || "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} style={{ fillOpacity: fillOpacity || 1 }}>
+                <circle cx="12" cy="12" r="10" /><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
+            </svg>
+        );
+
+        const User = ({ size, className, fill, fillOpacity }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill={fill || "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} style={{ fillOpacity: fillOpacity || 1 }}>
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" />
+            </svg>
+        );
+
+        const MoreHorizontal = ({ size, className }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /><circle cx="5" cy="12" r="1" />
+            </svg>
+        );
+
+        // 模拟数据 - 扩展到18条，包含各种类型
+        const postsData = [
+            {
+                id: 1,
+                author: { name: "小明", avatar: "./assets/local-images/pravatar-11.jpg" },
+                time: "10分钟前",
+                content: "今天天气真好，出去走走~",
+                tags: ["周末出游"],
+                images: ["./assets/local-images/img_7035c746f0c417f2924e.jpg", "./assets/local-images/img_fbbb1d72a3a3c7259a52.jpg", "./assets/local-images/img_d6c94ac58494ae6657ab.jpg"],
+                likes: 128, comments: 23, isLiked: false,
+            },
+            {
+                id: 2,
+                author: { name: "小红", avatar: "./assets/local-images/pravatar-12.jpg" },
+                time: "30分钟前",
+                content: "分享一首好听的歌~ @阿杰 你一定要听！",
+                mentions: ["阿杰"],
+                music: { title: "晴天", artist: "周杰伦", duration: "0:45", cover: "./assets/local-images/img_9a504969edc954fe3d7d.jpg" },
+                likes: 89, comments: 15, isLiked: true,
+            },
+            {
+                id: 3,
+                author: { name: "阿杰", avatar: "./assets/local-images/pravatar-13.jpg" },
+                time: "1小时前",
+                content: "今天的工作终于完成了，感觉整个人都轻松了！大家周末有什么计划吗？有没有人想一起出去玩？",
+                tags: ["工作日常", "周末计划"],
+                likes: 256, comments: 48, isLiked: false,
+            },
+            {
+                id: 4,
+                author: { name: "小雨", avatar: "./assets/local-images/pravatar-14.jpg" },
+                time: "2小时前",
+                content: "发现一家超棒的咖啡店，环境超级治愈！强烈推荐给大家~ #探店 #咖啡时光",
+                tags: ["探店", "咖啡时光"],
+                images: ["./assets/local-images/img_9187cc7713eefa289d14.jpg", "./assets/local-images/img_216d8dbecf3dcd7434c7.jpg"],
+                likes: 567, comments: 92, isLiked: true,
+            },
+            {
+                id: 5,
+                author: { name: "星空", avatar: "./assets/local-images/pravatar-15.jpg" },
+                time: "3小时前",
+                content: "今晚的星空真美，忍不住拍了几张分享给大家",
+                images: ["./assets/local-images/img_674e7b9e520de97b2c2e.jpg"],
+                likes: 892, comments: 156, isLiked: false,
+            },
+            {
+                id: 6,
+                author: { name: "旅行者", avatar: "./assets/local-images/pravatar-16.jpg" },
+                time: "4小时前",
+                content: "刚从云南回来，风景太美了！这次旅行收获满满，推荐大家有机会一定要去",
+                tags: ["旅行", "云南"],
+                images: ["./assets/local-images/img_cef6651b7ea726a7a31c.jpg", "./assets/local-images/img_8655401914dd3997553c.jpg", "./assets/local-images/cover-default.jpg", "./assets/local-images/img_490f06a5a38a2131920a.jpg", "./assets/local-images/img_bd107facf1a99a0eab94.jpg", "./assets/local-images/img_5e6fc6fbf373e0801044.jpg", "./assets/local-images/cover-default.jpg", "./assets/local-images/cover-default.jpg", "./assets/local-images/img_9b98091f8e1c58d5b469.jpg"],
+                likes: 1234, comments: 203, isLiked: true,
+            },
+            {
+                id: 7,
+                author: { name: "美食家", avatar: "./assets/local-images/pravatar-17.jpg" },
+                time: "5小时前",
+                content: "自己做的蛋糕，第一次尝试居然成功了！开心~",
+                tags: ["烘焙", "美食"],
+                video: { thumbnail: "./assets/local-images/img_475142798a97b20d553f.jpg", duration: "00:45" },
+                likes: 445, comments: 67, isLiked: false,
+            },
+            {
+                id: 8,
+                author: { name: "程序员小王", avatar: "./assets/local-images/pravatar-18.jpg" },
+                time: "6小时前",
+                content: "终于把这个bug修好了，调试了一整天，头发都掉了好几根 😂 #程序员日常 #加班",
+                mentions: ["阿杰"],
+                tags: ["程序员日常", "加班"],
+                likes: 789, comments: 134, isLiked: true,
+            },
+            {
+                id: 9,
+                author: { name: "摄影师老李", avatar: "./assets/local-images/pravatar-19.jpg" },
+                time: "7小时前",
+                content: "今天的日落太美了",
+                images: ["./assets/local-images/img_334444b187b895e4bce2.jpg", "./assets/local-images/img_5295d4b205977e22c0ee.jpg", "./assets/local-images/img_5a483f9116ce64446fc3.jpg"],
+                likes: 1567, comments: 278, isLiked: false,
+            },
+            {
+                id: 10,
+                author: { name: "健身达人", avatar: "./assets/local-images/pravatar-20.jpg" },
+                time: "8小时前",
+                content: "坚持健身第100天！感谢一直支持我的朋友们 @小明 @小红 你们也要加油哦！",
+                mentions: ["小明", "小红"],
+                tags: ["健身", "自律"],
+                images: ["./assets/local-images/img_ab58fead7c35ae17371d.jpg"],
+                likes: 2345, comments: 356, isLiked: true,
+            },
+            {
+                id: 11,
+                author: { name: "读书爱好者", avatar: "./assets/local-images/pravatar-21.jpg" },
+                time: "9小时前",
+                content: "最近在读《百年孤独》，马尔克斯的文笔真的太棒了。每个人物都那么鲜活，魔幻现实主义的魅力让人沉醉其中无法自拔。强烈推荐给喜欢文学的朋友们~",
+                tags: ["读书", "好书推荐"],
+                likes: 334, comments: 56, isLiked: false,
+            },
+            {
+                id: 12,
+                author: { name: "音乐人小陈", avatar: "./assets/local-images/pravatar-22.jpg" },
+                time: "10小时前",
+                content: "新歌录制完成啦！这是我的第一首原创歌曲，希望大家喜欢 ❤️",
+                music: { title: "星光下的约定", artist: "小陈", duration: "03:25", cover: "./assets/local-images/img_9a504969edc954fe3d7d.jpg" },
+                tags: ["原创音乐", "新歌发布"],
+                likes: 1890, comments: 423, isLiked: true,
+            },
+            {
+                id: 13,
+                author: { name: "铲屎官", avatar: "./assets/local-images/pravatar-23.jpg" },
+                time: "11小时前",
+                content: "我家猫咪今天又调皮了，把花瓶打碎了还一脸无辜地看着我 😹",
+                images: ["./assets/local-images/img_6fdfed0cdea43499a01a.jpg", "./assets/local-images/img_7e461f38b034810067cc.jpg"],
+                tags: ["萌宠", "猫咪"],
+                likes: 2678, comments: 489, isLiked: false,
+            },
+            {
+                id: 14,
+                author: { name: "设计师Amy", avatar: "./assets/local-images/pravatar-24.jpg" },
+                time: "12小时前",
+                content: "完成了一个新的UI设计项目，这个配色方案我超级满意！渐变色的运用让整个界面看起来更有层次感和现代感",
+                tags: ["设计", "UI/UX"],
+                images: ["./assets/local-images/img_d5cdfa6c6f5bee775aac.jpg", "./assets/local-images/img_0c83a0400eae321602b5.jpg", "./assets/local-images/img_31c35ed6e7e62db2bce9.jpg", "./assets/local-images/img_0c2c6febf48f4a9d3d6f.jpg"],
+                likes: 1456, comments: 234, isLiked: true,
+            },
+            {
+                id: 15,
+                author: { name: "电影迷", avatar: "./assets/local-images/pravatar-25.jpg" },
+                time: "13小时前",
+                content: "刚刚看完《星际穿越》，诺兰的每一部电影都是艺术品。时间和爱的主题让人深思，汉斯·季默的配乐更是点睛之笔。年度最佳无疑！",
+                tags: ["电影", "影评"],
+                video: { thumbnail: "./assets/local-images/img_e00a06e2d43853eb4197.jpg", duration: "02:30" },
+                likes: 987, comments: 167, isLiked: false,
+            },
+            {
+                id: 16,
+                author: { name: "手工艺人", avatar: "./assets/local-images/pravatar-26.jpg" },
+                time: "14小时前",
+                content: "手工编织的围巾终于完成了，送给妈妈的生日礼物 🎁",
+                images: ["./assets/local-images/cover-default.jpg"],
+                tags: ["手工", "礼物"],
+                likes: 654, comments: 98, isLiked: true,
+            },
+            {
+                id: 17,
+                author: { name: "游戏玩家", avatar: "./assets/local-images/pravatar-27.jpg" },
+                time: "15小时前",
+                content: "通宵打游戏终于通关了！这个游戏的剧情太精彩了，结局让我哭了好久 @阿杰 我们一起开黑吧！",
+                mentions: ["阿杰"],
+                tags: ["游戏", "通关"],
+                images: ["./assets/local-images/img_01d4248a22b0cc259424.jpg", "./assets/local-images/img_998d6ee5624393c8a844.jpg", "./assets/local-images/img_59c74268ea544c606a6a.jpg"],
+                likes: 1123, comments: 189, isLiked: false,
+            },
+            {
+                id: 18,
+                author: { name: "植物爱好者", avatar: "./assets/local-images/pravatar-28.jpg" },
+                time: "16小时前",
+                content: "阳台上的多肉植物又长出新叶子了，看着它们一天天长大真的很有成就感",
+                tags: ["多肉植物", "生活记录"],
+                likes: 432, comments: 76, isLiked: true,
+            },
+        ];
+
+        const navItems = [
+            { id: "home", label: "首页", icon: Home, url: "home-preview.html" },
+            { id: "community", label: "社友圈", icon: Compass, url: "community-preview.html" },
+            { id: "message", label: "消息", icon: MessageCircle, badge: 3, url: "message-center-preview.html" },
+            { id: "profile", label: "我的", icon: User, url: "#" }
+        ];
+
+        const tabs = [
+            { id: "recommend", label: "推荐", hasNew: true },
+            { id: "latest", label: "最新", hasNew: true },
+            { id: "following", label: "关注", hasNew: false },
+        ];
+
+        // 音乐播放器组件
+        const MusicPlayer = ({ music }) => {
+            const [isPlaying, setIsPlaying] = useState(false);
+            return (
+                <div className="flex items-center gap-3 p-3 rounded-xl bg-white/[0.03] border border-white/[0.08]">
+                    <div className="relative w-12 h-12 rounded-xl overflow-hidden shrink-0">
+                        <img src={music.cover} className="w-full h-full object-cover" alt="" />
+                        {isPlaying && (
+                            <div className="absolute inset-0 bg-black/30 flex items-center justify-center gap-0.5">
+                                <div className="w-1 h-3 bg-white animate-pulse" />
+                                <div className="w-1 h-4 bg-white animate-pulse" style={{ animationDelay: '0.1s' }} />
+                                <div className="w-1 h-2 bg-white animate-pulse" style={{ animationDelay: '0.2s' }} />
+                            </div>
+                        )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium text-white truncate">{music.title}</p>
+                        <p className="text-xs text-white/50 truncate">{music.artist}</p>
+                    </div>
+                    <button onClick={() => setIsPlaying(!isPlaying)} className="w-8 h-8 rounded-full bg-[#B39EEB]/20 flex items-center justify-center text-[#B39EEB] hover:bg-[#B39EEB]/30 transition-colors">
+                        {isPlaying ? <Pause size={14} /> : <Play size={14} className="ml-0.5" />}
+                    </button>
+                </div>
+            );
+        };
+
+        // 骨架屏卡片组件
+        const SkeletonCard = () => (
+            <div className="rounded-xl bg-white/[0.04] border border-white/[0.06] p-4 masonry-item">
+                {/* 头像和名字 */}
+                <div className="flex items-center gap-3 mb-3">
+                    <div className="w-10 h-10 rounded-full shimmer-wrapper" style={{ borderRadius: '50%' }} />
+                    <div className="flex-1">
+                        <div className="h-3 w-20 rounded shimmer-wrapper mb-2" />
+                        <div className="h-2 w-14 rounded shimmer-wrapper" />
+                    </div>
+                </div>
+
+                {/* 文字内容 */}
+                <div className="mb-3 space-y-2">
+                    <div className="h-2.5 w-full rounded shimmer-wrapper" />
+                    <div className="h-2.5 w-4/5 rounded shimmer-wrapper" />
+                    <div className="h-2.5 w-3/5 rounded shimmer-wrapper" />
+                </div>
+
+                {/* 图片占位 */}
+                <div className="w-full aspect-square rounded-lg shimmer-wrapper mb-3" />
+
+                {/* 互动区 */}
+                <div className="flex items-center justify-between pt-3 border-t border-white/[0.06]">
+                    <div className="flex items-center gap-1.5">
+                        <div className="w-4 h-4 rounded shimmer-wrapper" style={{ borderRadius: '50%' }} />
+                        <div className="h-2.5 w-6 rounded shimmer-wrapper" />
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                        <div className="w-4 h-4 rounded shimmer-wrapper" style={{ borderRadius: '50%' }} />
+                        <div className="h-2.5 w-6 rounded shimmer-wrapper" />
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                        <div className="w-4 h-4 rounded shimmer-wrapper" style={{ borderRadius: '50%' }} />
+                        <div className="h-2.5 w-8 rounded shimmer-wrapper" />
+                    </div>
+                </div>
+            </div>
+        );
+
+        // 空状态组件
+        const EmptyState = ({ onPublish }) => (
+            <motion.div
+                className="flex flex-col items-center justify-center py-16 px-6"
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.4 }}
+            >
+                {/* 引导插画 */}
+                <div className="w-40 h-40 mb-6 relative">
+                    <svg viewBox="0 0 200 200" className="w-full h-full">
+                        <defs>
+                            <linearGradient id="emptyGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                                <stop offset="0%" stopColor="#B39EEB" stopOpacity="0.3" />
+                                <stop offset="100%" stopColor="#F1A7C5" stopOpacity="0.3" />
+                            </linearGradient>
+                        </defs>
+                        <circle cx="100" cy="80" r="50" fill="url(#emptyGrad)" />
+                        <circle cx="70" cy="75" r="6" fill="#1E1B38" />
+                        <circle cx="130" cy="75" r="6" fill="#1E1B38" />
+                        <path d="M 80 100 Q 100 115 120 100" stroke="#1E1B38" strokeWidth="3" fill="none" strokeLinecap="round" />
+                        <ellipse cx="100" cy="150" rx="60" ry="20" fill="url(#emptyGrad)" opacity="0.5" />
+                        <path d="M 60 140 Q 100 160 140 140" stroke="#B39EEB" strokeWidth="2" fill="none" opacity="0.5" />
+                    </svg>
+                </div>
+
+                {/* 文案 */}
+                <h3 className="text-lg font-semibold text-white mb-2">还没有动态</h3>
+                <p className="text-sm text-white/50 text-center mb-6 max-w-xs">
+                    快来发布你的第一条动态吧，和大家分享你的生活点滴~
+                </p>
+
+                {/* 发布按钮 */}
+                <button
+                    onClick={onPublish}
+                    className="px-8 py-3 rounded-full bg-gradient-to-r from-[#B39EEB] to-[#F1A7C5] text-white font-semibold text-sm shadow-lg shadow-purple-500/25 hover:shadow-purple-500/40 transition-all active:scale-95"
+                >
+                    发布动态
+                </button>
+            </motion.div>
+        );
+
+        // 动态卡片组件
+        const PostCard = ({ post, index }) => {
+            const [liked, setLiked] = useState(post.isLiked);
+            const [likeCount, setLikeCount] = useState(post.likes);
+
+            const handleLike = () => {
+                setLiked(!liked);
+                setLikeCount(liked ? likeCount - 1 : likeCount + 1);
+            };
+
+            const handleTopicClick = (topic) => {
+                window.location.href = `social-circle-topic-preview.html?topic=${encodeURIComponent(topic)}`;
+            };
+
+            const handleShareClick = (e) => {
+                e.stopPropagation();
+                window.location.href = 'social-circle-share-preview.html';
+            };
+
+            const handleCardClick = () => {
+                window.location.href = 'social-circle-detail-preview.html';
+            };
+
+            return (
+                <motion.div
+                    className="rounded-xl bg-white/[0.04] backdrop-blur-md border border-white/[0.06] p-4 masonry-item"
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.2, delay: index * 0.05 }}
+                    whileHover={{ y: -2, transition: { duration: 0.2 } }}
+                >
+                    {/* 作者信息 */}
+                    <div className="flex items-center justify-between mb-3">
+                        <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-full p-0.5 bg-gradient-to-br from-[#B39EEB] to-[#F1A7C5]">
+                                <img src={post.author.avatar} className="w-full h-full rounded-full object-cover border-2 border-[#1E1B38]" alt={post.author.name} />
+                            </div>
+                            <div>
+                                <p className="text-sm font-semibold text-white">{post.author.name}</p>
+                                <p className="text-xs text-white/40">{post.time}</p>
+                            </div>
+                        </div>
+                        <button className="p-2 rounded-full hover:bg-white/[0.05] transition-colors">
+                            <MoreHorizontal size={18} className="text-white/40" />
+                        </button>
+                    </div>
+
+                    {/* 内容 */}
+                    <div className="mb-3">
+                        <p className="text-sm text-white/90 leading-relaxed line-clamp-3" onClick={handleCardClick}>
+                            {post.mentions && post.mentions.length > 0 && (
+                                <span className="text-[#B39EEB]">
+                                    {post.mentions.map((mention, i) => (
+                                        <span key={i}>@{mention} </span>
+                                    ))}
+                                </span>
+                            )}
+                            {post.content}
+                        </p>
+                        {post.tags && post.tags.length > 0 && (
+                            <div className="flex flex-wrap gap-2 mt-2">
+                                {post.tags.map(tag => (
+                                    <span key={tag} className="px-2 py-1 rounded-full bg-[#B39EEB]/10 text-[#B39EEB] text-xs font-medium cursor-pointer hover:bg-[#B39EEB]/20 transition-colors" onClick={() => handleTopicClick(tag)}>
+                                        #{tag}
+                                    </span>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+
+                    {/* 图片网格 - 遵循1-9张规则 */}
+                    {post.images && post.images.length > 0 && (
+                        <div className={`grid gap-1.5 mb-3 ${
+                            post.images.length === 1 ? "grid-cols-1" :
+                            post.images.length === 2 ? "grid-cols-2" :
+                            post.images.length === 4 ? "grid-cols-2" :
+                            "grid-cols-3"
+                        }`}>
+                            {post.images.slice(0, 9).map((img, i) => (
+                                <motion.div
+                                    key={i}
+                                    className={`relative rounded-lg overflow-hidden ${
+                                        post.images.length === 1 ? "aspect-[4/5]" :
+                                        post.images.length === 2 ? "aspect-square" :
+                                        "aspect-square"
+                                    }`}
+                                    whileHover={{ scale: 1.02 }}
+                                    whileTap={{ scale: 0.98 }}
+                                >
+                                    <img src={img} className="w-full h-full object-cover" alt="" loading="lazy" />
+                                    {/* 超过9张显示更多提示 */}
+                                    {i === 8 && post.images.length > 9 && (
+                                        <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
+                                            <span className="text-white font-semibold text-lg">+{post.images.length - 9}</span>
+                                        </div>
+                                    )}
+                                </motion.div>
+                            ))}
+                        </div>
+                    )}
+
+                    {/* 视频卡片 */}
+                    {post.video && (
+                        <div className="relative rounded-lg overflow-hidden mb-3 aspect-video">
+                            <img src={post.video.thumbnail} className="w-full h-full object-cover" alt="" loading="lazy" />
+                            <div className="absolute inset-0 bg-black/30 flex items-center justify-center">
+                                <div className="w-14 h-14 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center">
+                                    <Play size={24} className="text-white ml-1" />
+                                </div>
+                            </div>
+                            <div className="absolute bottom-2 right-2 px-2 py-1 rounded bg-black/60 text-white text-xs font-medium">
+                                {post.video.duration}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* 音乐播放器 */}
+                    {post.music && (
+                        <div className="mb-3">
+                            <MusicPlayer music={post.music} />
+                        </div>
+                    )}
+
+                    {/* 互动按钮 */}
+                    <div className="flex items-center justify-between pt-3 border-t border-white/[0.06]">
+                        <motion.button
+                            onClick={handleLike}
+                            className={`flex items-center gap-1.5 text-sm transition-colors ${liked ? "text-[#F1A7C5]" : "text-white/50 hover:text-white/70"}`}
+                            whileTap={{ scale: 0.9 }}
+                        >
+                            <motion.div
+                                animate={liked ? { scale: [1, 1.3, 0.9, 1.1, 1] } : { scale: 1 }}
+                                transition={{ duration: 0.4 }}
+                            >
+                                <Heart size={18} fill={liked ? "#F1A7C5" : "none"} />
+                            </motion.div>
+                            <span className="font-medium">{likeCount}</span>
+                        </motion.button>
+                        <button onClick={(e) => { e.stopPropagation(); window.location.href = 'social-circle-comment-preview.html'; }} className="flex items-center gap-1.5 text-sm text-white/50 hover:text-white/70 transition-colors">
+                            <MessageCircle size={18} />
+                            <span>{post.comments}</span>
+                        </button>
+                        <button onClick={handleShareClick} className="flex items-center gap-1.5 text-sm text-white/50 hover:text-white/70 transition-colors">
+                            <Share2 size={18} />
+                            <span>分享</span>
+                        </button>
+                    </div>
+                </motion.div>
+            );
+        };
+
+        // 主应用组件
+        function CommunityPage() {
+            const [activeTab, setActiveTab] = useState("recommend");
+            const [activeNav, setActiveNav] = useState("community");
+            const [posts, setPosts] = useState(postsData);
+            const [isLoading, setIsLoading] = useState(true);
+            const [isLoadingMore, setIsLoadingMore] = useState(false);
+            const [isRefreshing, setIsRefreshing] = useState(false);
+            const [pullDistance, setPullDistance] = useState(0);
+            const [showEmptyState, setShowEmptyState] = useState(false);
+            const [tabDots, setTabDots] = useState({ recommend: true, latest: true, following: false });
+
+            const feedScrollRef = useRef(null);
+            const touchStartY = useRef(0);
+            const isPulling = useRef(false);
+
+            // 初始加载模拟
+            useEffect(() => {
+                const timer = setTimeout(() => {
+                    setIsLoading(false);
+                }, 1500);
+                return () => clearTimeout(timer);
+            }, []);
+
+            // 下拉刷新手势检测
+            const handleTouchStart = useCallback((e) => {
+                if (feedScrollRef.current && feedScrollRef.current.scrollTop <= 0) {
+                    touchStartY.current = e.touches[0].clientY;
+                    isPulling.current = true;
+                }
+            }, []);
+
+            const handleTouchMove = useCallback((e) => {
+                if (!isPulling.current) return;
+
+                const currentY = e.touches[0].clientY;
+                const distance = currentY - touchStartY.current;
+
+                if (distance > 0 && feedScrollRef.current && feedScrollRef.current.scrollTop <= 0) {
+                    e.preventDefault();
+                    setPullDistance(Math.min(distance * 0.5, 80));
+                }
+            }, []);
+
+            const handleTouchEnd = useCallback(() => {
+                if (!isPulling.current) return;
+                isPulling.current = false;
+
+                if (pullDistance > 50) {
+                    performRefresh();
+                } else {
+                    setPullDistance(0);
+                }
+            }, [pullDistance]);
+
+            // 执行刷新
+            const performRefresh = async () => {
+                setIsRefreshing(true);
+
+                // 模拟刷新延迟
+                await new Promise(resolve => setTimeout(resolve, 800));
+
+                // 随机打乱数据顺序模拟刷新
+                const shuffled = [...postsData].sort(() => Math.random() - 0.5);
+                setPosts(shuffled);
+
+                setIsRefreshing(false);
+                setPullDistance(0);
+            };
+
+            // 加载更多
+            const loadMore = async () => {
+                if (isLoadingMore) return;
+
+                setIsLoadingMore(true);
+
+                // 模拟加载延迟
+                await new Promise(resolve => setTimeout(resolve, 1000));
+
+                // 生成新的模拟数据
+                const newPosts = postsData.slice(0, 3).map((post, index) => ({
+                    ...post,
+                    id: posts.length + index + 1,
+                    time: "刚刚",
+                }));
+
+                setPosts(prev => [...prev, ...newPosts]);
+                setIsLoadingMore(false);
+            };
+
+            // 滚动监听 - 上拉加载更多
+            useEffect(() => {
+                const container = feedScrollRef.current;
+                if (!container) return;
+
+                const handleScroll = () => {
+                    const { scrollTop, scrollHeight, clientHeight } = container;
+                    if (scrollHeight - scrollTop - clientHeight < 200 && !isLoadingMore) {
+                        loadMore();
+                    }
+                };
+
+                container.addEventListener('scroll', handleScroll);
+                return () => container.removeEventListener('scroll', handleScroll);
+            }, [isLoadingMore]);
+
+            // Tab切换时清除红点
+            const handleTabChange = (tabId) => {
+                setActiveTab(tabId);
+                setTabDots(prev => ({ ...prev, [tabId]: false }));
+            };
+
+            // 导航点击处理
+            const handleNavClick = (navId) => {
+                setActiveNav(navId);
+                const routeMap = {
+                    "home": "home-preview.html",
+                    "community": "community-preview.html",
+                    "message": "message-center-preview.html",
+                    "profile": "#",
+                };
+                const targetRoute = routeMap[navId];
+                if (targetRoute && targetRoute !== "#" && navId !== "community") {
+                    window.location.href = targetRoute;
+                }
+            };
+
+            return (
+                <div className="relative w-full min-h-screen bg-[#1E1B38] text-white flex overflow-hidden">
+                    {/* 全局背景 */}
+                    <div className="fixed inset-0 bg-gradient-to-br from-[#1C1936] via-[#2B2455] to-[#16142E] pointer-events-none z-0" />
+                    <div className="fixed inset-0 overflow-hidden pointer-events-none z-0">
+                        <div className="absolute -top-32 -left-32 w-[600px] h-[600px] bg-[#F1A7C5]/10 rounded-full blur-[120px]" />
+                        <div className="absolute top-1/3 -right-40 w-[500px] h-[500px] bg-[#A3D9E8]/10 rounded-full blur-[140px]" />
+                        <div className="absolute -bottom-40 left-0 w-96 h-96 bg-[#B39EEB]/15 rounded-full blur-[100px]" />
+                    </div>
+
+                    <main className="relative z-10 flex-1 flex flex-col overflow-hidden">
+                        {/* 顶部导航栏 */}
+                        <motion.header
+                            className="px-4 pt-12 pb-3 flex items-center justify-between"
+                            initial={{ opacity: 0, y: -20 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.5 }}
+                        >
+                            {/* 左侧搜索图标 */}
+                            <button className="p-2 rounded-full hover:bg-white/[0.05] active:bg-white/[0.10] transition-colors" onClick={() => window.location.href = 'social-circle-search-preview.html'}>
+                                <Search size={22} className="text-white/70" />
+                            </button>
+
+                            {/* 中间标题 */}
+                            <h1 className="text-lg font-bold text-white">社友圈</h1>
+
+                            {/* 右侧操作按钮组 */}
+                            <div className="flex items-center gap-1">
+                                {/* 发布按钮 */}
+                                <button className="p-2 rounded-full hover:bg-white/[0.05] active:bg-white/[0.10] transition-colors" onClick={() => window.location.href = 'social-circle-publish-preview.html'}>
+                                    <Edit3 size={22} className="text-white/70" />
+                                </button>
+
+                                {/* 通知铃铛（带红点） */}
+                                <button className="relative p-2 rounded-full hover:bg-white/[0.05] active:bg-white/[0.10] transition-colors" onClick={() => window.location.href = 'message-center-preview.html'}>
+                                    <Bell size={22} className="text-white/70" />
+                                    <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-[#F1A7C5] rounded-full border-2 border-[#1E1B38]" />
+                                </button>
+                            </div>
+                        </motion.header>
+
+                        {/* Tab栏 - 带红点和滑动动画 */}
+                        <motion.div
+                            className="px-4 pb-3"
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            transition={{ delay: 0.1 }}
+                        >
+                            <div className="flex gap-8 relative">
+                                {tabs.map(tab => (
+                                    <button
+                                        key={tab.id}
+                                        onClick={() => handleTabChange(tab.id)}
+                                        className="relative py-2 flex items-center gap-1.5 group"
+                                    >
+                                        <span className={`text-sm font-medium transition-colors ${activeTab === tab.id ? "text-white" : "text-white/50 group-hover:text-white/70"}`}>
+                                            {tab.label}
+                                        </span>
+                                        {/* 新内容红点提示 */}
+                                        {tabDots[tab.id] && (
+                                            <span className="w-1.5 h-1.5 bg-[#F1A7C5] rounded-full" />
+                                        )}
+                                        {/* 下划线指示器 */}
+                                        {activeTab === tab.id && (
+                                            <motion.div
+                                                className="absolute bottom-0 left-0 right-0 h-0.5 bg-gradient-to-r from-[#B39EEB] to-[#F1A7C5] rounded-full tab-indicator"
+                                                layoutId="tabIndicator"
+                                                transition={{ duration: 0.2, ease: "easeInOut" }}
+                                            />
+                                        )}
+                                    </button>
+                                ))}
+                            </div>
+                        </motion.div>
+
+                        {/* 下拉刷新区域 */}
+                        {pullDistance > 0 && (
+                            <motion.div
+                                className="flex items-center justify-center py-4"
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                style={{
+                                    transform: `translateY(${Math.min(pullDistance, 60)}px)`
+                                }}
+                            >
+                                <motion.div
+                                    animate={isRefreshing ? { rotate: 360 } : { rotate: pullDistance > 50 ? 180 : 0 }}
+                                    transition={isRefreshing ? { duration: 0.6, repeat: Infinity, ease: "linear" } : { duration: 0.3 }}
+                                >
+                                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#B39EEB" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                        <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+                                    </svg>
+                                </motion.div>
+                                <span className="ml-2 text-sm text-[#B39EEB] font-medium">
+                                    {isRefreshing ? "刷新中..." : pullDistance > 50 ? "释放刷新" : "下拉刷新"}
+                                </span>
+                            </motion.div>
+                        )}
+
+                        {/* 动态流内容区域 */}
+                        <div
+                            ref={feedScrollRef}
+                            className="flex-1 overflow-y-auto px-4 pb-24 overscroll-contain"
+                            onTouchStart={handleTouchStart}
+                            onTouchMove={handleTouchMove}
+                            onTouchEnd={handleTouchEnd}
+                        >
+                            {/* 加载状态 - 骨架屏 */}
+                            {isLoading ? (
+                                <div className="masonry-grid pt-4">
+                                    {[1, 2, 3].map(i => <SkeletonCard key={i} />)}
+                                </div>
+                            ) : showEmptyState ? (
+                                /* 空状态页 */
+                                <EmptyState onPublish={() => setShowEmptyState(false)} />
+                            ) : (
+                                /* 瀑布流布局 */
+                                <>
+                                    <motion.div
+                                        className="masonry-grid pt-4"
+                                        initial={{ opacity: 0, y: 10 }}
+                                        animate={{ opacity: 1, y: 0 }}
+                                        transition={{ duration: 0.2 }}
+                                    >
+                                        {posts.map((post, index) => (
+                                            <PostCard key={post.id} post={post} index={index} />
+                                        ))}
+                                    </motion.div>
+
+                                    {/* 上拉加载更多 - 骨架屏占位 */}
+                                    {isLoadingMore && (
+                                        <div className="masonry-grid mt-4">
+                                            {[1, 2, 3].map(i => <SkeletonCard key={`loading-${i}`} />)}
+                                        </div>
+                                    )}
+
+                                    {/* 底部提示 */}
+                                    {!isLoadingMore && (
+                                        <div className="text-center py-8">
+                                            <span className="text-xs text-white/40">已经到底了~</span>
+                                        </div>
+                                    )}
+                                </>
+                            )}
+                        </div>
+
+                        {/* 底部导航栏 */}
+                        <nav className="fixed bottom-0 left-0 right-0 z-30 pb-6 pt-3 px-4 rounded-t-[32px]"
+                             style={{
+                                 background: "rgba(30, 27, 56, 0.85)",
+                                 backdropFilter: "blur(32px)",
+                                 borderTop: "1px solid rgba(255, 255, 255, 0.08)"
+                             }}>
+                            <div className="flex items-center justify-around max-w-md mx-auto">
+                                {navItems.map(item => {
+                                    const Icon = item.icon;
+                                    const isActive = activeNav === item.id;
+                                    return (
+                                        <motion.button
+                                            key={item.id}
+                                            className="relative flex flex-col items-center gap-1 py-2 px-4 cursor-pointer"
+                                            onClick={() => handleNavClick(item.id)}
+                                            whileTap={{ scale: 0.9 }}
+                                        >
+                                            <div className="relative">
+                                                {Icon && (
+                                                    <Icon
+                                                        size={24}
+                                                        className={isActive ? "text-[#B39EEB]" : "text-white/50"}
+                                                        fill={isActive ? "#B39EEB" : "none"}
+                                                        fillOpacity={0.2}
+                                                    />
+                                                )}
+                                                {/* 消息角标 */}
+                                                {item.badge && (
+                                                    <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-[#F1A7C5] rounded-full flex items-center justify-center text-[10px] font-bold text-white">
+                                                        {item.badge}
+                                                    </span>
+                                                )}
+                                            </div>
+                                            <span className={`text-[10px] font-medium ${isActive ? "text-white" : "text-white/50"}`}>
+                                                {item.label}
+                                            </span>
+                                            {/* 当前选中指示器 */}
+                                            {isActive && (
+                                                <motion.div
+                                                    className="absolute -bottom-1 w-1 h-1 rounded-full bg-[#B39EEB]"
+                                                    layoutId="navIndicator"
+                                                    transition={{ type: "spring", stiffness: 400, damping: 30 }}
+                                                />
+                                            )}
+                                        </motion.button>
+                                    );
+                                })}
+                            </div>
+                        </nav>
+                    </main>
+                </div>
+            );
+        }
+
+        // 渲染应用
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<CommunityPage />);
+    </script>
+</body>
+</html>

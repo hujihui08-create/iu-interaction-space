@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>群聊管理 - IU交互空间</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #1E1B38; }
+    body { position: relative; }
+    #root { width: 100%; min-height: 100vh; margin: 0 auto; position: relative; }
+    @keyframes fadeInUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes fadeInDown { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+    .animate-fade-in-up { animation: fadeInUp 0.5s ease-out forwards; }
+    .animate-fade-in-down { animation: fadeInDown 0.5s ease-out forwards; }
+    .gradient-btn { background: linear-gradient(135deg, #B39EEB 0%, #F1A7C5 100%); }
+    .context-menu { animation: fadeInUp 0.2s ease-out forwards; }
+
+    @supports (padding: env(safe-area-inset-bottom)) {
+      .safe-area-inset-bottom {
+        padding-bottom: env(safe-area-inset-bottom);
+      }
+    }
+
+    @media (max-width: 430px) {
+      #root { max-width: 100%; }
+    }
+
+    .scrollbar-hide::-webkit-scrollbar { display: none; }
+    .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body><div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback } = React;
+
+// Icons
+const IconArrowLeft = () => (
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+);
+const IconClock = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+);
+const IconUserAdd = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="16" y1="11" x2="22" y2="11"/></svg>
+);
+const IconMegaphone = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 11l18-5v10L3 14z"/><path d="M11.6 16.8a3 3 0 01-5.8-1.6"/></svg>
+);
+const IconClipboard = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 4h2a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>
+);
+const IconTrash = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
+);
+const IconWarning = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+);
+const IconChevronRight = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+);
+
+// ErrorBoundary
+class ErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+  static getDerivedStateFromError(error) { return { hasError: true }; }
+  render() {
+    if (this.state.hasError) return <div style={{ padding: 40, textAlign: 'center', color: '#fff' }}>页面加载出错</div>;
+    return this.props.children;
+  }
+}
+
+const mockMembers = [
+  { id: 1, nickname: '张三', avatar: '#B39EEB', role: 'owner', joinTime: '2026-04-15 09:30' },
+  { id: 2, nickname: '李四', avatar: '#F1A7C5', role: 'admin', joinTime: '2026-04-15 10:15' },
+  { id: 3, nickname: '王五', avatar: '#6EC6FF', role: 'member', joinTime: '2026-04-15 11:20' },
+  { id: 4, nickname: '赵六', avatar: '#81D4FA', role: 'member', joinTime: '2026-04-15 12:05' },
+  { id: 5, nickname: '孙七', avatar: '#A5D6A7', role: 'member', joinTime: '2026-04-15 13:30' },
+  { id: 6, nickname: '周八', avatar: '#FFCC80', role: 'member', joinTime: '2026-04-15 14:45' },
+  { id: 7, nickname: '吴九', avatar: '#CE93D8', role: 'member', joinTime: '2026-04-15 15:10' },
+  { id: 8, nickname: '郑十', avatar: '#90CAF9', role: 'member', joinTime: '2026-04-15 16:00' },
+];
+
+function App() {
+  const [showDissolveModal, setShowDissolveModal] = useState(false);
+  const [contextMenu, setContextMenu] = useState(null);
+  const [countdown, setCountdown] = useState({ hours: 1, minutes: 30 });
+  const [longPressTimer, setLongPressTimer] = useState(null);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setCountdown(prev => {
+        let totalMinutes = prev.hours * 60 + prev.minutes - 1;
+        if (totalMinutes <= 0) totalMinutes = 90;
+        return { hours: Math.floor(totalMinutes / 60), minutes: totalMinutes % 60 };
+      });
+    }, 60000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const handleLongPressStart = (e, member) => {
+    const timer = setTimeout(() => {
+      setContextMenu({ member, x: e.touches ? e.touches[0].clientX : e.clientX, y: e.touches ? e.touches[0].clientY : e.clientY });
+    }, 500);
+    setLongPressTimer(timer);
+  };
+
+  const handleLongPressEnd = () => {
+    if (longPressTimer) {
+      clearTimeout(longPressTimer);
+      setLongPressTimer(null);
+    }
+  };
+
+  const closeContextMenu = () => setContextMenu(null);
+
+  const getRoleTag = (role) => {
+    if (role === 'owner') return <span className="text-xs text-[#FFD700] font-medium ml-2">👑 群主</span>;
+    if (role === 'admin') return <span className="text-xs text-[#64B5F6] font-medium ml-2">🛡 管理员</span>;
+    return null;
+  };
+
+  return (
+    <div
+      className="flex h-[100dvh] max-h-[100dvh] flex-col overflow-hidden bg-[#1E1B38] text-white"
+      onClick={closeContextMenu}
+    >
+      {/* 顶部固定区：导航 + 倒计时（flex 顶栏，避免父级 transform 导致 fixed 异常） */}
+      <header className="relative z-40 shrink-0 border-b border-white/5 bg-[#1E1B38]/95 backdrop-blur-md pt-[max(8px,env(safe-area-inset-top,0px))]">
+        <div className="mx-auto w-full">
+          <div className="flex items-center justify-between px-4 py-3">
+            <button type="button" onClick={() => window.location.href = 'chat-detail-preview.html?conversationId=group-2&type=group'} className="-ml-1 p-1 transition-opacity active:opacity-60">
+              <IconArrowLeft />
+            </button>
+            <h1 className="text-lg font-semibold">群聊管理</h1>
+            <div className="w-6" aria-hidden="true" />
+          </div>
+          <div
+            className="mx-3 mb-2 flex items-center gap-3 rounded-xl p-3 shadow-lg"
+            style={{ background: 'linear-gradient(135deg, #FF4444 0%, #CC0000 100%)' }}
+          >
+            <IconWarning />
+            <span className="flex-1 text-sm font-medium">⚠ 群聊将在{countdown.hours}小时{countdown.minutes}分后自动解散</span>
+          </div>
+        </div>
+      </header>
+
+      {/* 中间可滚动区 */}
+      <div className="scrollbar-hide min-h-0 flex-1 overflow-y-auto overscroll-y-contain pb-4">
+      {/* 群聊信息卡片 */}
+      <div className="mx-4 mt-4 p-4 rounded-2xl bg-white/5 backdrop-blur-sm border border-white/10">
+        <div className="flex items-center gap-3">
+          <div className="w-16 h-16 rounded-xl flex items-center justify-center text-white text-xl font-bold shrink-0"
+               style={{ background: 'linear-gradient(135deg, #B39EEB 0%, #F1A7C5 100%)' }}>
+            徒
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="font-semibold text-base truncate">周末户外徒步-群聊</span>
+              <span className="text-xs px-2 py-0.5 rounded-full bg-gray-500/20 text-gray-400 shrink-0">临时群聊</span>
+            </div>
+            <div className="flex items-center gap-1 mt-1.5 text-gray-400 text-xs">
+              <IconClock />
+              <span>预计解散时间：{String(new Date().getHours() + countdown.hours).padStart(2,'0')}:{String(new Date().getMinutes() + countdown.minutes).padStart(2,'0')}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 群成员列表 - 收起显示 */}
+      <div className="mx-4 mt-5">
+        <div className="flex items-center justify-between mb-3 px-1">
+          <h2 className="text-sm font-semibold text-gray-300">群成员 ({mockMembers.length}人)</h2>
+          {mockMembers.length > 3 && (
+            <button
+              onClick={() => window.location.href = 'social-space-group-members-preview.html'}
+              className="flex items-center gap-1 text-xs text-[#B39EEB] hover:text-[#D4C4EB] active:opacity-70 transition-colors"
+            >
+              <span>查看全部</span>
+              <IconChevronRight />
+            </button>
+          )}
+        </div>
+        <div className="space-y-1">
+          {mockMembers.slice(0, 3).map((member) => (
+            <div
+                key={member.id}
+                className="flex items-center gap-3 rounded-xl border border-white/[0.06] bg-white/[0.03] px-3 py-3 shadow-sm shadow-black/25 transition-all duration-200 hover:bg-white/[0.06] active:bg-white/[0.08]"
+                onTouchStart={(e) => handleLongPressStart(e, member)}
+                onTouchEnd={handleLongPressEnd}
+                onMouseDown={(e) => handleLongPressStart(e, member)}
+                onMouseUp={handleLongPressEnd}
+                onMouseLeave={handleLongPressEnd}
+              >
+              <div
+                className="w-10 h-10 rounded-full shrink-0 flex items-center justify-center text-white text-sm font-bold cursor-pointer hover:opacity-80 transition-opacity"
+                style={{ background: member.avatar }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  window.location.href = `other-user-profile-preview.html?userId=${member.id}`;
+                }}
+              >
+                {member.nickname[0]}
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center">
+                  <span className="font-medium text-sm truncate">{member.nickname}</span>
+                  {getRoleTag(member.role)}
+                </div>
+                <span className="text-xs text-gray-500">{member.joinTime} 加入</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* 管理操作区 */}
+      <div className="mx-4 mt-6 space-y-2 pb-6">
+        <h2 className="text-sm font-semibold text-gray-300 mb-3 px-1">管理操作</h2>
+
+        <button onClick={() => window.location.href = 'social-space-group-add-member-preview.html'}
+                className="w-full flex items-center gap-3 px-4 py-3.5 rounded-xl bg-white/5 hover:bg-white/[0.08] active:bg-white/10 transition-all border border-white/5">
+          <IconUserAdd />
+          <span className="text-sm font-medium">添加成员</span>
+          <svg className="ml-auto w-4 h-4 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path d="M9 5l7 7-7 7"/></svg>
+        </button>
+
+        <button onClick={() => window.location.href = 'social-space-group-announcement-preview.html'}
+                className="w-full flex items-center gap-3 px-4 py-3.5 rounded-xl bg-white/5 hover:bg-white/[0.08] active:bg-white/10 transition-all border border-white/5">
+          <IconMegaphone />
+          <span className="text-sm font-medium">群公告</span>
+          <svg className="ml-auto w-4 h-4 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path d="M9 5l7 7-7 7"/></svg>
+        </button>
+
+        <button onClick={() => window.location.href = 'social-space-group-rules-preview.html'}
+                className="w-full flex items-center gap-3 px-4 py-3.5 rounded-xl bg-white/5 hover:bg-white/[0.08] active:bg-white/10 transition-all border border-white/5">
+          <IconClipboard />
+          <span className="text-sm font-medium">群规则</span>
+          <svg className="ml-auto w-4 h-4 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path d="M9 5l7 7-7 7"/></svg>
+        </button>
+
+        <button onClick={() => setShowDissolveModal(true)}
+                className="w-full flex items-center gap-3 px-4 py-3.5 rounded-xl bg-red-500/10 hover:bg-red-500/20 active:bg-red-500/25 transition-all border border-red-500/20">
+          <IconTrash />
+          <span className="text-sm font-medium text-red-400">解散群聊</span>
+        </button>
+      </div>
+      </div>
+
+      {/* 解散确认弹窗 */}
+      {showDissolveModal && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center" onClick={() => setShowDissolveModal(false)}>
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
+          <div className="relative w-full bg-[#2A2645] rounded-t-3xl p-6 pb-8 animate-fade-in-up" onClick={e => e.stopPropagation()}>
+            <div className="w-12 h-1 bg-white/20 rounded-full mx-auto mb-5" />
+            <h3 className="text-lg font-bold text-center mb-2">解散群聊</h3>
+            <p className="text-sm text-gray-400 text-center mb-6 leading-relaxed">
+              确定要解散「周末户外徒步-群聊」吗？<br/>此操作不可撤销，所有聊天记录将被永久删除。
+            </p>
+            <div className="flex gap-3">
+              <button onClick={() => setShowDissolveModal(false)}
+                      className="flex-1 py-3.5 rounded-xl bg-white/10 text-sm font-semibold text-gray-300 active:bg-white/15 transition-colors">
+                取消
+              </button>
+              <button onClick={() => { setShowDissolveModal(false); alert('群聊已解散'); }}
+                      className="flex-1 py-3.5 rounded-xl bg-red-500 text-sm font-semibold text-white active:bg-red-600 transition-colors">
+                确认解散
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 长按上下文菜单 */}
+      {contextMenu && (
+        <div className="fixed inset-0 z-50" onClick={closeContextMenu}>
+          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
+          <div
+            className="absolute context-menu bg-[#2A2645] rounded-2xl shadow-2xl border border-white/10 overflow-hidden py-2 min-w-[160px]"
+            style={{ top: contextMenu.y - 60, left: Math.min(contextMenu.x, window.innerWidth - 180), right: 'auto' }}
+            onClick={e => e.stopPropagation()}
+          >
+            <button className="w-full px-5 py-3 text-left text-sm hover:bg-white/5 transition-colors flex items-center gap-2.5"
+                    onClick={() => { alert(`查看${contextMenu.member.nickname}的资料`); closeContextMenu(); }}>
+              👤 查看资料
+            </button>
+            {contextMenu.member.role !== 'owner' && contextMenu.member.role !== 'admin' && (
+              <button className="w-full px-5 py-3 text-left text-sm hover:bg-white/5 transition-colors flex items-center gap-2.5"
+                      onClick={() => { alert(`已将${contextMenu.member.nickname}设为管理员`); closeContextMenu(); }}>
+                🛡 设为管理员
+              </button>
+            )}
+            {contextMenu.member.role !== 'owner' && (
+              <button className="w-full px-5 py-3 text-left text-sm text-red-400 hover:bg-red-500/10 transition-colors flex items-center gap-2.5"
+                      onClick={() => { alert(`已移除${contextMenu.member.nickname}`); closeContextMenu(); }}>
+                🚫 移除成员
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<ErrorBoundary><App /></ErrorBoundary>);
+</script></body></html>

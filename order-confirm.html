@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>订单确认 - SoulStar</title>
+<style>
+:root {
+  --purple: #B39EEB; --pink: #F1A7C5; --gradient: linear-gradient(135deg, var(--purple), var(--pink));
+  --bg: #1E1B38; --card-bg: rgba(255,255,255,0.05); --border: rgba(255,255,255,0.1);
+  --text: #fff; --text-secondary: rgba(255,255,255,0.6); --text-hint: rgba(255,255,255,0.4);
+  --green: #22D59C; --radius: 16px;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; padding-bottom: 80px; }
+
+.header { display: flex; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 100; background: rgba(30,27,56,0.95); backdrop-filter: blur(20px); }
+.header-back { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; color: var(--text); font-size: 20px; border: none; background: none; cursor: pointer; }
+.header-title { flex: 1; text-align: center; font-size: 17px; font-weight: 700; }
+
+.nav-links { padding: 12px 16px; display: flex; gap: 8px; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
+.nav-link { padding: 6px 12px; border-radius: 12px; background: rgba(255,255,255,0.05); border: 1px solid var(--border); font-size: 12px; color: var(--text-hint); text-decoration: none; }
+.nav-link:hover { background: rgba(255,255,255,0.1); }
+
+.content { padding: 16px; }
+.card { padding: 16px; border-radius: var(--radius); background: var(--card-bg); border: 1px solid var(--border); margin-bottom: 12px; opacity: 0; transform: translateY(10px); }
+.card.visible { opacity: 1; transform: translateY(0); }
+.card-title { font-size: 13px; color: var(--text-secondary); margin-bottom: 12px; }
+
+.product-row { display: flex; gap: 12px; }
+.product-img { width: 64px; height: 64px; border-radius: 12px; background: rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center; font-size: 32px; }
+.product-info { flex: 1; }
+.product-name { font-size: 14px; font-weight: 600; }
+.product-sku { font-size: 12px; color: var(--text-hint); margin-top: 2px; }
+.product-price { font-size: 14px; color: var(--pink); margin-top: 4px; }
+
+.fee-row { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 8px; }
+.fee-row span:first-child { color: var(--text-hint); }
+.fee-total { display: flex; justify-content: space-between; font-size: 14px; font-weight: 700; padding-top: 12px; border-top: 1px solid var(--border); margin-top: 4px; }
+.fee-total span:last-child { color: var(--pink); }
+
+.delivery-switch { display: flex; gap: 8px; margin-top: 8px; }
+.delivery-btn { flex: 1; padding: 12px; border-radius: 12px; border: 2px solid var(--border); background: transparent; color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer; text-align: center; }
+.delivery-btn.selected { border-color: var(--purple); background: rgba(179,158,235,0.1); }
+
+.address-row { display: flex; align-items: center; gap: 8px; font-size: 13px; margin-bottom: 6px; }
+.address-icon { font-size: 14px; }
+
+.bottom-bar { position: fixed; bottom: 0; left: 0; right: 0; padding: 12px 16px; background: rgba(30,27,56,0.95); backdrop-filter: blur(20px); border-top: 1px solid var(--border); }
+.btn-pay { width: 100%; padding: 14px; border-radius: 24px; border: none; background: var(--gradient); color: white; font-weight: 700; font-size: 15px; cursor: pointer; }
+.btn-pay:active { transform: scale(0.97); }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <button class="header-back" onclick="goBack()">&#x276E;</button>
+  <div class="header-title">确认订单</div>
+</header>
+
+<div class="nav-links">
+  <a href="virtual-gift-panel.html" class="nav-link">🎀 虚拟礼物</a>
+  <a href="real-gift-list.html" class="nav-link">🛍️ 现实礼物</a>
+  <a href="real-gift-detail.html" class="nav-link">📦 商品详情</a>
+  <a href="order-confirm.html" class="nav-link">📝 订单确认</a>
+  <a href="qr-code.html" class="nav-link">📱 核销码</a>
+  <a href="gift-record.html" class="nav-link">📋 礼物记录</a>
+  <a href="merchant-register.html" class="nav-link">📝 商家入驻</a>
+  <a href="merchant-backend.html" class="nav-link">🖥️ 商家后台</a>
+</div>
+
+<div class="content">
+  <div class="card" id="cardAddress">
+    <div class="card-title">收货信息</div>
+    <div class="address-row"><span class="address-icon">👤</span> 张三</div>
+    <div class="address-row"><span class="address-icon">📞</span> 138****8888</div>
+    <div class="address-row"><span class="address-icon">📍</span> 北京市朝阳区XX路XX号</div>
+  </div>
+
+  <div class="card" id="cardProduct">
+    <div class="card-title">商品信息</div>
+    <div class="product-row">
+      <div class="product-img">🌹</div>
+      <div class="product-info">
+        <div class="product-name">红玫瑰花束</div>
+        <div class="product-sku">中束 19朵</div>
+        <div class="product-price">¥159积分</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" id="cardDelivery">
+    <div class="card-title">配送方式</div>
+    <div class="delivery-switch">
+      <button class="delivery-btn selected" onclick="switchDelivery(this, 'express')">快递邮寄<br><span style="font-size:11px;color:var(--text-hint);font-weight:400;">免运费</span></button>
+      <button class="delivery-btn" onclick="switchDelivery(this, 'pickup')">到店自提<br><span style="font-size:11px;color:var(--text-hint);font-weight:400;">商家地址</span></button>
+    </div>
+  </div>
+
+  <div class="card" id="cardFee">
+    <div class="card-title">费用明细</div>
+    <div class="fee-row"><span>商品价格</span><span>¥159积分</span></div>
+    <div class="fee-row"><span>运费</span><span>免运费</span></div>
+    <div class="fee-total"><span>合计</span><span>¥159积分</span></div>
+  </div>
+</div>
+
+<div class="bottom-bar">
+  <button class="btn-pay" onclick="goToPay()">确认支付 ¥159积分</button>
+</div>
+
+<script>
+function switchDelivery(btn, type) {
+  document.querySelectorAll('.delivery-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+}
+
+function goToPay() {
+  window.location.href = 'qr-code.html';
+}
+
+function goBack() {
+  if (window.history.length > 1) window.history.back();
+  else window.location.href = 'real-gift-detail.html';
+}
+
+setTimeout(() => {
+  document.querySelectorAll('.card').forEach((c, i) => {
+    setTimeout(() => c.classList.add('visible'), i * 100);
+  });
+}, 50);
+</script>
+</body>
+</html>

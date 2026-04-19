@@ -1,0 +1,40 @@
+<svg width="512" height="512" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- 渐变背景 -->
+    <linearGradient id="bgGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#B39EEB;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#F1A7C5;stop-opacity:1" />
+    </linearGradient>
+    
+    <!-- 阴影滤镜 -->
+    <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="8"/>
+      <feOffset dx="0" dy="4" result="offsetblur"/>
+      <feComponentTransfer>
+        <feFuncA type="linear" slope="0.3"/>
+      </feComponentTransfer>
+      <feMerge>
+        <feMergeNode/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  
+  <!-- 圆角背景 -->
+  <rect x="0" y="0" width="512" height="512" rx="128" ry="128" fill="url(#bgGradient)"/>
+  
+  <!-- IU 字母 Logo -->
+  <g filter="url(#shadow)">
+    <!-- 字母 I -->
+    <rect x="180" y="128" width="48" height="256" rx="24" fill="white" opacity="0.95"/>
+    
+    <!-- 字母 U -->
+    <path d="M 284 128 L 284 280 C 284 332 308 356 360 356 C 412 356 436 332 436 280 L 436 128 L 388 128 L 388 280 C 388 308 376 320 360 320 C 344 320 332 308 332 280 L 332 128 Z" fill="white" opacity="0.95"/>
+  </g>
+  
+  <!-- 装饰性星星 -->
+  <g opacity="0.3">
+    <polygon points="100,80 110,100 130,100 115,115 120,135 100,125 80,135 85,115 70,100 90,100" fill="white"/>
+    <polygon points="420,380 428,396 444,396 432,408 436,424 420,416 404,424 408,408 396,396 412,396" fill="white"/>
+  </g>
+</svg>

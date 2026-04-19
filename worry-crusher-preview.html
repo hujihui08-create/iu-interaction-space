@@ -1,0 +1,1507 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>烦恼粉碎机 - 预览</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <!-- 使用稳定版本 framer-motion v10.16.4（经过验证可正常工作） -->
+  <script src="https://unpkg.com/framer-motion@10.16.4/dist/framer-motion.js"></script>
+  
+  <!-- 兼容性处理：支持新旧版本的全局变量名 -->
+  <script>
+    // framer-motion v10 使用 window.FramerMotion，v11 使用 window.Motion
+    if (typeof window !== "undefined") {
+      console.log('[DEBUG] 检测 framer-motion 加载状态:');
+      console.log('  - window.Motion:', !!window.Motion);
+      console.log('  - window.FramerMotion:', !!window.FramerMotion);
+      
+      // 统一使用 window.Motion
+      if (!window.Motion && window.FramerMotion) {
+        window.Motion = window.FramerMotion;
+        console.log('[INFO] 已将 window.FramerMotion 映射到 window.Motion');
+      }
+    }
+  </script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: #1A1033;
+      overflow: hidden;
+    }
+    #root {
+      width: 100%;
+      height: 100vh;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useRef, useEffect, useCallback } = React;
+    
+    // ========== framer-motion 加载检测与防御性处理 ==========
+    console.log('[INIT] 开始加载应用组件...');
+    console.log('[INIT] window.Motion 存在:', !!window.Motion);
+    
+    const MotionLib = window.Motion || window.FramerMotion || {};
+    const { motion, AnimatePresence } = MotionLib;
+    
+    // 关键组件可用性检测
+    if (!motion || !AnimatePresence) {
+      console.error('========================================');
+      console.error('[ERROR] framer-motion 未正确加载！');
+      console.error('[ERROR] - motion 组件:', motion ? '✓ 可用' : '✗ 缺失');
+      console.error('[ERROR] - AnimatePresence 组件:', AnimatePresence ? '✓ 可用' : '✗ 缺失');
+      console.error('[ERROR] - window.Motion:', window.Motion);
+      console.error('[ERROR] - window.FramerMotion:', window.FramerMotion);
+      console.error('========================================');
+      
+      // 显示用户友好的错误信息
+      const rootElement = document.getElementById('root');
+      if (rootElement) {
+        rootElement.innerHTML = `
+          <div style="
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 40px;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+          ">
+            <div style="
+              max-width: 600px;
+              background: rgba(255, 255, 255, 0.95);
+              border-radius: 16px;
+              padding: 32px;
+              box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+              color: #333;
+            ">
+              <h2 style="margin: 0 0 16px 0; color: #e53e3e; font-size: 24px;">
+                ⚠️ 加载错误
+              </h2>
+              <p style="margin: 0 0 20px 0; line-height: 1.6; color: #555;">
+                动画库（framer-motion）未能正确加载，页面无法正常显示。
+              </p>
+              
+              <div style="
+                background: #f7fafc;
+                border-radius: 8px;
+                padding: 16px;
+                margin-bottom: 24px;
+                font-size: 14px;
+              ">
+                <p style="margin: 0 0 8px 0; font-weight: 600; color: #2d3748;">诊断信息：</p>
+                <ul style="margin: 0; padding-left: 20px; color: #718096;">
+                  <li>window.Motion: <strong>${!!window.Motion ? '✓ 已加载' : '✗ 未找到'}</strong></li>
+                  <li>window.FramerMotion: <strong>${!!window.FramerMotion ? '✓ 已加载' : '✗ 未找到'}</strong></li>
+                  <li>motion 组件: <strong>${!!motion ? '✓ 可用' : '✗ 缺失'}</strong></li>
+                  <li>AnimatePresence: <strong>${!!AnimatePresence ? '✓ 可用' : '✗ 缺失'}</strong></li>
+                </ul>
+              </div>
+              
+              <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+                <button onclick="location.reload()" style="
+                  flex: 1;
+                  min-width: 120px;
+                  padding: 12px 24px;
+                  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                  color: white;
+                  border: none;
+                  border-radius: 8px;
+                  font-size: 16px;
+                  font-weight: 600;
+                  cursor: pointer;
+                  transition: transform 0.2s, box-shadow 0.2s;
+                " onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 4px 12px rgba(102, 126, 234, 0.4)'" onmouseout="this.style.transform='none'; this.style.boxShadow='none'">
+                  🔄 刷新页面
+                </button>
+                
+                <button onclick="
+                  document.getElementById('advanced-info').style.display = 
+                  document.getElementById('advanced-info').style.display === 'none' ? 'block' : 'none';
+                " style="
+                  flex: 1;
+                  min-width: 120px;
+                  padding: 12px 24px;
+                  background: #edf2f7;
+                  color: #4a5568;
+                  border: none;
+                  border-radius: 8px;
+                  font-size: 16px;
+                  font-weight: 600;
+                  cursor: pointer;
+                ">
+                  🔧 高级选项
+                </button>
+              </div>
+              
+              <div id="advanced-info" style="display: none; margin-top: 20px; padding-top: 20px; border-top: 1px solid #e2e8f0;">
+                <p style="margin: 0 0 12px 0; font-size: 14px; color: #718096;">
+                  可能的解决方案：
+                </p>
+                <ol style="margin: 0; padding-left: 20px; font-size: 14px; color: #4a5568; line-height: 1.8;">
+                  <li>检查网络连接是否正常</li>
+                  <li>尝试清除浏览器缓存后刷新</li>
+                  <li>暂时禁用浏览器扩展（可能阻止脚本加载）</li>
+                  <li>如果问题持续存在，请截图反馈给开发者</li>
+                </ol>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+      
+      // 阻止后续代码执行
+      throw new Error('[FATAL] framer-motion 核心组件缺失，无法继续渲染');
+    }
+    
+    console.log('[SUCCESS] framer-motion 加载成功！motion 和 AnimatePresence 组件就绪。');
+
+    // ============ 推荐数据定义 ============
+
+    // 美食推荐数据
+    const foodRecommendations = [
+      {
+        id: "food-1",
+        name: "日式豚骨拉面",
+        cover: "./assets/local-images/img_462b1caffb4ab6091004.jpg",
+        tags: ["甜品", "暖胃", "治愈系"],
+        reason: "心情不好的时候，来一碗热腾腾的拉面吧~",
+        rating: 4.8,
+        address: "中山路128号",
+        distance: "距你1.2km",
+        price: "¥68",
+        description: "经典日式豚骨拉面，浓郁的猪骨汤底搭配劲道面条，配以溏心蛋和叉烧，每一口都是满足。",
+      },
+      {
+        id: "food-2",
+        name: "草莓奶油蛋糕",
+        cover: "./assets/local-images/img_9fec0efbd62ec2e03a5c.jpg",
+        tags: ["甜品", "下午茶", "治愈系"],
+        reason: "甜食能让大脑分泌多巴胺，快乐就是这么简单~",
+        rating: 4.6,
+        address: "解放路88号",
+        distance: "距你0.8km",
+        price: "¥38",
+        description: "新鲜草莓搭配轻盈奶油，松软的海绵蛋糕，每一口都是甜蜜的幸福感。",
+      },
+      {
+        id: "food-3",
+        name: "番茄牛腩浓汤",
+        cover: "./assets/local-images/img_3e9c61fcc12e3ea1f6a5.jpg",
+        tags: ["暖胃", "家常", "治愈系"],
+        reason: "一碗热汤，温暖整个冬天~",
+        rating: 4.7,
+        address: "建设路256号",
+        distance: "距你2.1km",
+        price: "¥58",
+        description: "慢炖4小时的牛腩，搭配新鲜番茄，酸甜开胃，暖胃又暖心。",
+      },
+      {
+        id: "food-4",
+        name: "抹茶拿铁",
+        cover: "./assets/local-images/img_387254501d228f4dd8cb.jpg",
+        tags: ["饮品", "下午茶", "治愈系"],
+        reason: "抹茶的清香，让心情平静下来~",
+        rating: 4.5,
+        address: "人民路66号",
+        distance: "距你0.5km",
+        price: "¥28",
+        description: "选用日本宇治抹茶，搭配香醇牛奶，口感顺滑，回甘悠长。",
+      },
+      {
+        id: "food-5",
+        name: "韩式石锅拌饭",
+        cover: "./assets/local-images/cover-default.jpg",
+        tags: ["主食", "韩式", "治愈系"],
+        reason: "热腾腾的石锅，搅拌出满满的幸福感~",
+        rating: 4.6,
+        address: "文化路199号",
+        distance: "距你1.5km",
+        price: "¥42",
+        description: "七种配菜搭配香煎牛肉，底部焦香的锅巴是灵魂所在。",
+      },
+    ];
+
+    // 娱乐推荐数据
+    const entertainmentRecommendations = [
+      {
+        id: "ent-1",
+        name: "手工陶艺体验",
+        cover: "./assets/local-images/img_91c82cb62462bc04e77f.jpg",
+        tags: ["手工", "解压", "创意"],
+        reason: "试试做手工，让心静下来~",
+        address: "创意工坊B栋",
+        distance: "距你2.5km",
+        price: "¥128/人",
+        hours: "10:00-21:00",
+        description: "用双手创造独一无二的作品，专注的过程就是最好的解压。",
+      },
+      {
+        id: "ent-2",
+        name: "城市骑行探索",
+        cover: "./assets/local-images/img_9e9b41aa0254403577bd.jpg",
+        tags: ["户外", "运动", "解压"],
+        reason: "骑上单车，感受风的自由~",
+        address: "滨江公园",
+        distance: "距你1.8km",
+        price: "免费",
+        hours: "全天开放",
+        description: "沿着江边骑行，欣赏城市风景，让烦恼随风而去。",
+      },
+      {
+        id: "ent-3",
+        name: "插花艺术课堂",
+        cover: "./assets/local-images/img_16d097778eefc13486c3.jpg",
+        tags: ["手工", "文艺", "治愈"],
+        reason: "和花朵在一起，心情也会变好~",
+        address: "花艺工作室",
+        distance: "距你3.2km",
+        price: "¥168/人",
+        hours: "14:00-18:00",
+        description: "学习插花艺术，用鲜花装点生活，让每一天都充满美好。",
+      },
+      {
+        id: "ent-4",
+        name: "猫咪咖啡馆",
+        cover: "./assets/local-images/img_5d205f1cb8edf638eb27.jpg",
+        tags: ["休闲", "萌宠", "治愈"],
+        reason: "猫咪的呼噜声，是最好的治愈音乐~",
+        address: "幸福路77号",
+        distance: "距你0.9km",
+        price: "¥48/人",
+        hours: "11:00-21:00",
+        description: "和可爱的猫咪共度悠闲时光，让毛茸茸的小家伙治愈你的心灵。",
+      },
+      {
+        id: "ent-5",
+        name: "密室逃脱",
+        cover: "./assets/local-images/img_f2280e2ffe1ba792a777.jpg",
+        tags: ["游戏", "团队", "刺激"],
+        reason: "沉浸在解谜中，暂时忘记烦恼~",
+        address: "娱乐中心3楼",
+        distance: "距你1.2km",
+        price: "¥88/人",
+        hours: "10:00-23:00",
+        description: "与好友一起挑战密室，在紧张刺激中释放压力。",
+      },
+    ];
+
+    // 音乐推荐数据
+    const musicRecommendations = [
+      {
+        id: "music-1",
+        name: "晴天",
+        artist: "周杰伦",
+        cover: "./assets/local-images/img_0bb23d0b81dadd05ca2e.jpg",
+        duration: "4:29",
+        reason: "闭上眼睛，听听这首温柔的歌~",
+        lyrics: [
+          "故事的小黄花",
+          "从出生那年就飘着",
+          "童年的荡秋千",
+          "随记忆一直晃到现在",
+        ],
+      },
+      {
+        id: "music-2",
+        name: "小幸运",
+        artist: "田馥甄",
+        cover: "./assets/local-images/img_b97b1a665ef5f4c0d2aa.jpg",
+        duration: "4:36",
+        reason: "你是我最想留住的幸运~",
+        lyrics: [
+          "我听见雨滴落在青青草地",
+          "我听见远方下课钟声响起",
+          "可是我没有听见你的声音",
+          "认真 呼唤我姓名",
+        ],
+      },
+      {
+        id: "music-3",
+        name: "夜空中最亮的星",
+        artist: "逃跑计划",
+        cover: "./assets/local-images/img_fc88d550c3bda8527937.jpg",
+        duration: "4:12",
+        reason: "每颗星都为你闪烁~",
+        lyrics: [
+          "夜空中最亮的星",
+          "能否听清",
+          "那仰望的人",
+          "心底的孤独和叹息",
+        ],
+      },
+      {
+        id: "music-4",
+        name: "稻香",
+        artist: "周杰伦",
+        cover: "./assets/local-images/img_4ab580f6ed1c887856f1.jpg",
+        duration: "3:43",
+        reason: "回到最初的美好~",
+        lyrics: [
+          "对这个世界如果你有太多的抱怨",
+          "跌倒了就不敢继续往前走",
+          "为什么人要这么的脆弱 堕落",
+          "请你打开电视看看",
+        ],
+      },
+      {
+        id: "music-5",
+        name: "平凡之路",
+        artist: "朴树",
+        cover: "./assets/local-images/img_f040aa1665712b6010bb.jpg",
+        duration: "4:45",
+        reason: "平凡才是唯一的答案~",
+        lyrics: [
+          "徘徊着的 在路上的",
+          "你要走吗 Via Via",
+          "易碎的 骄傲着",
+          "那也曾是我的模样",
+        ],
+      },
+    ];
+
+    // 电影推荐数据
+    const movieRecommendations = [
+      {
+        id: "movie-1",
+        name: "千与千寻",
+        poster: "./assets/local-images/img_ddc08c14e1d9be440459.jpg",
+        rating: 9.4,
+        tags: ["动画", "奇幻", "治愈"],
+        reason: "在成长的道路上，每个人都需要勇气和善良。",
+        director: "宫崎骏",
+        actors: ["柊瑠美", "入野自由", "夏木真理"],
+        duration: "125分钟",
+        description: "千寻和爸爸妈妈一同驱车前往新家，途中误入一个神秘的隧道，来到了一个奇幻的世界...",
+      },
+      {
+        id: "movie-2",
+        name: "怦然心动",
+        poster: "./assets/local-images/img_c87d5e7ef782ea4e04d4.jpg",
+        rating: 9.1,
+        tags: ["爱情", "青春", "温情"],
+        reason: "有些人浅薄，有些人金玉其外败絮其中，但是总有一天，你会遇到一个绚丽的人。",
+        director: "罗伯·莱纳",
+        actors: ["玛德琳·卡罗尔", "卡兰·麦克奥利菲"],
+        duration: "90分钟",
+        description: "朱莉·贝克虔诚地相信三件事：树是圣洁的、她在后院里饲养的鸡生出来的鸡蛋是最卫生的...",
+      },
+      {
+        id: "movie-3",
+        name: "寻梦环游记",
+        poster: "./assets/local-images/img_85b1eecab7bf7fefa1eb.jpg",
+        rating: 9.1,
+        tags: ["动画", "音乐", "亲情"],
+        reason: "死亡不是生命的终点，遗忘才是。",
+        director: "李·昂克里奇",
+        actors: ["安东尼·冈萨雷斯", "盖尔·加西亚·贝纳尔"],
+        duration: "105分钟",
+        description: "热爱音乐的小男孩米格和落魄乐手埃克托在五彩斑斓的神秘世界开启了一段奇妙冒险旅程。",
+      },
+      {
+        id: "movie-4",
+        name: "龙猫",
+        poster: "./assets/local-images/img_9a3b68911ddeead5b229.jpg",
+        rating: 9.2,
+        tags: ["动画", "奇幻", "治愈"],
+        reason: "如果把童年再放映一遍，我们一定会先大笑，然后放声痛哭，最后挂着泪，微笑着睡去。",
+        director: "宫崎骏",
+        actors: ["日高法子", "坂本千夏", "糸井重里"],
+        duration: "86分钟",
+        description: "小月的母亲生病住院了，父亲带着她与四岁的妹妹小梅到乡间的居住...",
+      },
+      {
+        id: "movie-5",
+        name: "海上钢琴师",
+        poster: "./assets/local-images/img_1228bad8efaa9b7d77b2.jpg",
+        rating: 9.3,
+        tags: ["剧情", "音乐", "经典"],
+        reason: "我们笑着说再见，却深知再见遥遥无期。",
+        director: "朱塞佩·托纳多雷",
+        actors: ["蒂姆·罗斯", "普路特·泰勒·文斯"],
+        duration: "165分钟",
+        description: "1900年，Virginian号豪华邮轮上，一个孤儿被遗弃在头等舱，由船上的水手抚养长大，取名1900。",
+      },
+    ];
+
+    // 工具函数：随机打乱数组
+    function shuffleArray(array) {
+      const newArray = [...array];
+      for (let i = newArray.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [newArray[i], newArray[j]] = [newArray[j], newArray[i]];
+      }
+      return newArray;
+    }
+
+    // 获取随机推荐
+    function getRandomRecommendations(array, count) {
+      return shuffleArray(array).slice(0, count || 5);
+    }
+
+    // 云朵怪组件
+    function CloudMonster({ state, isEating }) {
+      const getBodyColor = () => {
+        switch (state) {
+          case "happy":
+            return "linear-gradient(135deg, #FFE4E1 0%, #FFF0F5 50%, #E6E6FA 100%)";
+          case "full":
+            return "linear-gradient(135deg, #FFF8DC 0%, #FFE4B5 100%)";
+          default:
+            return "linear-gradient(135deg, #E0F2FE 0%, #F0F9FF 50%, #E0E7FF 100%)";
+        }
+      };
+
+      return (
+        <motion.div
+          className="relative w-40 h-32"
+          animate={{
+            y: state === "idle" ? [0, -10, 0] : state === "happy" ? [0, -15, 0] : 0,
+            scale: state === "eating" ? [1, 1.05, 1] : state === "full" ? 1.1 : 1,
+          }}
+          transition={{
+            y: {
+              duration: state === "happy" ? 1 : 2.5,
+              repeat: Infinity,
+              ease: "easeInOut",
+            },
+            scale: {
+              duration: 0.5,
+              ease: "easeInOut",
+            },
+          }}
+        >
+          {/* 云朵身体 */}
+          <div className="absolute inset-0">
+            <motion.div
+              className="absolute bottom-0 left-1/2 -translate-x-1/2 w-32 h-20 rounded-full shadow-lg"
+              style={{ background: getBodyColor() }}
+              animate={{
+                boxShadow: state === "happy" 
+                  ? "0 0 30px rgba(255,182,193,0.6)" 
+                  : "0 10px 30px rgba(0,0,0,0.1)",
+              }}
+            />
+            <div className="absolute bottom-4 left-2 w-16 h-16 rounded-full" style={{ background: getBodyColor() }} />
+            <div className="absolute bottom-4 right-2 w-20 h-20 rounded-full" style={{ background: getBodyColor() }} />
+            <div className="absolute bottom-10 left-1/2 -translate-x-1/2 w-14 h-14 rounded-full" style={{ background: getBodyColor() }} />
+          </div>
+
+          {/* 表情区域 */}
+          <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-10">
+            <div className="flex gap-4 mb-2">
+              <motion.div
+                className="w-5 h-5 rounded-full relative"
+                style={{ background: "#1A1033" }}
+                animate={{
+                  scaleY: state === "idle" ? [1, 0.1, 1] : 1,
+                  scale: state === "happy" ? [1, 1.2, 1] : 1,
+                }}
+                transition={{
+                  scaleY: { duration: 0.2, repeat: state === "idle" ? Infinity : 0, repeatDelay: 4 },
+                  scale: { duration: 0.5, repeat: state === "happy" ? Infinity : 0 },
+                }}
+              >
+                <div className="absolute top-1 left-1 w-2 h-2 bg-white rounded-full" />
+              </motion.div>
+              <motion.div
+                className="w-5 h-5 rounded-full relative"
+                style={{ background: "#1A1033" }}
+                animate={{
+                  scaleY: state === "idle" ? [1, 0.1, 1] : 1,
+                  scale: state === "happy" ? [1, 1.2, 1] : 1,
+                }}
+                transition={{
+                  scaleY: { duration: 0.2, repeat: state === "idle" ? Infinity : 0, repeatDelay: 5 },
+                  scale: { duration: 0.5, repeat: state === "happy" ? Infinity : 0 },
+                }}
+              >
+                <div className="absolute top-1 left-1 w-2 h-2 bg-white rounded-full" />
+              </motion.div>
+            </div>
+
+            <motion.div
+              className="flex justify-center"
+              animate={{ scale: state === "eating" ? [1, 1.3, 1] : 1 }}
+              transition={{ duration: 0.3 }}
+            >
+              {state === "happy" ? (
+                <div className="w-8 h-6 rounded-b-full border-2" style={{ background: "#FF6B9D", borderColor: "#1A1033" }} />
+              ) : state === "eating" ? (
+                <div className="w-6 h-8 rounded-full" style={{ background: "#4A3B52" }} />
+              ) : state === "full" ? (
+                <div className="w-6 h-3 border-b-2 rounded-full" style={{ borderColor: "#1A1033" }} />
+              ) : (
+                <div className="w-5 h-2 border-b-2 rounded-full" style={{ borderColor: "#1A1033" }} />
+              )}
+            </motion.div>
+
+            <div className="flex justify-between mt-1 px-1">
+              <div className="w-4 h-2 rounded-full" style={{ background: "rgba(255,182,193,0.6)" }} />
+              <div className="w-4 h-2 rounded-full" style={{ background: "rgba(255,182,193,0.6)" }} />
+            </div>
+          </div>
+
+          {state === "happy" && (
+            <>
+              <motion.div className="absolute -top-2 left-0 text-2xl" animate={{ rotate: [0, 360], scale: [1, 1.2, 1] }} transition={{ duration: 3, repeat: Infinity }}>✨</motion.div>
+              <motion.div className="absolute -top-1 right-0 text-xl" animate={{ rotate: [0, -360], scale: [1, 1.3, 1] }} transition={{ duration: 2.5, repeat: Infinity }}>⭐</motion.div>
+              <motion.div className="absolute top-4 -left-4 text-lg" animate={{ y: [0, -5, 0], opacity: [0.5, 1, 0.5] }} transition={{ duration: 2, repeat: Infinity }}>🌸</motion.div>
+              <motion.div className="absolute top-4 -right-4 text-lg" animate={{ y: [0, -5, 0], opacity: [0.5, 1, 0.5] }} transition={{ duration: 2.5, repeat: Infinity, delay: 0.5 }}>💫</motion.div>
+            </>
+          )}
+
+          {state === "waving" && (
+            <motion.div className="absolute -right-6 bottom-8 text-3xl" animate={{ rotate: [0, -20, 0, -20, 0] }} transition={{ duration: 1, repeat: Infinity }}>👋</motion.div>
+          )}
+        </motion.div>
+      );
+    }
+
+    // 声波纹组件
+    function SoundWaves({ isRecording, volume }) {
+      const getWaveColor = (index) => {
+        if (!isRecording) return "rgba(135, 206, 250, 0.4)";
+        const pinkIntensity = Math.min(volume * 0.8, 0.8);
+        const r = Math.round(135 + (255 - 135) * pinkIntensity);
+        const g = Math.round(206 + (107 - 206) * pinkIntensity);
+        const b = Math.round(250 + (157 - 250) * pinkIntensity);
+        return `rgba(${r}, ${g}, ${b}, ${0.5 - index * 0.1})`;
+      };
+
+      return (
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+          {[...Array(4)].map((_, i) => (
+            <motion.div
+              key={i}
+              className="absolute rounded-full"
+              style={{
+                border: `2px solid ${getWaveColor(i)}`,
+                boxShadow: isRecording ? `0 0 20px ${getWaveColor(i)}` : "none",
+              }}
+              animate={{
+                width: isRecording ? [80, 160 + volume * 60, 80] : [80, 100, 80],
+                height: isRecording ? [80, 160 + volume * 60, 80] : [80, 100, 80],
+                opacity: isRecording ? [0.6 - i * 0.1, 0.2, 0.6 - i * 0.1] : [0.3, 0.5, 0.3],
+                scale: isRecording ? [1, 1.1, 1] : [1, 1.05, 1],
+              }}
+              transition={{ duration: isRecording ? 1.5 : 2.5, repeat: Infinity, delay: i * 0.2, ease: "easeInOut" }}
+            />
+          ))}
+        </div>
+      );
+    }
+
+    // 录音按钮红色圆圈动画组件
+    function RecordingRipples({ isRecording }) {
+      if (!isRecording) return null;
+      return (
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+          {[...Array(3)].map((_, i) => (
+            <motion.div
+              key={i}
+              className="absolute rounded-full"
+              style={{
+                border: "2px solid rgba(255, 107, 157, 0.6)",
+                background: "rgba(255, 107, 157, 0.1)",
+              }}
+              initial={{ width: 80, height: 80, opacity: 0.6 }}
+              animate={{
+                width: [80, 180],
+                height: [80, 180],
+                opacity: [0.6, 0],
+              }}
+              transition={{ duration: 1.5, repeat: Infinity, delay: i * 0.5, ease: "easeOut" }}
+            />
+          ))}
+        </div>
+      );
+    }
+
+    // 文字气泡组件
+    function TextBubble({ text, position, isBeingEaten }) {
+      return (
+        <motion.div
+          className="absolute px-4 py-2 rounded-2xl shadow-lg font-medium text-sm border-2"
+          style={{ 
+            left: `${position.x}%`, 
+            top: `${position.y}%`,
+            background: "rgba(255, 255, 255, 0.95)",
+            color: "#1A1033",
+            borderColor: "rgba(135, 206, 235, 0.3)",
+          }}
+          initial={{ scale: 0, y: 50, rotate: -10 }}
+          animate={isBeingEaten ? {
+            scale: 0.3,
+            opacity: 0,
+          } : {
+            scale: 1, 
+            y: [0, -8, 0],
+            rotate: [-3, 3, -3],
+            opacity: 1,
+          }}
+          exit={{ scale: 0, opacity: 0 }}
+          transition={{
+            scale: { type: "spring", stiffness: 400, damping: 20 },
+            y: { duration: 2.5, repeat: Infinity, ease: "easeInOut" },
+            rotate: { duration: 4, repeat: Infinity, ease: "easeInOut" },
+          }}
+        >
+          {text}
+        </motion.div>
+      );
+    }
+
+    // 星星粒子组件
+    function StarParticles({ show }) {
+      if (!show) return null;
+      return (
+        <div className="absolute inset-0 pointer-events-none overflow-hidden">
+          {[...Array(12)].map((_, i) => (
+            <motion.div
+              key={i}
+              className="absolute text-lg"
+              style={{ left: `${10 + Math.random() * 80}%`, top: `${10 + Math.random() * 80}%` }}
+              initial={{ scale: 0, opacity: 0 }}
+              animate={{
+                scale: [0, 1, 0],
+                opacity: [0, 1, 0],
+                y: [0, -50 - Math.random() * 50],
+                rotate: [0, 360],
+              }}
+              transition={{ duration: 2 + Math.random(), repeat: Infinity, delay: i * 0.15, ease: "easeOut" }}
+            >
+              {["✨", "⭐", "🌸", "💫", "🌟"][i % 5]}
+            </motion.div>
+          ))}
+        </div>
+      );
+    }
+
+    // 推荐卡片组件（使用原生 button 确保事件可靠性）
+    function RecommendationCard({ icon, title, subtitle, color, onClick, delay }) {
+      const handleClick = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        console.log('[Card Clicked]', title); // 调试日志
+        if (typeof onClick === "function") onClick();
+      };
+
+      return (
+        <motion.div
+          initial={{ opacity: 0, y: 50 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay, type: "spring", stiffness: 400, damping: 20 }}
+          whileHover={{ scale: 1.03, y: -2 }}
+          whileTap={{ scale: 0.95 }}
+          style={{ width: '100%' }}
+        >
+          <button
+            type="button"
+            className={`p-6 rounded-2xl text-white overflow-hidden shadow-lg cursor-pointer touch-manipulation border-0 w-full text-left font-sans ${color}`}
+            onClick={handleClick}
+          >
+            <span className="block text-4xl mb-2 pointer-events-none">{icon}</span>
+            <span className="block text-lg font-bold pointer-events-none">{title}</span>
+            <span className="block text-sm opacity-80 pointer-events-none">{subtitle}</span>
+          </button>
+        </motion.div>
+      );
+    }
+
+    // 导航栏组件
+    function NavigationBar({ onBack, onClose, showBack, variant = "dark" }) {
+      const isLight = variant === "light";
+      return (
+        <div className="absolute top-0 left-0 right-0 z-20 flex items-center justify-between px-4 py-3">
+          <div className="flex items-center gap-2">
+            {showBack && onBack && (
+              <motion.button
+                className="w-10 h-10 flex items-center justify-center rounded-full"
+                style={{ background: isLight ? "rgba(26, 16, 51, 0.1)" : "rgba(255, 255, 255, 0.1)", backdropFilter: "blur(10px)" }}
+                onClick={onBack}
+                initial={{ opacity: 0, x: -20 }}
+                animate={{ opacity: 1, x: 0 }}
+                whileHover={{ scale: 1.1 }}
+                whileTap={{ scale: 0.9 }}
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={isLight ? "#1A1033" : "white"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="m15 18-6-6 6-6"/>
+                </svg>
+              </motion.button>
+            )}
+          </div>
+          <motion.button
+            className="w-10 h-10 flex items-center justify-center rounded-full"
+            style={{ background: isLight ? "rgba(26, 16, 51, 0.1)" : "rgba(255, 255, 255, 0.1)", backdropFilter: "blur(10px)" }}
+            onClick={onClose}
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            whileHover={{ scale: 1.1 }}
+            whileTap={{ scale: 0.9 }}
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={isLight ? "#1A1033" : "white"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M18 6 6 18"/>
+              <path d="m6 6 12 12"/>
+            </svg>
+          </motion.button>
+        </div>
+      );
+    }
+
+    // ============ 推荐列表页面组件 ============
+
+    // 收藏按钮组件（带弹跳动画）
+    function FavoriteButton({ isFavorited, onToggle }) {
+      return (
+        <motion.button
+          type="button"
+          className="touch-manipulation cursor-pointer flex items-center justify-center"
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggle && onToggle();
+          }}
+          whileTap={{ scale: 0.9 }}
+          animate={isFavorited ? { scale: [1, 1.3, 1] } : { scale: 1 }}
+          transition={{ duration: 0.3 }}
+        >
+          <svg width="22" height="22" viewBox="0 0 24 24" fill={isFavorited ? "#FF6B9D" : "none"} stroke={isFavorited ? "#FF6B9D" : "#999"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+          </svg>
+        </motion.button>
+      );
+    }
+
+    // 星星评分组件
+    function StarRating({ rating }) {
+      const fullStars = Math.floor(rating);
+      const hasHalf = rating % 1 >= 0.5;
+      return (
+        <div className="flex items-center gap-0.5">
+          {[...Array(5)].map((_, i) => (
+            <svg key={i} width="14" height="14" viewBox="0 0 24 24" fill={i < fullStars || (i === fullStars && hasHalf) ? "#FDE0A6" : "none"} stroke="#FDE0A6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+            </svg>
+          ))}
+          <span className="ml-1 text-xs font-medium" style={{ color: "rgba(26, 16, 51, 0.7)" }}>{rating}</span>
+        </div>
+      );
+    }
+
+    // FoodListPage 美食列表页
+    function FoodListPage({ onBack }) {
+      const [favorites, setFavorites] = useState(new Set());
+      const [items] = useState(() => getRandomRecommendations(foodRecommendations, 5));
+
+      const toggleFavorite = (id) => {
+        setFavorites(prev => {
+          const next = new Set(prev);
+          if (next.has(id)) next.delete(id); else next.add(id);
+          return next;
+        });
+      };
+
+      return (
+        <motion.div
+          className="fixed inset-0 z-[100] flex flex-col touch-manipulation"
+          style={{ background: "linear-gradient(180deg, #FFF8E7 0%, #FFE4B5 100%)" }}
+          initial={{ x: "100%" }}
+          animate={{ x: 0 }}
+          exit={{ x: "100%" }}
+          transition={{ type: "spring", stiffness: 300, damping: 30 }}
+        >
+          {/* 导航栏 */}
+          <div className="flex shrink-0 items-center gap-3 border-b border-black/10 px-4 py-3 pt-12">
+            <button
+              type="button"
+              className="touch-manipulation cursor-pointer rounded-full px-4 py-2 text-sm font-medium transition-all duration-200 hover:scale-105 active:scale-95"
+              style={{ color: "#1A1033", backgroundColor: "rgba(26, 16, 51, 0.05)" }}
+              onClick={onBack}
+            >
+              ← 返回
+            </button>
+            <span className="text-lg font-semibold" style={{ color: "rgba(26, 16, 51, 0.9)" }}>好吃的 🍜</span>
+            <div className="ml-auto">
+              <FavoriteButton isFavorited={false} />
+            </div>
+          </div>
+
+          {/* 列表内容 */}
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 pb-8">
+            {items.map((item, index) => (
+              <motion.div
+                key={item.id}
+                className="mb-4 overflow-hidden rounded-2xl bg-white/80 shadow-sm backdrop-blur-sm"
+                initial={{ opacity: 0, x: 60 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: index * 0.1, duration: 0.35, ease: "easeOut" }}
+                whileTap={{ scale: 0.98 }}
+              >
+                {/* 封面图 16:9 */}
+                <div className="relative w-full" style={{ paddingBottom: "56.25%" }}>
+                  <img src={item.cover} alt={item.name} className="absolute inset-0 h-full w-full object-cover" loading="lazy" />
+                  <div className="absolute right-2 top-2">
+                    <FavoriteButton isFavorited={favorites.has(item.id)} onToggle={() => toggleFavorite(item.id)} />
+                  </div>
+                </div>
+                {/* 信息区 */}
+                <div className="p-4">
+                  <div className="mb-2 flex items-start justify-between">
+                    <h3 className="text-base font-bold" style={{ color: "#1A1033" }}>{item.name}</h3>
+                    <StarRating rating={item.rating} />
+                  </div>
+                  {/* 标签 */}
+                  <div className="mb-2 flex flex-wrap gap-1.5">
+                    {item.tags.map(tag => (
+                      <span key={tag} className="rounded-full px-2.5 py-0.5 text-xs font-medium" style={{ backgroundColor: "rgba(241, 167, 197, 0.15)", color: "#C45B8A" }}>{tag}</span>
+                    ))}
+                  </div>
+                  {/* 推荐理由 */}
+                  <p className="mb-2 text-sm leading-relaxed" style={{ color: "rgba(26, 16, 51, 0.65)" }}>{item.reason}</p>
+                  {/* 底部信息 */}
+                  <div className="flex items-center gap-3 text-xs" style={{ color: "rgba(26, 16, 51, 0.5)" }}>
+                    {item.address && <span>📍 {item.address}</span>}
+                    {item.distance && <span>{item.distance}</span>}
+                    {item.price && <span className="ml-auto font-semibold" style={{ color: "#F1A7C5" }}>{item.price}</span>}
+                  </div>
+                </div>
+              </motion.div>
+            ))}
+          </div>
+        </motion.div>
+      );
+    }
+
+    // EntertainmentListPage 娱乐列表页
+    function EntertainmentListPage({ onBack }) {
+      const [favorites, setFavorites] = useState(new Set());
+      const [items] = useState(() => getRandomRecommendations(entertainmentRecommendations, 5));
+
+      const toggleFavorite = (id) => {
+        setFavorites(prev => {
+          const next = new Set(prev);
+          if (next.has(id)) next.delete(id); else next.add(id);
+          return next;
+        });
+      };
+
+      return (
+        <motion.div
+          className="fixed inset-0 z-[100] flex flex-col touch-manipulation"
+          style={{ background: "linear-gradient(180deg, #FFF8E7 0%, #FFE4B5 100%)" }}
+          initial={{ x: "100%" }}
+          animate={{ x: 0 }}
+          exit={{ x: "100%" }}
+          transition={{ type: "spring", stiffness: 300, damping: 30 }}
+        >
+          <div className="flex shrink-0 items-center gap-3 border-b border-black/10 px-4 py-3 pt-12">
+            <button
+              type="button"
+              className="touch-manipulation cursor-pointer rounded-full px-4 py-2 text-sm font-medium transition-all duration-200 hover:scale-105 active:scale-95"
+              style={{ color: "#1A1033", backgroundColor: "rgba(26, 16, 51, 0.05)" }}
+              onClick={onBack}
+            >
+              ← 返回
+            </button>
+            <span className="text-lg font-semibold" style={{ color: "rgba(26, 16, 51, 0.9)" }}>好玩的 🎮</span>
+          </div>
+
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 pb-8">
+            {items.map((item, index) => (
+              <motion.div
+                key={item.id}
+                className="mb-4 overflow-hidden rounded-2xl bg-white/80 shadow-sm backdrop-blur-sm"
+                initial={{ opacity: 0, x: 60 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: index * 0.1, duration: 0.35, ease: "easeOut" }}
+                whileTap={{ scale: 0.98 }}
+              >
+                <div className="relative w-full" style={{ paddingBottom: "56.25%" }}>
+                  <img src={item.cover} alt={item.name} className="absolute inset-0 h-full w-full object-cover" loading="lazy" />
+                  <div className="absolute right-2 top-2">
+                    <FavoriteButton isFavorited={favorites.has(item.id)} onToggle={() => toggleFavorite(item.id)} />
+                  </div>
+                </div>
+                <div className="p-4">
+                  <div className="mb-2 flex items-start justify-between">
+                    <h3 className="text-base font-bold" style={{ color: "#1A1033" }}>{item.name}</h3>
+                  </div>
+                  <div className="mb-2 flex flex-wrap gap-1.5">
+                    {item.tags.map(tag => (
+                      <span key={tag} className="rounded-full px-2.5 py-0.5 text-xs font-medium" style={{ backgroundColor: "rgba(163, 217, 232, 0.2)", color: "#4A90A4" }}>{tag}</span>
+                    ))}
+                  </div>
+                  <p className="mb-3 text-sm leading-relaxed" style={{ color: "rgba(26, 16, 51, 0.65)" }}>{item.reason}</p>
+                  <div className="grid grid-cols-2 gap-2 text-xs" style={{ color: "rgba(26, 16, 51, 0.55)" }}>
+                    {item.address && <span>📍 {item.address}</span>}
+                    {item.distance && <span>🚶 {item.distance}</span>}
+                    {item.price && <span>💰 {item.price}</span>}
+                    {item.hours && <span>🕐 {item.hours}</span>}
+                  </div>
+                </div>
+              </motion.div>
+            ))}
+          </div>
+        </motion.div>
+      );
+    }
+
+    // MusicListPage 音乐列表页
+    function MusicListPage({ onBack }) {
+      const [favorites, setFavorites] = useState(new Set());
+      const [playingId, setPlayingId] = useState(null);
+      const [items] = useState(() => getRandomRecommendations(musicRecommendations, 5));
+
+      const toggleFavorite = (id) => {
+        setFavorites(prev => {
+          const next = new Set(prev);
+          if (next.has(id)) next.delete(id); else next.add(id);
+          return next;
+        });
+      };
+
+      const togglePlay = (id) => {
+        setPlayingId(prev => prev === id ? null : id);
+      };
+
+      return (
+        <motion.div
+          className="fixed inset-0 z-[100] flex flex-col touch-manipulation"
+          style={{ background: "linear-gradient(180deg, #FFF8E7 0%, #FFE4B5 100%)" }}
+          initial={{ x: "100%" }}
+          animate={{ x: 0 }}
+          exit={{ x: "100%" }}
+          transition={{ type: "spring", stiffness: 300, damping: 30 }}
+        >
+          <div className="flex shrink-0 items-center gap-3 border-b border-black/10 px-4 py-3 pt-12">
+            <button
+              type="button"
+              className="touch-manipulation cursor-pointer rounded-full px-4 py-2 text-sm font-medium transition-all duration-200 hover:scale-105 active:scale-95"
+              style={{ color: "#1A1033", backgroundColor: "rgba(26, 16, 51, 0.05)" }}
+              onClick={onBack}
+            >
+              ← 返回
+            </button>
+            <span className="text-lg font-semibold" style={{ color: "rgba(26, 16, 51, 0.9)" }}>好听的 🎵</span>
+          </div>
+
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 pb-8">
+            {items.map((item, index) => (
+              <motion.div
+                key={item.id}
+                className="mb-3 flex items-center gap-3 overflow-hidden rounded-2xl bg-white/80 p-3 shadow-sm backdrop-blur-sm"
+                initial={{ opacity: 0, x: 60 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: index * 0.1, duration: 0.35, ease: "easeOut" }}
+                whileTap={{ scale: 0.98 }}
+              >
+                {/* 方形封面 */}
+                <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl">
+                  <img src={item.cover} alt={item.name} className="h-full w-full object-cover" loading="lazy" />
+                </div>
+                {/* 歌曲信息 */}
+                <div className="min-w-0 flex-1">
+                  <h3 className="truncate text-sm font-bold" style={{ color: "#1A1033" }}>{item.name}</h3>
+                  <p className="truncate text-xs" style={{ color: "rgba(26, 16, 51, 0.55)" }}>{item.artist}</p>
+                  <p className="mt-1 truncate text-xs" style={{ color: "rgba(179, 158, 235, 0.8)" }}>{item.reason}</p>
+                </div>
+                {/* 时长和操作按钮 */}
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  <span className="text-xs" style={{ color: "rgba(26, 16, 51, 0.4)" }}>{item.duration}</span>
+                  <motion.button
+                    type="button"
+                    className={`touch-manipulation cursor-pointer flex h-9 w-9 items-center justify-center rounded-full ${playingId === item.id ? '' : ''}`}
+                    style={{
+                      background: playingId === item.id ? "linear-gradient(135deg, #B39EEB 0%, #F1A7C5 100%)" : "rgba(179, 158, 235, 0.15)",
+                    }}
+                    onClick={() => togglePlay(item.id)}
+                    whileTap={{ scale: 0.85 }}
+                    animate={playingId === item.id ? { scale: [1, 1.08, 1] } : {}}
+                    transition={{ duration: 0.6, repeat: playingId === item.id ? Infinity : 0 }}
+                  >
+                    {playingId === item.id ? (
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="white"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+                    ) : (
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="#B39EEB"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                    )}
+                  </motion.button>
+                  <FavoriteButton isFavorited={favorites.has(item.id)} onToggle={() => toggleFavorite(item.id)} />
+                </div>
+              </motion.div>
+            ))}
+          </div>
+        </motion.div>
+      );
+    }
+
+    // MovieListPage 电影列表页（2列网格）
+    function MovieListPage({ onBack }) {
+      const [favorites, setFavorites] = useState(new Set());
+      const [items] = useState(() => getRandomRecommendations(movieRecommendations, 5));
+
+      const toggleFavorite = (id) => {
+        setFavorites(prev => {
+          const next = new Set(prev);
+          if (next.has(id)) next.delete(id); else next.add(id);
+          return next;
+        });
+      };
+
+      return (
+        <motion.div
+          className="fixed inset-0 z-[100] flex flex-col touch-manipulation"
+          style={{ background: "linear-gradient(180deg, #FFF8E7 0%, #FFE4B5 100%)" }}
+          initial={{ x: "100%" }}
+          animate={{ x: 0 }}
+          exit={{ x: "100%" }}
+          transition={{ type: "spring", stiffness: 300, damping: 30 }}
+        >
+          <div className="flex shrink-0 items-center gap-3 border-b border-black/10 px-4 py-3 pt-12">
+            <button
+              type="button"
+              className="touch-manipulation cursor-pointer rounded-full px-4 py-2 text-sm font-medium transition-all duration-200 hover:scale-105 active:scale-95"
+              style={{ color: "#1A1033", backgroundColor: "rgba(26, 16, 51, 0.05)" }}
+              onClick={onBack}
+            >
+              ← 返回
+            </button>
+            <span className="text-lg font-semibold" style={{ color: "rgba(26, 16, 51, 0.9)" }}>好看的 🎬</span>
+          </div>
+
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 pb-8">
+            <div className="grid grid-cols-2 gap-3">
+              {items.map((item, index) => (
+                <motion.div
+                  key={item.id}
+                  className="overflow-hidden rounded-2xl bg-white/80 shadow-sm backdrop-blur-sm"
+                  initial={{ opacity: 0, y: 40, scale: 0.9 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={{ delay: index * 0.1, duration: 0.35, ease: "easeOut" }}
+                  whileTap={{ scale: 0.96 }}
+                >
+                  {/* 海报 2:3 竖版 */}
+                  <div className="relative w-full" style={{ paddingBottom: "150%" }}>
+                    <img src={item.poster} alt={item.name} className="absolute inset-0 h-full w-full object-cover" loading="lazy" />
+                    <div className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-black/50 px-2 py-0.5 backdrop-blur-sm">
+                      <svg width="10" height="10" viewBox="0 0 24 24" fill="#FDE0A6"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                      <span className="text-[10px] font-bold text-white">{item.rating}</span>
+                    </div>
+                    <div className="absolute right-2 top-2">
+                      <FavoriteButton isFavorited={favorites.has(item.id)} onToggle={() => toggleFavorite(item.id)} />
+                    </div>
+                  </div>
+                  {/* 电影信息 */}
+                  <div className="p-2.5">
+                    <h3 className="mb-1 truncate text-sm font-bold leading-tight" style={{ color: "#1A1033" }}>{item.name}</h3>
+                    <div className="mb-1 flex flex-wrap gap-1">
+                      {item.tags.slice(0, 2).map(tag => (
+                        <span key={tag} className="rounded-full px-1.5 py-px text-[10px] font-medium" style={{ backgroundColor: "rgba(253, 224, 166, 0.2)", color: "#B8860B" }}>{tag}</span>
+                      ))}
+                    </div>
+                    {item.director && <p className="truncate text-[10px]" style={{ color: "rgba(26, 16, 51, 0.45)" }}>导演: {item.director}</p>}
+                  </div>
+                </motion.div>
+              ))}
+            </div>
+          </div>
+        </motion.div>
+      );
+    }
+
+    // 主应用组件
+    function WorryCrusherApp() {
+      const [step, setStep] = useState("voice-input");
+      const [isRecording, setIsRecording] = useState(false);
+      const [recordingTime, setRecordingTime] = useState(0);
+      const [volume, setVolume] = useState(0);
+      const [textBubbles, setTextBubbles] = useState([]);
+      const [displayedText, setDisplayedText] = useState("");
+      const [showSkipButton, setShowSkipButton] = useState(false);
+      const [currentEatingIndex, setCurrentEatingIndex] = useState(0);
+      /** 推荐分类全屏子页：与 router 中 /worry-crusher/* 及 worry-crusher-*-page.tsx 对应（预览为占位 UI） */
+      const [categoryPage, setCategoryPage] = useState(null);
+
+      const CATEGORY_ROUTES = {
+        food: { title: "好吃的", emoji: "🍜", route: "/worry-crusher/food", src: "worry-crusher-food-page.tsx" },
+        entertainment: { title: "好玩的", emoji: "🎮", route: "/worry-crusher/entertainment", src: "worry-crusher-entertainment-page.tsx" },
+        music: { title: "好听的", emoji: "🎵", route: "/worry-crusher/music", src: "worry-crusher-music-page.tsx" },
+        movie: { title: "好看的", emoji: "🎬", route: "/worry-crusher/movie", src: "worry-crusher-movie-page.tsx" },
+      };
+
+      const recordingTimerRef = useRef(null);
+      const volumeIntervalRef = useRef(null);
+      const isRecordingRef = useRef(false);
+
+      const startRecording = useCallback(() => {
+        // 防止重复启动
+        if (isRecordingRef.current) {
+          console.log("已经在录音中，忽略重复启动");
+          return;
+        }
+        
+        // 清理可能存在的旧定时器
+        if (recordingTimerRef.current) {
+          clearInterval(recordingTimerRef.current);
+          recordingTimerRef.current = null;
+        }
+        if (volumeIntervalRef.current) {
+          clearInterval(volumeIntervalRef.current);
+          volumeIntervalRef.current = null;
+        }
+        
+        isRecordingRef.current = true;
+        setIsRecording(true);
+        setRecordingTime(0);
+
+        // 录音计时器
+        const timer = setInterval(() => {
+          setRecordingTime((prev) => {
+            if (prev >= 59) {
+              clearInterval(timer);
+              if (volumeIntervalRef.current) {
+                clearInterval(volumeIntervalRef.current);
+              }
+              setTimeout(() => {
+                if (isRecordingRef.current) {
+                  stopRecording();
+                }
+              }, 100);
+              return 60;
+            }
+            return prev + 1;
+          });
+        }, 1000);
+        recordingTimerRef.current = timer;
+
+        volumeIntervalRef.current = setInterval(() => {
+          setVolume(Math.random() * 0.8 + 0.2);
+        }, 100);
+      }, []);
+
+      const stopRecording = useCallback(() => {
+        // 如果不在录音状态，直接返回
+        if (!isRecordingRef.current) {
+          console.log("不在录音状态，忽略停止调用");
+          return;
+        }
+        
+        // 标记为不在录音
+        isRecordingRef.current = false;
+        setIsRecording(false);
+        setVolume(0);
+
+        // 清理定时器
+        if (recordingTimerRef.current) {
+          clearInterval(recordingTimerRef.current);
+          recordingTimerRef.current = null;
+        }
+        if (volumeIntervalRef.current) {
+          clearInterval(volumeIntervalRef.current);
+          volumeIntervalRef.current = null;
+        }
+
+        const mockTexts = ["今天工作真的好烦", "压力太大了", "感觉好累啊", "为什么事情总是不顺利", "好郁闷"];
+        const finalText = mockTexts[Math.floor(Math.random() * mockTexts.length)];
+
+        setTimeout(() => {
+          startEatingAnimation(finalText);
+        }, 500);
+      }, []);
+
+      const startEatingAnimation = useCallback((text) => {
+        setStep("eating");
+        setCurrentEatingIndex(0);
+
+        const words = text.split("");
+        const bubbles = [];
+        let currentBubble = "";
+
+        for (let i = 0; i < words.length; i++) {
+          currentBubble += words[i];
+          if (currentBubble.length >= 2 || i === words.length - 1) {
+            bubbles.push({
+              id: Date.now() + i,
+              text: currentBubble,
+              position: { x: 10 + Math.random() * 70, y: 15 + Math.random() * 35 },
+            });
+            currentBubble = "";
+          }
+        }
+
+        setTextBubbles(bubbles);
+
+        let eatIndex = 0;
+        const eatInterval = setInterval(() => {
+          if (eatIndex >= bubbles.length) {
+            clearInterval(eatInterval);
+            setTimeout(() => {
+              setStep("success");
+              startSuccessAnimation();
+            }, 600);
+            return;
+          }
+          setCurrentEatingIndex(eatIndex);
+          setTextBubbles((prev) => prev.filter((_, i) => i !== eatIndex));
+          eatIndex++;
+        }, 700);
+      }, []);
+
+      const startSuccessAnimation = useCallback(() => {
+        const fullText = "你的烦恼已经被我吃掉啦~\n现在心情有没有好一点呢？";
+        let charIndex = 0;
+
+        setShowSkipButton(true);
+
+        const textInterval = setInterval(() => {
+          if (charIndex >= fullText.length) {
+            clearInterval(textInterval);
+            setTimeout(() => setStep("recommendations"), 2000);
+            return;
+          }
+          setDisplayedText(fullText.slice(0, charIndex + 1));
+          charIndex++;
+        }, 60);
+
+        setTimeout(() => setStep("recommendations"), 6000);
+      }, []);
+
+      const skipAnimation = useCallback(() => {
+        setStep("recommendations");
+      }, []);
+
+      const handleStepBack = useCallback(() => {
+        switch (step) {
+          case "eating":
+            setStep("voice-input");
+            setTextBubbles([]);
+            setCurrentEatingIndex(0);
+            break;
+          case "success":
+            setStep("voice-input");
+            setDisplayedText("");
+            setShowSkipButton(false);
+            break;
+          case "recommendations":
+            setStep("success");
+            break;
+        }
+      }, [step]);
+
+      useEffect(() => {
+        return () => {
+          // 组件卸载时强制停止录音
+          if (isRecordingRef.current) {
+            isRecordingRef.current = false;
+          }
+          if (recordingTimerRef.current) clearInterval(recordingTimerRef.current);
+          if (volumeIntervalRef.current) clearInterval(volumeIntervalRef.current);
+        };
+      }, []);
+
+      // 统一的事件处理函数
+      const handlePointerDown = useCallback((e) => {
+        e.preventDefault();
+        startRecording();
+      }, [startRecording]);
+
+      const handlePointerUp = useCallback((e) => {
+        e.preventDefault();
+        stopRecording();
+      }, [stopRecording]);
+
+      const handlePointerLeave = useCallback((e) => {
+        if (isRecordingRef.current) {
+          e.preventDefault();
+          stopRecording();
+        }
+      }, [stopRecording]);
+
+      const renderVoiceInput = () => (
+        <motion.div className="flex flex-col items-center justify-center h-full px-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+          <motion.p className="text-white/70 text-base mb-8" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
+            长按麦克风，说出你的烦恼...
+          </motion.p>
+          <div className="mb-10">
+            <CloudMonster state={isRecording ? "eating" : "idle"} />
+          </div>
+          <SoundWaves isRecording={isRecording} volume={volume} />
+          {isRecording && (
+            <motion.div className={`text-sm font-mono mb-6 ${recordingTime >= 50 ? "text-[#FF6B9D]" : "text-white/60"}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+              {String(Math.floor(recordingTime / 60)).padStart(2, "0")}:{String(recordingTime % 60).padStart(2, "0")} / 60
+              {recordingTime >= 50 && <span className="ml-2">剩余{60 - recordingTime}秒</span>}
+            </motion.div>
+          )}
+          <div className="relative">
+            <RecordingRipples isRecording={isRecording} />
+            <motion.button
+              className={`relative w-20 h-20 rounded-full flex items-center justify-center transition-colors ${
+                isRecording ? "shadow-lg" : "shadow-lg"
+              }`}
+              style={{
+                background: isRecording ? "#FF6B9D" : "linear-gradient(135deg, #87CEEB 0%, #B39EEB 100%)",
+              }}
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+              onMouseDown={handlePointerDown}
+              onMouseUp={handlePointerUp}
+              onMouseLeave={handlePointerLeave}
+              onTouchStart={handlePointerDown}
+              onTouchEnd={handlePointerUp}
+            animate={{ scale: isRecording ? 1.15 : 1 }}
+            transition={{ type: "spring", stiffness: 400, damping: 20 }}
+          >
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+              <line x1="12" x2="12" y1="19" y2="22"/>
+            </svg>
+          </motion.button>
+          </div>
+          <p className="text-white/40 text-xs mt-4">长按录音，松开结束</p>
+        </motion.div>
+      );
+
+      const renderEatingAnimation = () => (
+        <motion.div className="flex flex-col items-center justify-center h-full px-6 relative" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+          <AnimatePresence>
+            {textBubbles.map((bubble, index) => (
+              <TextBubble key={bubble.id} text={bubble.text} position={bubble.position} isBeingEaten={index === currentEatingIndex} />
+            ))}
+          </AnimatePresence>
+          <div className="mt-auto mb-16">
+            <CloudMonster state="eating" isEating />
+          </div>
+          <motion.p className="absolute bottom-24 text-white/50 text-sm" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5 }}>
+            正在吃掉你的烦恼...
+          </motion.p>
+        </motion.div>
+      );
+
+      const renderSuccessAnimation = () => (
+        <motion.div
+          className="flex flex-col items-center justify-center h-full px-6 relative overflow-hidden"
+          style={{ background: "linear-gradient(180deg, #1A1033 0%, #4A3B52 50%, #FFF8E7 100%)" }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+        >
+          <StarParticles show={true} />
+          {showSkipButton && (
+            <motion.button className="absolute top-20 right-6 text-sm z-10" style={{ color: "rgba(26, 16, 51, 0.6)" }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} onClick={skipAnimation}>
+              跳过
+            </motion.button>
+          )}
+          <motion.div className="mb-6" initial={{ scale: 0, rotate: -180 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 200, damping: 20 }}>
+            <CloudMonster state="happy" />
+          </motion.div>
+          <motion.div className="text-center z-10" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+            <p className="text-xl font-medium leading-relaxed whitespace-pre-line" style={{ color: "#1A1033" }}>{displayedText}</p>
+          </motion.div>
+          <motion.div className="absolute bottom-32 text-4xl" animate={{ y: [0, -10, 0], opacity: [0.3, 0.6, 0.3] }} transition={{ duration: 2, repeat: Infinity }}>
+            🌈
+          </motion.div>
+        </motion.div>
+      );
+
+      const renderRecommendations = () => (
+        <motion.div
+          className="fixed inset-0 z-[60] flex flex-col items-center justify-center px-6 pt-16"
+          style={{ background: "linear-gradient(180deg, #FFF8E7 0%, #FFE4B5 100%)" }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+        >
+          <motion.div className="mb-6" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 400, damping: 20 }}>
+            <CloudMonster state="waving" />
+          </motion.div>
+          <motion.div className="text-center mb-6" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
+            <p className="text-lg font-medium mb-1" style={{ color: "rgba(26, 16, 51, 0.8)" }}>烦恼已经被吃掉啦！</p>
+            <p className="text-sm" style={{ color: "rgba(26, 16, 51, 0.6)" }}>选一个喜欢的放松一下吧~</p>
+          </motion.div>
+          <div className="grid grid-cols-2 gap-4 w-full max-w-sm">
+            <RecommendationCard icon="🍜" title="好吃的" subtitle="推荐美食" color="bg-gradient-to-br from-[#F1A7C5] to-[#FDE0A6]" onClick={() => { console.log('[Navigate] Opening food page'); setCategoryPage("food"); }} delay={0} />
+            <RecommendationCard icon="🎮" title="好玩的" subtitle="治愈娱乐" color="bg-gradient-to-br from-[#A3D9E8] to-[#B39EEB]" onClick={() => { console.log('[Navigate] Opening entertainment page'); setCategoryPage("entertainment"); }} delay={0.15} />
+            <RecommendationCard icon="🎵" title="好听的" subtitle="治愈音乐" color="bg-gradient-to-br from-[#B39EEB] to-[#F1A7C5]" onClick={() => { console.log('[Navigate] Opening music page'); setCategoryPage("music"); }} delay={0.3} />
+            <RecommendationCard icon="🎬" title="好看的" subtitle="温暖电影" color="bg-gradient-to-br from-[#FDE0A6] to-[#A3D9E8]" onClick={() => { console.log('[Navigate] Opening movie page'); setCategoryPage("movie"); }} delay={0.45} />
+          </div>
+        </motion.div>
+      );
+
+      const showBackButton = step !== "voice-input";
+      const navVariant = step === "recommendations" ? "light" : "dark";
+      const containerBg = step === "recommendations" 
+        ? "linear-gradient(180deg, #FFF8E7 0%, #FFE4B5 100%)"
+        : "linear-gradient(to bottom, #1A1033, #2D1B69)";
+
+      return (
+        <div className="fixed inset-0 z-50" style={{ background: containerBg }}>
+          <NavigationBar onBack={showBackButton ? handleStepBack : undefined} onClose={() => {
+            console.log('[Close] Closing worry crusher and returning to previous page');
+            if (window.history.length > 1) {
+              window.history.back();
+            } else {
+              window.location.href = 'encounter-preview.html';
+            }
+          }} showBack={showBackButton} variant={navVariant} />
+          <AnimatePresence mode="wait">
+            {step === "voice-input" && (
+              <motion.div key="voice-input" className="h-full pt-16" initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "-100%" }} transition={{ type: "spring", stiffness: 300, damping: 30 }}>
+                {renderVoiceInput()}
+              </motion.div>
+            )}
+            {step === "eating" && (
+              <motion.div key="eating" className="h-full pt-16" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                {renderEatingAnimation()}
+              </motion.div>
+            )}
+            {step === "success" && (
+              <motion.div key="success" className="h-full pt-16" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                {renderSuccessAnimation()}
+              </motion.div>
+            )}
+            {step === "recommendations" && (
+              <motion.div key="recommendations" className="relative z-10 h-full" initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "-100%" }} transition={{ type: "spring", stiffness: 300, damping: 30 }}>
+                {renderRecommendations()}
+              </motion.div>
+            )}
+          </AnimatePresence>
+          {categoryPage && (
+            <AnimatePresence mode="wait">
+              {categoryPage === "food" && (
+                <FoodListPage key="food-page" onBack={() => setCategoryPage(null)} />
+              )}
+              {categoryPage === "entertainment" && (
+                <EntertainmentListPage key="entertainment-page" onBack={() => setCategoryPage(null)} />
+              )}
+              {categoryPage === "music" && (
+                <MusicListPage key="music-page" onBack={() => setCategoryPage(null)} />
+              )}
+              {categoryPage === "movie" && (
+                <MovieListPage key="movie-page" onBack={() => setCategoryPage(null)} />
+              )}
+            </AnimatePresence>
+          )}
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<WorryCrusherApp />);
+  </script>
+</body>
+</html>

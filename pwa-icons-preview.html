@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PWA 图标预览</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #1E1B38 0%, #2D2A4A 100%);
+            min-height: 100vh;
+            padding: 40px 20px;
+            color: white;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 60px;
+        }
+        
+        .header h1 {
+            font-size: 36px;
+            font-weight: 800;
+            background: linear-gradient(135deg, #B39EEB, #F1A7C5);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 16px;
+        }
+        
+        .header p {
+            font-size: 16px;
+            color: rgba(255, 255, 255, 0.6);
+        }
+        
+        .icon-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 32px;
+            margin-bottom: 60px;
+        }
+        
+        .icon-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 24px;
+            padding: 32px;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+        
+        .icon-card:hover {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(179, 158, 235, 0.3);
+            transform: translateY(-4px);
+        }
+        
+        .icon-preview {
+            margin-bottom: 20px;
+            border-radius: 16px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+        
+        .icon-info h3 {
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+        
+        .icon-info p {
+            font-size: 14px;
+            color: rgba(255, 255, 255, 0.5);
+        }
+        
+        .status {
+            display: inline-block;
+            margin-top: 12px;
+            padding: 6px 16px;
+            background: rgba(34, 213, 156, 0.2);
+            border: 1px solid rgba(34, 213, 156, 0.4);
+            border-radius: 20px;
+            font-size: 12px;
+            color: #22D59C;
+            font-weight: 600;
+        }
+        
+        .info-section {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 24px;
+            padding: 32px;
+            margin-top: 40px;
+        }
+        
+        .info-section h2 {
+            font-size: 24px;
+            font-weight: 700;
+            margin-bottom: 24px;
+            background: linear-gradient(135deg, #B39EEB, #F1A7C5);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .info-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+        }
+        
+        .info-item {
+            padding: 16px;
+            background: rgba(255, 255, 255, 0.02);
+            border-radius: 12px;
+        }
+        
+        .info-item h4 {
+            font-size: 14px;
+            font-weight: 600;
+            color: rgba(255, 255, 255, 0.8);
+            margin-bottom: 8px;
+        }
+        
+        .info-item p {
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.5);
+            line-height: 1.6;
+        }
+        
+        .success-banner {
+            background: linear-gradient(135deg, rgba(34, 213, 156, 0.2), rgba(34, 213, 156, 0.1));
+            border: 2px solid rgba(34, 213, 156, 0.4);
+            border-radius: 24px;
+            padding: 32px;
+            text-align: center;
+            margin-top: 40px;
+        }
+        
+        .success-banner h2 {
+            font-size: 28px;
+            font-weight: 800;
+            color: #22D59C;
+            margin-bottom: 16px;
+        }
+        
+        .success-banner p {
+            font-size: 16px;
+            color: rgba(255, 255, 255, 0.7);
+            margin-bottom: 24px;
+        }
+        
+        .btn {
+            display: inline-block;
+            padding: 14px 32px;
+            background: linear-gradient(135deg, #B39EEB, #F1A7C5);
+            border: none;
+            border-radius: 12px;
+            color: white;
+            font-size: 16px;
+            font-weight: 600;
+            text-decoration: none;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(179, 158, 235, 0.4);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎨 PWA 图标预览</h1>
+            <p>IU 交互空间 - 所有尺寸的图标已生成</p>
+        </div>
+        
+        <div class="icon-grid">
+            <div class="icon-card">
+                <img src="./assets/local-images/pwa-icon-72.png" alt="72x72" class="icon-preview" width="72" height="72">
+                <div class="icon-info">
+                    <h3>72 × 72</h3>
+                    <p>小尺寸图标</p>
+                    <span class="status">✅ 已生成</span>
+                </div>
+            </div>
+            
+            <div class="icon-card">
+                <img src="./assets/local-images/pwa-icon-96.png" alt="96x96" class="icon-preview" width="96" height="96">
+                <div class="icon-info">
+                    <h3>96 × 96</h3>
+                    <p>中等尺寸图标</p>
+                    <span class="status">✅ 已生成</span>
+                </div>
+            </div>
+            
+            <div class="icon-card">
+                <img src="./assets/local-images/pwa-icon-128.png" alt="128x128" class="icon-preview" width="128" height="128">
+                <div class="icon-info">
+                    <h3>128 × 128</h3>
+                    <p>标准尺寸图标</p>
+                    <span class="status">✅ 已生成</span>
+                </div>
+            </div>
+            
+            <div class="icon-card">
+                <img src="./assets/local-images/pwa-icon-144.png" alt="144x144" class="icon-preview" width="144" height="144">
+                <div class="icon-info">
+                    <h3>144 × 144</h3>
+                    <p>中等尺寸图标</p>
+                    <span class="status">✅ 已生成</span>
+                </div>
+            </div>
+            
+            <div class="icon-card">
+                <img src="./assets/local-images/pwa-icon-152.png" alt="152x152" class="icon-preview" width="152" height="152">
+                <div class="icon-info">
+                    <h3>152 × 152</h3>
+                    <p>iOS 图标尺寸</p>
+                    <span class="status">✅ 已生成</span>
+                </div>
+            </div>
+            
+            <div class="icon-card">
+                <img src="./assets/local-images/pwa-icon-192.png" alt="192x192" class="icon-preview" width="192" height="192">
+                <div class="icon-info">
+                    <h3>192 × 192</h3>
+                    <p>Android 主屏幕</p>
+                    <span class="status">✅ 已生成</span>
+                </div>
+            </div>
+            
+            <div class="icon-card">
+                <img src="./assets/local-images/pwa-icon-384.png" alt="384x384" class="icon-preview" width="384" height="384">
+                <div class="icon-info">
+                    <h3>384 × 384</h3>
+                    <p>大尺寸图标</p>
+                    <span class="status">✅ 已生成</span>
+                </div>
+            </div>
+            
+            <div class="icon-card">
+                <img src="./assets/local-images/pwa-icon-512.png" alt="512x512" class="icon-preview" width="512" height="512" style="width: 128px; height: 128px;">
+                <div class="icon-info">
+                    <h3>512 × 512</h3>
+                    <p>最大尺寸图标</p>
+                    <span class="status">✅ 已生成</span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="success-banner">
+            <h2>🎉 PWA 图标已全部生成！</h2>
+            <p>所有 8 个尺寸的图标已准备就绪，您的应用现在可以安装到主屏幕了</p>
+            <a href="./index.html" class="btn">🚀 开始测试 PWA</a>
+        </div>
+        
+        <div class="info-section">
+            <h2>📋 图标信息</h2>
+            <div class="info-grid">
+                <div class="info-item">
+                    <h4>🎨 设计风格</h4>
+                    <p>紫色到粉色渐变背景，白色 IU 字母，现代化圆角设计</p>
+                </div>
+                
+                <div class="info-item">
+                    <h4>📱 适用平台</h4>
+                    <p>Android、iOS、Windows、macOS、Linux 全平台支持</p>
+                </div>
+                
+                <div class="info-item">
+                    <h4>🔧 技术规格</h4>
+                    <p>PNG 格式，透明背景支持，符合 PWA 标准要求</p>
+                </div>
+                
+                <div class="info-item">
+                    <h4>🌐 使用场景</h4>
+                    <p>主屏幕图标、应用商店、浏览器书签、分享卡片等</p>
+                </div>
+                
+                <div class="info-item">
+                    <h4>⚙️ Manifest 配置</h4>
+                    <p>已在 manifest.json 中配置所有图标尺寸和用途</p>
+                </div>
+                
+                <div class="info-item">
+                    <h4>🎯 下一步</h4>
+                    <p>启动服务器，打开应用，测试添加到主屏幕功能</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // 检查图标是否都能加载
+        document.addEventListener('DOMContentLoaded', () => {
+            const images = document.querySelectorAll('img');
+            let loadedCount = 0;
+            
+            images.forEach(img => {
+                img.onload = () => {
+                    loadedCount++;
+                    if (loadedCount === images.length) {
+                        console.log('✅ 所有图标加载成功！');
+                    }
+                };
+                
+                img.onerror = () => {
+                    console.error('❌ 图标加载失败:', img.src);
+                    img.parentElement.querySelector('.status').textContent = '❌ 加载失败';
+                    img.parentElement.querySelector('.status').style.background = 'rgba(239, 68, 68, 0.2)';
+                    img.parentElement.querySelector('.status').style.borderColor = 'rgba(239, 68, 68, 0.4)';
+                    img.parentElement.querySelector('.status').style.color = '#EF4444';
+                };
+            });
+        });
+    </script>
+</body>
+</html>

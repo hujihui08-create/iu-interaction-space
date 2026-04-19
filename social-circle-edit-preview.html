@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>编辑动态页 - 社友圈 Preview (M05 PRD V1.2)</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  /* ============ 全局样式 ============ */
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background: #1E1B38; color: white; margin: 0; overflow-x: hidden; }
+
+  /* ============ 动画 Keyframes ============ */
+  @keyframes slideUp {
+    from { transform: translateY(100%); opacity: 0; }
+    to   { transform: translateY(0); opacity: 1; }
+  }
+  @keyframes slideDown {
+    from { transform: translateY(0); opacity: 1; }
+    to   { transform: translateY(100%); opacity: 0; }
+  }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20%, 60% { transform: translateX(-6px); }
+    40%, 80% { transform: translateX(6px); }
+  }
+  @keyframes viewerFadeIn {
+    from { opacity: 0; transform: scale(0.95); }
+    to   { opacity: 1; transform: scale(1); }
+  }
+  @keyframes likeBounce {
+    0%   { transform: scale(1); }
+    35%  { transform: scale(1.3); }
+    100% { transform: scale(1); }
+  }
+  @keyframes spin {
+    from { transform: rotate(0deg); }
+    to   { transform: rotate(360deg); }
+  }
+  @keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes pulseGlow {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(179,158,235,0.3); }
+    50%      { box-shadow: 0 0 12px 4px rgba(179,158,235,0.15); }
+  }
+  @keyframes countRoll {
+    0% { transform: translateY(-100%); opacity: 0; }
+    50% { transform: translateY(10%); opacity: 1; }
+    100% { transform: translateY(0); opacity: 1; }
+  }
+
+  .animate-shake { animation: shake 0.3s ease-in-out; }
+  .animate-spin { animation: spin 1s linear infinite; }
+  .animate-like-bounce { animation: likeBounce 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+  .animate-fade-in-up { animation: fadeInUp 0.35s ease-out both; }
+  .animate-count-roll { animation: countRoll 0.25s ease-out both; }
+
+  textarea::-webkit-scrollbar { display: none; }
+  textarea { scrollbar-width: none; -ms-overflow-style: none; }
+
+  /* 图片查看器样式 */
+  .viewer-overlay { animation: viewerFadeIn 0.25s ease-out; }
+  .viewer-image { transition: transform 0.15s ease-out; will-change: transform; }
+
+  /* 点赞动画 */
+  .like-btn svg { transition: all 0.3s ease; }
+  .like-btn.liked svg { fill: #F1A7C5; color: #F1A7C5; stroke: #F1A7C5; }
+  .like-btn.liked.animate svg { animation: likeBounce 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+
+  /* 面板动画 */
+  .panel-enter { animation: slideUp 0.35s ease-out; }
+
+  /* 网络条滑入 */
+  .network-bar { transition: transform 0.3s ease, opacity 0.3s ease; }
+  .network-bar.hidden-bar { transform: translateY(-100%); opacity: 0; pointer-events: none; }
+
+  /* 安全区域底部 */
+  .safe-area-bottom { padding-bottom: env(safe-area-inset-bottom, 16px); }
+
+  /* 滚动条美化 */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 2px; }
+
+  /* 已编辑标注 */
+  .edited-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    color: rgba(255,255,255,0.3);
+    padding: 2px 8px;
+    background: rgba(255,255,255,0.04);
+    border-radius: 4px;
+  }
+
+  /* 图片错误占位 */
+  .img-error-placeholder {
+    background: linear-gradient(135deg, #2A2545 0%, #1E1B38 100%);
+    border: 1px dashed rgba(255,255,255,0.15);
+  }
+
+  /* Toast 提示 */
+  .toast-container {
+    position: fixed;
+    top: 80px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: [200];
+    pointer-events: none;
+  }
+  .toast-item {
+    padding: 10px 20px;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 500;
+    backdrop-filter: blur(8px);
+    animation: fadeInUp 0.3s ease-out;
+  }
+
+  /* 视频播放器失败状态 */
+  .video-error-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    background: rgba(30,27,56,0.9);
+    backdrop-filter: blur(4px);
+  }
+
+  /* 双指缩放指示器 */
+  .pinch-indicator {
+    position: absolute;
+    bottom: 80px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 6px 16px;
+    border-radius: 20px;
+    background: rgba(0,0,0,0.6);
+    color: white;
+    font-size: 13px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+  .pinch-indicator.show { opacity: 1; }
+
+  /* 缓存状态指示 */
+  .cache-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: rgba(52,199,89,0.15);
+    color: rgba(52,199,89,0.7);
+  }
+</style>
+</head>
+<body>
+
+<!-- ============================================================
+     Part A: 编辑动态主页面
+     ============================================================ -->
+<div id="app" class="min-h-screen bg-[#1E1B38] text-white flex flex-col relative">
+
+  <!-- ====== 网络异常状态条 (Part C) ====== -->
+  <div id="networkBar" class="network-bar hidden-bar fixed top-0 left-0 right-0 bg-yellow-500/90 text-black text-center py-2 text-sm z-[100] flex items-center justify-center gap-2">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="1" y1="1" x2="23" y2="23"/><path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"/><path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"/><path d="M10.71 5.05A16 16 0 0 1 22.56 9"/><path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
+    <span>网络连接异常，请检查网络</span>
+    <button onclick="simulateNetworkOnline()" class="ml-2 px-3 py-0.5 bg-black/10 hover:bg-black/20 rounded-full text-xs font-medium transition-colors cursor-pointer">重试</button>
+  </div>
+
+  <!-- ====== 顶部导航栏 ====== -->
+  <header id="headerBar" class="sticky top-0 z-40 flex items-center justify-between px-4 h-12 bg-[#1E1B38]/95 backdrop-blur-md border-b border-white/5">
+    <button onclick="history.back(); event.preventDefault();" class="w-9 h-9 flex items-center justify-center rounded-full hover:bg-white/10 transition-colors cursor-pointer">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-white/70"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+    </button>
+    <h1 class="text-base font-semibold text-white/90">编辑动态</h1>
+    <button id="saveBtn" onclick="handleSave()" class="px-4 py-1.5 rounded-full text-sm font-medium transition-all duration-200 bg-gradient-to-r from-[#B39EEB] to-[#F1A7C5] text-white shadow-md shadow-[#B39EEB]/20 cursor-pointer">
+      保存修改
+    </button>
+  </header>
+
+  <!-- ====== 24小时限制提示（演示用 - 可切换） ====== -->
+  <div id="limitWarning" class="hidden mx-4 mt-4 p-4 rounded-xl bg-red-500/10 border border-red-500/20 animate-fade-in-up">
+    <div class="flex items-start gap-3">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F87171" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 mt-0.5"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+      <div>
+        <h3 class="text-red-300 font-medium text-sm">该动态已超过24小时，无法编辑</h3>
+        <p class="text-red-300/60 text-xs mt-1">动态发布于 2026/04/15 08:30:00，仅允许在发布后 24 小时内进行编辑。</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====== 编辑元信息（含缓存状态） ====== -->
+  <div class="px-4 pt-3 pb-2 flex items-center gap-2 text-xs text-white/30">
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+    <span>编辑动态 ID: post-005</span>
+    <span class="text-[#F1A7C5]/60">(可编辑)</span>
+    <!-- localStorage缓存指示 -->
+    <span id="cacheIndicator" class="cache-badge ml-auto">
+      <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+      已缓存
+    </span>
+  </div>
+
+  <!-- ====== 主内容区 ====== -->
+  <main class="flex-1 overflow-y-auto pb-28">
+    <div class="px-4 pt-4 space-y-4">
+
+      <!-- 文字输入区 + 已编辑标注 -->
+      <div class="relative">
+        <textarea
+          id="contentInput"
+          placeholder="分享你的此刻..."
+          maxlength="600"
+          class="bg-transparent text-white/90 text-base leading-relaxed resize-none w-full min-h-[120px] outline-none placeholder:text-white/25"
+          style="caret-color: #B39EEB;"
+        >上周末和朋友们去了华山看日出！凌晨四点开始爬，虽然腿都要断了，但看到日出的那一刻一切都值了。</textarea>
+
+        <!-- 字数统计 + 已编辑标注行 -->
+        <div class="flex justify-between items-center mt-1">
+          <span class="edited-tag">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+            已编辑
+          </span>
+          <span id="charCount" class="text-xs text-white/30">58/600</span>
+        </div>
+
+        <!-- 已选话题标签展示（可删除、可新增） -->
+        <div class="flex flex-wrap gap-2 mt-3" id="topicContainer">
+          <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#8BB5FF]/10 border border-[#8BB5FF]/20 text-[#8BB5FF] text-xs font-medium" data-topic-id="topic-002">
+            #周末出游#
+            <button onclick="removeTopic(this)" class="ml-0.5 hover:text-white transition-colors cursor-pointer">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            </button>
+          </span>
+          <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#8BB5FF]/10 border border-[#8BB5FF]/20 text-[#8BB5FF] text-xs font-medium" data-topic-id="topic-005">
+            #摄影日记#
+            <button onclick="removeTopic(this)" class="ml-0.5 hover:text-white transition-colors cursor-pointer">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            </button>
+          </span>
+          <!-- 添加话题按钮 -->
+          <button onclick="showTopicPicker()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-dashed border-white/20 text-white/40 text-xs hover:border-white/40 hover:text-white/60 transition-colors cursor-pointer">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+            添加话题
+          </button>
+        </div>
+
+        <!-- @提及用户展示区（可删除、可新增） -->
+        <div class="flex flex-wrap gap-2 mt-2" id="mentionContainer">
+          <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#F1A7C5]/10 border border-[#F1A7C5]/20 text-[#F1A7C5] text-xs font-medium" data-user-id="user-002">
+            @陈思远
+            <button onclick="removeMention(this)" class="ml-0.5 hover:text-white transition-colors cursor-pointer">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            </button>
+          </span>
+          <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#F1A7C5]/10 border border-[#F1A7C5]/20 text-[#F1A7C5] text-xs font-medium" data-user-id="user-007">
+            @林小雨
+            <button onclick="removeMention(this)" class="ml-0.5 hover:text-white transition-colors cursor-pointer">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            </button>
+          </span>
+          <!-- 添加@按钮 -->
+          <button onclick="showMentionPicker()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-dashed border-white/20 text-white/40 text-xs hover:border-white/40 hover:text-white/60 transition-colors cursor-pointer">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v8"/><path d="M8 12h8"/></svg>
+            @提及
+          </button>
+        </div>
+      </div>
+
+      <!-- 图片预览区（预填充5张图片） -->
+      <div class="grid grid-cols-3 gap-2" id="imageGrid">
+        <!-- 预填充的5张图片会通过JS渲染 -->
+      </div>
+
+      <!-- 可见范围与位置信息行 -->
+      <div class="flex items-center gap-3 pt-2 flex-wrap">
+        <button onclick="toggleVisibilityPanel()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-white/60 text-xs hover:bg-white/10 transition-colors cursor-pointer">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+          <span id="visibilityLabel">公开</span>
+        </button>
+        <span class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-white/50 text-xs">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+          西安·华山风景区
+        </span>
+      </div>
+
+      <!-- Part D: 增强版点赞交互完整版演示区 -->
+      <div class="pt-4 border-t border-white/5">
+        <p class="text-xs text-white/30 mb-3">点赞交互完整版演示（点击测试动画效果）</p>
+        <div class="flex items-center gap-6">
+          <!-- 增强版点赞按钮 -->
+          <button id="likeBtn" onclick="toggleLike()" class="like-btn inline-flex items-center gap-1.5 transition-colors text-white/50 hover:text-white/70 cursor-pointer">
+            <svg id="likeIcon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+            <span id="likeCount" class="font-medium text-base" style="display:inline-block;min-width:1ch;">356</span>
+          </button>
+          <div class="text-xs text-white/30">
+            当前点赞: <span id="likeInfo">356</span> | 状态: <span id="likeStatus">未赞</span>
+          </div>
+        </div>
+        <!-- 点赞用户头像列表（概念） -->
+        <div class="flex items-center gap-1 mt-3">
+          <span class="text-[10px] text-white/25 mr-1">等356人赞过:</span>
+          <div class="flex -space-x-2">
+            <div class="w-6 h-6 rounded-full bg-gradient-to-br from-[#B39EEB] to-[#F1A7C5] border-2 border-[#1E1B38] flex items-center justify-center text-[9px] font-bold">王</div>
+            <div class="w-6 h-6 rounded-full bg-gradient-to-br from-[#8BB5FF] to-[#5BA8FF] border-2 border-[#1E1B38] flex items-center justify-center text-[9px] font-bold">李</div>
+            <div class="w-6 h-6 rounded-full bg-gradient-to-br from-[#34C759] to-[#30D158] border-2 border-[#1E1B38] flex items-center justify-center text-[9px] font-bold">张</div>
+            <div class="w-6 h-6 rounded-full bg-white/10 border-2 border-[#1E1B38] flex items-center justify-center text-[9px] text-white/50">+353</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Part E: 视频播放器基础版演示（含失败状态） -->
+      <div class="pt-4 border-t border-white/5">
+        <p class="text-xs text-white/30 mb-3">视频播放器基础版（含加载中/失败状态）</p>
+        <div id="videoPlayer" class="w-full rounded-lg overflow-hidden relative">
+          <!-- 封面模式 -->
+          <img src="./assets/local-images/img_8567ad3c4cd62564a879.jpg" alt="视频封面" class="w-full aspect-video object-cover" />
+          <!-- 播放按钮 -->
+          <button onclick="playVideo()" class="absolute inset-0 flex items-center justify-center group cursor-pointer">
+            <div id="playButtonInner" class="w-14 h-14 rounded-full bg-black/40 backdrop-blur-sm flex items-center justify-center group-hover:bg-black/55 group-hover:scale-110 transition-all duration-200">
+              <svg id="playIcon" width="28" height="28" viewBox="0 0 24 24" fill="white" stroke="white" stroke-width="1.5" class="ml-1"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            </div>
+          </button>
+          <!-- 时长标签 -->
+          <div class="absolute bottom-2 right-2 bg-black/60 px-2 py-0.5 rounded text-xs text-white font-medium">2:07</div>
+        </div>
+      </div>
+
+      <!-- 控制面板：功能演示开关 -->
+      <div class="pt-4 border-t border-white/5 space-y-3">
+        <p class="text-xs text-white/30 mb-2">功能演示控制台</p>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="toggleLimitWarning()" class="px-3 py-2 rounded-lg bg-red-500/10 border border-red-500/20 text-red-300 text-xs font-medium hover:bg-red-500/20 transition-colors cursor-pointer">切换24h限制</button>
+          <button onclick="simulateNetworkOffline()" class="px-3 py-2 rounded-lg bg-yellow-500/10 border border-yellow-500/20 text-yellow-300 text-xs font-medium hover:bg-yellow-500/20 transition-colors cursor-pointer">模拟网络断开</button>
+          <button onclick="openViewer(0)" class="px-3 py-2 rounded-lg bg-blue-500/10 border border-blue-500/20 text-blue-300 text-xs font-medium hover:bg-blue-500/20 transition-colors cursor-pointer">打开图片浏览器</button>
+          <button onclick="triggerImageError()" class="px-3 py-2 rounded-lg bg-orange-500/10 border border-orange-500/20 text-orange-300 text-xs font-medium hover:bg-orange-500/20 transition-colors cursor-pointer">模拟图片加载失败</button>
+          <button onclick="triggerVideoError()" class="px-3 py-2 rounded-lg bg-purple-500/10 border border-purple-500/20 text-purple-300 text-xs font-medium hover:bg-purple-500/20 transition-colors cursor-pointer col-span-2">模拟视频播放失败</button>
+          <button onclick="clearCache()" class="px-3 py-2 rounded-lg bg-gray-500/10 border border-gray-500/20 text-gray-300 text-xs font-medium hover:bg-gray-500/20 transition-colors cursor-pointer col-span-2">清除本地缓存</button>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- ====== 底部工具栏 ====== -->
+  <footer class="fixed bottom-0 left-0 right-0 z-40 h-14 bg-[#1E1B38]/95 backdrop-blur-md border-t border-white/10 flex items-center px-2 safe-area-bottom">
+    <button onclick="alert('拍照功能（调用系统相机）')" class="flex-1 flex flex-col items-center justify-center gap-0.5 hover:bg-white/5 rounded-lg transition-colors py-1 cursor-pointer">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-white/60"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+      <span class="text-[10px] text-white/40">拍照</span>
+    </button>
+    <button onclick="addImage()" class="flex-1 flex flex-col items-center justify-center gap-0.5 hover:bg-white/5 rounded-lg transition-colors py-1 cursor-pointer">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-white/60"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/><line x1="12" y1="19" x2="12" y2="13"/></svg>
+      <span class="text-[10px] text-white/40">相册</span>
+    </button>
+    <button onclick="alert('地图定位功能（获取当前位置）')" class="flex-1 flex flex-col items-center justify-center gap-0.5 hover:bg-white/5 rounded-lg transition-colors py-1 cursor-pointer">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-white/60"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+      <span class="text-[10px] text-white/40">地图</span>
+    </button>
+    <button onclick="document.getElementById('contentInput').focus()" class="flex-1 flex flex-col items-center justify-center gap-0.5 hover:bg-white/5 rounded-lg transition-colors py-1 cursor-pointer">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-white/60"><line x1="4" x2="20" y1="9" y2="9"/><line x1="4" x2="20" y1="15" y2="15"/><line x1="10" x2="8" y1="3" y2="21"/><line x1="16" x2="14" y1="3" y2="21"/></svg>
+      <span class="text-[10px] text-white/40">话题</span>
+    </button>
+  </footer>
+
+  <!-- ====== 可见范围选择面板 ====== -->
+  <div id="visibilityPanel" class="hidden fixed inset-0 z-50 flex items-end justify-center">
+    <div class="absolute inset-0 bg-black/40" onclick="toggleVisibilityPanel()"></div>
+    <div class="relative w-full max-w-lg rounded-t-2xl bg-[#2A2545] p-6 pb-8 panel-enter">
+      <div class="w-10 h-1 bg-white/20 rounded-full mx-auto mb-5"></div>
+      <h3 class="text-white text-lg font-semibold mb-3">设置可见范围</h3>
+      <div class="space-y-1" id="visibilityOptions">
+        <button onclick="selectVisibility('public', '公开')" class="visibility-opt w-full flex items-center gap-4 px-4 py-3.5 rounded-xl transition-colors bg-[#B39EEB]/15 border border-[#B39EEB]/30 cursor-pointer" data-value="public">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B39EEB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+          <div class="flex-1 text-left">
+            <p class="font-medium text-white">公开</p>
+            <p class="text-xs text-white/40 mt-0.5">所有人可见</p>
+          </div>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B39EEB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        </button>
+        <button onclick="selectVisibility('friends', '好友可见')" class="visibility-opt w-full flex items-center gap-4 px-4 py-3.5 rounded-xl transition-colors hover:bg-white/5 cursor-pointer" data-value="friends">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-white/50"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <div class="flex-1 text-left">
+            <p class="font-medium text-white/80">好友可见</p>
+            <p class="text-xs text-white/40 mt-0.5">仅好友可见</p>
+          </div>
+        </button>
+        <button onclick="selectVisibility('private', '仅自己可见')" class="visibility-opt w-full flex items-center gap-4 px-4 py-3.5 rounded-xl transition-colors hover:bg-white/5 cursor-pointer" data-value="private">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-white/50"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <div class="flex-1 text-left">
+            <p class="font-medium text-white/80">仅自己可见</p>
+            <p class="text-xs text-white/40 mt-0.5">只有自己能看到</p>
+          </div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====== 话题选择面板（新增） ====== -->
+  <div id="topicPanel" class="hidden fixed inset-0 z-50 flex items-end justify-center">
+    <div class="absolute inset-0 bg-black/40" onclick="closeTopicPanel()"></div>
+    <div class="relative w-full max-w-lg rounded-t-2xl bg-[#2A2545] p-6 pb-8 panel-enter max-h-[70vh] overflow-y-auto">
+      <div class="w-10 h-1 bg-white/20 rounded-full mx-auto mb-5"></div>
+      <h3 class="text-white text-lg font-semibold mb-3">选择话题</h3>
+      <div class="space-y-1" id="topicOptions">
+        <button onclick="addTopic('topic-001', '日常分享')" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-white/5 transition-colors cursor-pointer text-left">
+          <span class="text-[#8BB5FF] text-sm">#日常分享#</span>
+        </button>
+        <button onclick="addTopic('topic-003', '旅行记录')" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-white/5 transition-colors cursor-pointer text-left">
+          <span class="text-[#8BB5FF] text-sm">#旅行记录#</span>
+        </button>
+        <button onclick="addTopic('topic-004', '美食探店')" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-white/5 transition-colors cursor-pointer text-left">
+          <span class="text-[#8BB5FF] text-sm">#美食探店#</span>
+        </button>
+        <button onclick="addTopic('topic-006', '运动健身')" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-white/5 transition-colors cursor-pointer text-left">
+          <span class="text-[#8BB5FF] text-sm">#运动健身#</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====== @提及用户面板（新增） ====== -->
+  <div id="mentionPanel" class="hidden fixed inset-0 z-50 flex items-end justify-center">
+    <div class="absolute inset-0 bg-black/40" onclick="closeMentionPanel()"></div>
+    <div class="relative w-full max-w-lg rounded-t-2xl bg-[#2A2545] p-6 pb-8 panel-enter max-h-[70vh] overflow-y-auto">
+      <div class="w-10 h-1 bg-white/20 rounded-full mx-auto mb-5"></div>
+      <h3 class="text-white text-lg font-semibold mb-3">@提及用户</h3>
+      <input type="text" placeholder="搜索用户..." class="w-full px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white text-sm outline-none focus:border-[#B39EEB]/50 placeholder:text-white/25 mb-3" style="caret-color:#B39EEB;" />
+      <div class="space-y-1" id="mentionOptions">
+        <button onclick="addMention('user-001', '张明辉')" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-white/5 transition-colors cursor-pointer text-left">
+          <div class="w-8 h-8 rounded-full bg-gradient-to-br from-[#B39EEB] to-[#F1A7C5] flex items-center justify-center text-xs font-bold">张</div>
+          <span class="text-white/80 text-sm">张明辉</span>
+        </button>
+        <button onclick="addMention('user-003', '刘思琪')" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-white/5 transition-colors cursor-pointer text-left">
+          <div class="w-8 h-8 rounded-full bg-gradient-to-br from-[#8BB5FF] to-[#5BA8FF] flex items-center justify-center text-xs font-bold">刘</div>
+          <span class="text-white/80 text-sm">刘思琪</span>
+        </button>
+        <button onclick="addMention('user-004', '赵天宇')" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-white/5 transition-colors cursor-pointer text-left">
+          <div class="w-8 h-8 rounded-full bg-gradient-to-br from-[#34C759] to-[#30D158] flex items-center justify-center text-xs font-bold">赵</div>
+          <span class="text-white/80 text-sm">赵天宇</span>
+        </button>
+        <button onclick="addMention('user-005', '孙晓萌')" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-white/5 transition-colors cursor-pointer text-left">
+          <div class="w-8 h-8 rounded-full bg-gradient-to-br from-[#FF9500] to-[#FF6B00] flex items-center justify-center text-xs font-bold">孙</div>
+          <span class="text-white/80 text-sm">孙晓萌</span>
+        </button>
+        <button onclick="addMention('user-006', '周子涵')" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-white/5 transition-colors cursor-pointer text-left">
+          <div class="w-8 h-8 rounded-full bg-gradient-to-br from-[#AF52DE] to-[#BF5AF2] flex items-center justify-center text-xs font-bold">周</div>
+          <span class="text-white/80 text-sm">周子涵</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /end app -->
+
+
+<!-- ============================================================
+     Part B: 图片全屏浏览器 ImageViewer（增强版）
+     ============================================================ -->
+<div id="imageViewer" class="hidden fixed inset-0 bg-black z-[60] flex items-center justify-center viewer-overlay" style="touch-action:none;">
+  <!-- 顶部导航栏 -->
+  <div id="viewerHeader" class="absolute top-0 left-0 right-0 z-10 flex items-center justify-between px-4 h-12 bg-gradient-to-b from-black/60 to-transparent transition-opacity duration-200">
+    <button onclick="closeViewer()" class="w-9 h-9 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 transition-colors cursor-pointer">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+    </button>
+    <span id="viewerCounter" class="text-white/80 text-sm font-medium">1 / 5</span>
+    <div class="w-9"></div>
+  </div>
+
+  <!-- 图片区域（支持双指缩放和拖拽） -->
+  <div id="viewerImageContainer" class="relative w-full h-full flex items-center justify-center overflow-hidden" onwheel="handleWheel(event)">
+    <img id="viewerImage" src="" alt="" draggable="false" class="max-w-full max-h-full object-contain select-none viewer-image" onclick="toggleViewerUI()"
+         style="transform-origin:center center;" />
+
+    <!-- 图片加载失败占位 -->
+    <div id="viewerErrorPlaceholder" class="hidden absolute inset-0 flex-col items-center justify-center gap-4 m-8 rounded-2xl bg-gradient-to-br from-[#2A2545] to-[#1E1B38] border border-white/10">
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-white/30"><path d="m18 6-6 6-6-6"/><path d="M6 18l6-6 6 6"/><circle cx="12" cy="12" r="2"/></svg>
+      <p class="text-white/40 text-sm">图片加载失败</p>
+      <button onclick="retryViewerImage()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#B39EEB]/20 text-[#B39EEB] text-sm hover:bg-[#B39EEB]/30 transition-colors cursor-pointer">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 21h5v-5"/></svg>
+        点击重新加载
+      </button>
+    </div>
+  </div>
+
+  <!-- 双指缩放指示器 -->
+  <div id="pinchIndicator" class="pinch-indicator">缩放: 100%</div>
+
+  <!-- 左箭头 -->
+  <button id="viewerPrev" class="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/30 hover:bg-black/50 flex items-center justify-center transition-all z-10 cursor-pointer" onclick="viewerPrev()">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
+  </button>
+
+  <!-- 右箭头 -->
+  <button id="viewerNext" class="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/30 hover:bg-black/50 flex items-center justify-center transition-all z-10 cursor-pointer" onclick="viewerNext()">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+  </button>
+
+  <!-- 底部操作栏 -->
+  <div id="viewerFooter" class="absolute bottom-0 left-0 right-0 z-10 flex items-center justify-center gap-6 pb-8 pt-4 bg-gradient-to-t from-black/60 to-transparent transition-opacity duration-200">
+    <span id="viewerCounterBottom" class="absolute bottom-6 left-1/2 -translate-x-1/2 text-white/70 text-sm font-medium bg-black/40 px-3 py-1 rounded-full">1 / 5</span>
+    <button onclick="zoomOut()" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors cursor-pointer">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M8 11h6"/></svg>
+    </button>
+    <button onclick="zoomIn()" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors cursor-pointer">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6"/><path d="M8 11h6"/></svg>
+    </button>
+  </div>
+</div>
+
+
+<!-- ============================================================
+     Toast 提示容器
+     ============================================================ -->
+<div id="toastContainer" class="toast-container"></div>
+
+
+<!-- ============================================================
+     JavaScript 逻辑
+     ============================================================ -->
+<script>
+// ============ Part A: 预填充数据模型 (基于 M05 PRD V1.2) ============
+const editPostData = {
+  postId: 'post-005',
+  content: '上周末和朋友们去了华山看日出！凌晨四点开始爬，虽然腿都要断了，但看到日出的那一刻一切都值了。',
+  images: [
+    { id: 'img-001', url: './assets/local-images/img_de8829647266423ac985.jpg', thumb: './assets/local-images/img_f60beedb9cbe510d2a60.jpg' },
+    { id: 'img-002', url: './assets/local-images/img_c4fb5840d156f4d9ad52.jpg', thumb: './assets/local-images/img_aa85c731942ee86e1f07.jpg' },
+    { id: 'img-003', url: './assets/local-images/img_de293bfd7ddf057a309f.jpg', thumb: './assets/local-images/img_0073dc217373a0c31613.jpg' },
+    { id: 'img-004', url: './assets/local-images/cover-default.jpg', thumb: './assets/local-images/cover-default.jpg' },
+    { id: 'img-005', url: './assets/local-images/img_f0211567dc7e81b40d9b.jpg', thumb: './assets/local-images/img_b0ac9ead160de90bf398.jpg' }
+  ],
+  visibility: 'public',
+  topics: [
+    { id: 'topic-002', name: '周末出游' },
+    { id: 'topic-005', name: '摄影日记' }
+  ],
+  mentions: [
+    { id: 'user-002', name: '陈思远' },
+    { id: 'user-007', name: '林小雨' }
+  ],
+  location: '西安·华山风景区',
+  createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000), // 2小时前
+  editedAt: new Date(Date.now() - 30 * 60 * 1000), // 30分钟前编辑
+  isEdited: true,
+  likeCount: 356,
+  isLiked: false,
+  video: {
+    coverUrl: './assets/local-images/img_fabc0ffb0c6b059fa4f2.jpg',
+    duration: '2:07'
+  }
+};
+
+// ============ 查看器图片列表（从预填充数据初始化）============
+const viewerImages = editPostData.images.map(img => img.url);
+
+// ============ 状态变量 ============
+let currentViewerIndex = 0;
+let viewerScale = 1;
+let viewerUIVisible = true;
+let isLiked = false;
+let likeCountNum = editPostData.likeCount;
+let isLimitWarningVisible = false;
+let imageHasError = false;
+let imageIndex = editPostData.images.length; // 当前图片数量
+
+// ============ 初始化页面数据 ============
+function initializePage() {
+  // 渲染预填充图片网格
+  renderImageGrid();
+
+  // 更新字数统计
+  updateCharCount();
+
+  // 初始化localStorage缓存概念
+  initLocalStorageCache();
+
+  // 监听网络状态（概念实现）
+  initNetworkListener();
+}
+
+function renderImageGrid() {
+  const grid = document.getElementById('imageGrid');
+  grid.innerHTML = '';
+
+  editPostData.images.forEach((img, idx) => {
+    const div = document.createElement('div');
+    div.className = 'relative aspect-square rounded-xl overflow-hidden group cursor-pointer animate-fade-in-up';
+    div.style.animationDelay = (idx * 0.05) + 's';
+    div.onclick = function() { openViewer(idx); };
+    div.innerHTML =
+      '<img src="' + img.thumb + '" alt="图片 ' + (idx+1) + '" class="w-full h-full object-cover" onerror="handleImageLoadError(this)" />' +
+      '<button onclick="event.stopPropagation(); removeImageByIndex(' + idx + ')" class="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/50 flex items-center justify-center hover:bg-black/70 transition-colors cursor-pointer">' +
+      '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>';
+    grid.appendChild(div);
+  });
+
+  // 添加图片按钮（最多9张）
+  if (imageIndex < 9) {
+    const addBtn = document.createElement('button');
+    addBtn.onclick = function() { addImage(); };
+    addBtn.className = 'aspect-square rounded-xl border-2 border-dashed border-white/20 flex flex-col items-center justify-center gap-1 hover:border-white/40 hover:bg-white/5 transition-all cursor-pointer';
+    addBtn.id = 'addImageBtn';
+    addBtn.innerHTML =
+      '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-white/30"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>' +
+      '<span class="text-[10px] text-white/30">' + imageIndex + '/9</span>';
+    grid.appendChild(addBtn);
+  }
+}
+
+function handleImageLoadError(imgEl) {
+  const parent = imgEl.parentElement;
+  parent.innerHTML =
+    '<div class="w-full h-full img-error-placeholder flex flex-col items-center justify-center gap-2">' +
+    '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-white/30"><path d="m18 6-6 6-6-6"/><path d="M6 18l6-6 6 6"/><circle cx="12" cy="12" r="2"/></svg>' +
+    '<span class="text-[10px] text-white/30">加载失败</span>' +
+    '<button onclick="retryImageLoad(this)" class="text-[10px] text-[#B39EEB]/70 hover:text-[#B39EEB] px-2 py-1 border border-[#B39EEB]/20 rounded-full cursor-pointer">重试</button></div>' +
+    '<button onclick="event.stopPropagation(); removeImage(this.parentElement.parentElement)" class="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/50 flex items-center justify-center hover:bg-black/70 transition-colors cursor-pointer">' +
+    '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>';
+}
+
+function retryImageLoad(btn) {
+  const container = btn.closest('[class*=aspect-square]');
+  const idx = Array.from(document.getElementById('imageGrid').children).indexOf(container);
+  if (idx >= 0 && idx < editPostData.images.length) {
+    container.innerHTML =
+      '<img src="' + editPostData.images[idx].thumb + '" alt="图片 ' + (idx+1) + '" class="w-full h-full object-cover" onerror="handleImageLoadError(this)" />' +
+      '<button onclick="event.stopPropagation(); removeImageByIndex(' + idx + ')" class="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/50 flex items-center justify-center hover:bg-black/70 transition-colors cursor-pointer">' +
+      '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>';
+  }
+}
+
+// ============ 字数统计 ============
+const contentInput = document.getElementById('contentInput');
+const charCount = document.getElementById('charCount');
+
+function updateCharCount() {
+  if (contentInput && charCount) {
+    const len = contentInput.value.length;
+    charCount.textContent = len + '/600';
+    if (len > 600) charCount.classList.add('text-[#FF3B30]', 'font-medium');
+    else charCount.classList.remove('text-[#FF3B30]', 'font-medium');
+  }
+}
+
+if (contentInput) {
+  contentInput.addEventListener('input', updateCharCount);
+}
+
+// ============ 保存按钮状态机 ============
+function handleSave() {
+  const btn = document.getElementById('saveBtn');
+  btn.disabled = true;
+  btn.classList.add('opacity-70', 'pointer-events-none');
+  btn.innerHTML = '<svg class="animate-spin mr-1.5 inline" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-6.219-8.56"/><path d="M12 8v5l3 3"/></svg>保存中...';
+
+  setTimeout(() => {
+    btn.classList.remove('opacity-70', 'pointer-events-none', 'from-[#B39EEB]', 'to-[#F1A7C5]');
+    btn.className = btn.className + ' bg-green-500/20 text-green-400';
+    btn.innerHTML = '<svg class="mr-1 inline" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>修改成功';
+
+    showToast('修改成功！', 'success');
+
+    // 更新localStorage缓存
+    saveToLocalStorage();
+
+    setTimeout(() => {
+      btn.className = btn.className.replace('bg-green-500/20 text-green-400', '') + ' bg-gradient-to-r from-[#B39EEB] to-[#F1A7C5] text-white shadow-md shadow-[#B39EEB]/20';
+      btn.innerHTML = '保存修改';
+      btn.disabled = false;
+    }, 1500);
+  }, 1200);
+}
+
+// ============ Toast 提示 ============
+function showToast(message, type) {
+  const container = document.getElementById('toastContainer');
+  const toast = document.createElement('div');
+  toast.className = 'toast-item';
+  if (type === 'success') {
+    toast.style.background = 'rgba(52, 199, 89, 0.9)';
+    toast.style.color = 'white';
+  } else if (type === 'error') {
+    toast.style.background = 'rgba(255, 59, 48, 0.9)';
+    toast.style.color = 'white';
+  } else {
+    toast.background = 'rgba(179, 158, 235, 0.9)';
+    toast.style.color = 'white';
+  }
+  toast.textContent = message;
+  container.appendChild(toast);
+  setTimeout(() => toast.remove(), 2500);
+}
+
+// ============ 24小时限制切换 ============
+function toggleLimitWarning() {
+  const el = document.getElementById('limitWarning');
+  isLimitWarningVisible = !isLimitWarningVisible;
+  if (isLimitWarningVisible) el.classList.remove('hidden');
+  else el.classList.add('hidden');
+}
+
+// ============ Part C: 网络异常处理 ============
+let isOnline = true;
+
+function simulateNetworkOffline() {
+  isOnline = false;
+  document.getElementById('networkBar').classList.remove('hidden-bar');
+  showToast('网络连接已断开', 'error');
+}
+function simulateNetworkOnline() {
+  isOnline = true;
+  document.getElementById('networkBar').classList.add('hidden-bar');
+  showToast('网络已恢复', 'success');
+}
+
+function initNetworkListener() {
+  // 概念性网络监听（实际项目中使用 navigator.onLine + online/offline events）
+  window.addEventListener('online', function() {
+    simulateNetworkOnline();
+  });
+  window.addEventListener('offline', function() {
+    simulateNetworkOffline();
+  });
+}
+
+// ============ localStorage 缓存概念 ============
+function initLocalStorageCache() {
+  try {
+    const cacheKey = 'social_edit_post_' + editPostData.postId;
+    const cached = localStorage.getItem(cacheKey);
+    if (cached) {
+      // 有缓存，显示缓存指示
+      document.getElementById('cacheIndicator').style.display = '';
+    } else {
+      // 首次加载，保存到缓存
+      saveToLocalStorage();
+    }
+  } catch(e) {
+    console.log('localStorage not available');
+    document.getElementById('cacheIndicator').style.display = 'none';
+  }
+}
+
+function saveToLocalStorage() {
+  try {
+    const cacheKey = 'social_edit_post_' + editPostData.postId;
+    const cacheData = {
+      ...editPostData,
+      content: contentInput.value,
+      cachedAt: new Date().toISOString(),
+      imageCount: imageIndex
+    };
+    localStorage.setItem(cacheKey, JSON.stringify(cacheData));
+    document.getElementById('cacheIndicator').style.display = '';
+  } catch(e) {
+    console.log('Failed to save to localStorage');
+  }
+}
+
+function clearCache() {
+  try {
+    const cacheKey = 'social_edit_post_' + editPostData.postId;
+    localStorage.removeItem(cacheKey);
+    document.getElementById('cacheIndicator').style.display = 'none';
+    showToast('本地缓存已清除', 'success');
+  } catch(e) {
+    showToast('清除缓存失败', 'error');
+  }
+}
+
+// ============ 可见范围面板 ============
+function toggleVisibilityPanel() {
+  document.getElementById('visibilityPanel').classList.toggle('hidden');
+}
+function selectVisibility(value, label) {
+  document.getElementById('visibilityLabel').textContent = label;
+  editPostData.visibility = value;
+  // 更新选中状态
+  document.querySelectorAll('.visibility-opt').forEach(btn => {
+    if (btn.dataset.value === value) {
+      btn.className = 'visibility-opt w-full flex items-center gap-4 px-4 py-3.5 rounded-xl transition-colors bg-[#B39EEB]/15 border border-[#B39EEB]/30 cursor-pointer';
+      btn.querySelector('svg:first-child').setAttribute('stroke', '#B39EEB');
+      btn.querySelector('.font-medium').className = 'font-medium text-white';
+      let check = btn.querySelector('[class*="polyline"]');
+      if (!check) {
+        check = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        check.setAttribute('width', '18'); check.setAttribute('height', '18');
+        check.setAttribute('viewBox', '0 0 24 24');
+        check.setAttribute('fill', 'none'); check.setAttribute('stroke', '#B39EEB');
+        check.setAttribute('stroke-width', '2');
+        check.innerHTML = '<polyline points="20 6 9 17 4 12"/>';
+        btn.appendChild(check);
+      }
+    } else {
+      btn.className = 'visibility-opt w-full flex items-center gap-4 px-4 py-3.5 rounded-xl transition-colors hover:bg-white/5 cursor-pointer';
+      btn.querySelector('svg:first-child').setAttribute('stroke', '');
+      btn.querySelector('svg:first-child').classList.add('text-white/50');
+      btn.querySelector('.font-medium').className = 'font-medium text-white/80';
+      let check = btn.querySelector('[class*="polyline"]');
+      if (check) check.remove();
+    }
+  });
+  toggleVisibilityPanel();
+}
+
+// ============ 话题标签管理 ============
+function showTopicPicker() {
+  document.getElementById('topicPanel').classList.remove('hidden');
+}
+function closeTopicPanel() {
+  document.getElementById('topicPanel').classList.add('hidden');
+}
+function addTopic(topicId, topicName) {
+  const container = document.getElementById('topicContainer');
+  // 检查是否已存在
+  if (container.querySelector('[data-topic-id="' + topicId + '"]')) {
+    showToast('该话题已添加', 'info');
+    return;
+  }
+  const addBtn = container.querySelector('button');
+  const span = document.createElement('span');
+  span.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#8BB5FF]/10 border border-[#8BB5FF]/20 text-[#8BB5FF] text-xs font-medium animate-fade-in-up';
+  span.setAttribute('data-topic-id', topicId);
+  span.innerHTML = '#' + topicName + '#' +
+    '<button onclick="removeTopic(this)" class="ml-0.5 hover:text-white transition-colors cursor-pointer">' +
+    '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>';
+  container.insertBefore(span, addBtn);
+
+  // 更新数据模型
+  editPostData.topics.push({ id: topicId, name: topicName });
+  closeTopicPanel();
+  showToast('已添加话题 #' + topicName + '#', 'success');
+}
+function removeTopic(btn) {
+  const span = btn.parentElement;
+  const topicId = span.getAttribute('data-topic-id');
+  span.classList.add('animate-shake');
+  setTimeout(() => {
+    span.remove();
+    editPostData.topics = editPostData.topics.filter(t => t.id !== topicId);
+  }, 300);
+}
+
+// ============ @提及用户管理 ============
+function showMentionPicker() {
+  document.getElementById('mentionPanel').classList.remove('hidden');
+}
+function closeMentionPanel() {
+  document.getElementById('mentionPanel').classList.add('hidden');
+}
+function addMention(userId, userName) {
+  const container = document.getElementById('mentionContainer');
+  // 检查是否已存在
+  if (container.querySelector('[data-user-id="' + userId + '"]')) {
+    showToast('已@过该用户', 'info');
+    return;
+  }
+  const addBtn = container.querySelector('button');
+  const span = document.createElement('span');
+  span.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#F1A7C5]/10 border border-[#F1A7C5]/20 text-[#F1A7C5] text-xs font-medium animate-fade-in-up';
+  span.setAttribute('data-user-id', userId);
+  span.innerHTML = '@' + userName +
+    '<button onclick="removeMention(this)" class="ml-0.5 hover:text-white transition-colors cursor-pointer">' +
+    '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>';
+  container.insertBefore(span, addBtn);
+
+  // 更新数据模型
+  editPostData.mentions.push({ id: userId, name: userName });
+  closeMentionPanel();
+  showToast('已@ ' + userName, 'success');
+}
+function removeMention(btn) {
+  const span = btn.parentElement;
+  const userId = span.getAttribute('data-user-id');
+  span.classList.add('animate-shake');
+  setTimeout(() => {
+    span.remove();
+    editPostData.mentions = editPostData.mentions.filter(m => m.id !== userId);
+  }, 300);
+}
+
+// ============ 图片操作 ============
+function addImage() {
+  if (imageIndex >= 9) {
+    showToast('最多只能上传9张图片', 'info');
+    return;
+  }
+  const seed = 'huashan-edit-' + Date.now();
+  var label = encodeURIComponent(seed.slice(0, 16));
+  const newImg = {
+    id: 'img-new-' + imageIndex,
+    url: './assets/local-images/img_e927fa09bfe9571ab4c8.jpg',
+    thumb: './assets/local-images/img_7f9a272068b1a093e639.jpg'
+  };
+  editPostData.images.push(newImg);
+  viewerImages.push(newImg.url);
+  imageIndex++;
+
+  // 重新渲染网格
+  renderImageGrid();
+  showToast('已添加第 ' + imageIndex + ' 张图片', 'success');
+}
+function removeImage(el) {
+  el.classList.add('animate-shake');
+  setTimeout(() => {
+    const grid = document.getElementById('imageGrid');
+    const idx = Array.from(grid.children).indexOf(el);
+    el.remove();
+    if (idx >= 0 && idx < editPostData.images.length) {
+      editPostData.images.splice(idx, 1);
+      viewerImages.splice(idx, 1);
+    }
+    imageIndex--;
+    renderImageGrid();
+  }, 300);
+}
+function removeImageByIndex(idx) {
+  const grid = document.getElementById('imageGrid');
+  const el = grid.children[idx];
+  if (el) {
+    el.classList.add('animate-shake');
+    setTimeout(() => {
+      if (idx >= 0 && idx < editPostData.images.length) {
+        editPostData.images.splice(idx, 1);
+        viewerImages.splice(idx, 1);
+      }
+      imageIndex--;
+      renderImageGrid();
+    }, 300);
+  }
+}
+function triggerImageError() {
+  imageHasError = !imageHasError;
+  const grid = document.getElementById('imageGrid');
+  const firstImg = grid.querySelector('img');
+  if (!firstImg) return;
+  if (imageHasError) {
+    handleImageLoadError(firstImg);
+  } else {
+    renderImageGrid();
+  }
+}
+
+// ============ Part B: 图片全屏浏览器 ImageViewer（增强版） ============
+function openViewer(index) {
+  currentViewerIndex = index;
+  viewerScale = 1;
+  viewerUIVisible = true;
+  updateViewerImage();
+  document.getElementById('imageViewer').classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+  document.addEventListener('keydown', handleViewerKeydown);
+}
+function closeViewer() {
+  document.getElementById('imageViewer').classList.add('hidden');
+  document.body.style.overflow = '';
+  document.removeEventListener('keydown', handleViewerKeydown);
+  // 重置缩放
+  viewerScale = 1;
+}
+function updateViewerImage() {
+  const img = document.getElementById('viewerImage');
+  const errorPlaceholder = document.getElementById('viewerErrorPlaceholder');
+
+  // 显示加载状态
+  errorPlaceholder.classList.add('hidden');
+  img.classList.remove('hidden');
+
+  img.src = viewerImages[currentViewerIndex];
+  img.style.transform = 'scale(1)';
+  viewerScale = 1;
+
+  const total = viewerImages.length;
+  const counter = (currentViewerIndex + 1) + ' / ' + total;
+  document.getElementById('viewerCounter').textContent = counter;
+  document.getElementById('viewerCounterBottom').textContent = counter;
+
+  // 箭头显示逻辑
+  document.getElementById('viewerPrev').style.display = currentViewerIndex > 0 ? '' : 'none';
+  document.getElementById('viewerNext').style.display = currentViewerIndex < total - 1 ? '' : 'none';
+
+  // 重置UI显隐
+  showViewerUI();
+}
+function viewerPrev() {
+  if (currentViewerIndex > 0) {
+    currentViewerIndex--;
+    viewerScale = 1;
+    updateViewerImage();
+  }
+}
+function viewerNext() {
+  if (currentViewerIndex < viewerImages.length - 1) {
+    currentViewerIndex++;
+    viewerScale = 1;
+    updateViewerImage();
+  }
+}
+function toggleViewerUI() {
+  viewerUIVisible = !viewerUIVisible;
+  if (viewerUIVisible) showViewerUI();
+  else hideViewerUI();
+}
+function showViewerUI() {
+  viewerUIVisible = true;
+  const header = document.getElementById('viewerHeader');
+  const footer = document.getElementById('viewerFooter');
+  header.style.opacity = '1';
+  header.style.pointerEvents = '';
+  footer.style.opacity = '1';
+  footer.style.pointerEvents = '';
+}
+function hideViewerUI() {
+  viewerUIVisible = false;
+  const header = document.getElementById('viewerHeader');
+  const footer = document.getElementById('viewerFooter');
+  header.style.opacity = '0';
+  header.style.pointerEvents = 'none';
+  footer.style.opacity = '0';
+  footer.style.pointerEvents = 'none';
+}
+function zoomIn() {
+  viewerScale = Math.min(4, viewerScale + 0.5);
+  applyZoom();
+}
+function zoomOut() {
+  viewerScale = Math.max(0.5, viewerScale - 0.5);
+  applyZoom();
+}
+function applyZoom() {
+  const img = document.getElementById('viewerImage');
+  img.style.transform = 'scale(' + viewerScale + ')';
+  // 显示缩放比例指示
+  const indicator = document.getElementById('pinchIndicator');
+  indicator.textContent = '缩放: ' + Math.round(viewerScale * 100) + '%';
+  indicator.classList.add('show');
+  clearTimeout(window.pinchTimeout);
+  window.pinchTimeout = setTimeout(() => indicator.classList.remove('show'), 1200);
+}
+function handleWheel(e) {
+  e.preventDefault();
+  const delta = e.deltaY > 0 ? -0.15 : 0.15;
+  viewerScale = Math.min(4, Math.max(0.5, viewerScale + delta));
+  applyZoom();
+}
+function handleViewerKeydown(e) {
+  if (e.key === 'Escape') closeViewer();
+  else if (e.key === 'ArrowLeft') viewerPrev();
+  else if (e.key === 'ArrowRight') viewerNext();
+}
+function retryViewerImage() {
+  document.getElementById('viewerErrorPlaceholder').classList.add('hidden');
+  document.getElementById('viewerImage').classList.remove('hidden');
+  updateViewerImage();
+}
+
+// 图片加载错误处理（查看器内）
+document.getElementById('viewerImage').addEventListener('error', function() {
+  this.classList.add('hidden');
+  document.getElementById('viewerErrorPlaceholder').classList.remove('hidden');
+  document.getElementById('viewerErrorPlaceholder').classList.add('flex');
+});
+
+// ============ 触摸手势支持（增强版：双指pinch缩放 + 左右swipe + 下滑dismiss） ============
+let touchStartX = 0;
+let touchStartY = 0;
+let pinchStartDistance = 0;
+let pinchStartScale = 1;
+
+const viewerEl = document.getElementById('imageViewer');
+
+viewerEl.addEventListener('touchstart', function(e) {
+  if (e.touches.length === 1) {
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+  } else if (e.touches.length === 2) {
+    // 双指开始 - 计算初始距离
+    const dx = e.touches[0].clientX - e.touches[1].clientX;
+    const dy = e.touches[0].clientY - e.touches[1].clientY;
+    pinchStartDistance = Math.sqrt(dx * dx + dy * dy);
+    pinchStartScale = viewerScale;
+  }
+}, { passive: true });
+
+viewerEl.addEventListener('touchmove', function(e) {
+  if (e.touches.length === 2) {
+    // 双指缩放
+    e.preventDefault();
+    const dx = e.touches[0].clientX - e.touches[1].clientX;
+    const dy = e.touches[0].clientY - e.touches[1].clientY;
+    const distance = Math.sqrt(dx * dx + dy * dy);
+    if (pinchStartDistance > 0) {
+      viewerScale = Math.min(4, Math.max(0.5, pinchStartScale * (distance / pinchStartDistance)));
+      applyZoom();
+    }
+  }
+}, { passive: false });
+
+viewerEl.addEventListener('touchend', function(e) {
+  if (e.changedTouches.length === 1) {
+    const dx = e.changedTouches[0].clientX - touchStartX;
+    const dy = e.changedTouches[0].clientY - touchStartY;
+
+    // 下滑 dismiss（超过屏幕高度30%）
+    if (dy > window.innerHeight * 0.3) {
+      closeViewer();
+      return;
+    }
+
+    // 左右滑动切换图片
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)) {
+      if (dx > 0 && currentViewerIndex > 0) {
+        viewerPrev();
+      } else if (dx < 0 && currentViewerIndex < viewerImages.length - 1) {
+        viewerNext();
+      }
+    }
+  }
+  // 重置双指参数
+  pinchStartDistance = 0;
+}, { passive: true });
+
+// ============ Part D: 增强版点赞交互完整版 ============
+function toggleLike() {
+  const btn = document.getElementById('likeBtn');
+  const icon = document.getElementById('likeIcon');
+  const countEl = document.getElementById('likeCount');
+  const infoEl = document.getElementById('likeInfo');
+  const statusEl = document.getElementById('likeStatus');
+
+  isLiked = !isLiked;
+  const targetCount = isLiked ? likeCountNum + 1 : likeCountNum - 1;
+
+  // 触觉反馈（设备支持时）
+  try {
+    if (navigator.vibrate) {
+      navigator.vibrate(isLiked ? [10] : [5]);
+    }
+  } catch(e) {}
+
+  // 弹跳动画
+  btn.classList.add('animate');
+  if (isLiked) {
+    btn.classList.add('liked');
+  } else {
+    btn.classList.remove('liked');
+  }
+
+  // 数字计数器滚动动画
+  countEl.classList.add('animate-count-roll');
+  animateNumber(countEl, parseInt(countEl.textContent), targetCount);
+
+  infoEl.textContent = targetCount;
+  statusEl.textContent = isLiked ? '已赞' : '未赞';
+
+  // 移除动画类
+  setTimeout(() => {
+    btn.classList.remove('animate');
+    countEl.classList.remove('animate-count-roll');
+  }, 300);
+}
+
+function animateNumber(el, start, end) {
+  const diff = end - start;
+  const steps = 12;
+  let step = 0;
+  const interval = setInterval(() => {
+    step++;
+    // 使用easeOutQuart缓动函数让数字滚动更自然
+    const progress = step / steps;
+    const eased = 1 - Math.pow(1 - progress, 4);
+    el.textContent = Math.round(start + diff * eased);
+    if (step >= steps) {
+      clearInterval(interval);
+      el.textContent = end;
+    }
+  }, 22);
+}
+
+// ============ Part E: 视频播放器基础版（含加载中/失败状态） ============
+function playVideo() {
+  const player = document.getElementById('videoPlayer');
+  const inner = document.getElementById('playButtonInner');
+  const icon = document.getElementById('playIcon');
+
+  // 加载中状态
+  inner.classList.add('animate-spin');
+  icon.outerHTML = '<svg id="playIcon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" class="animate-spin"><path d="M21 12a9 9 0 1 1-6.219-8.56"/><path d="M12 8v5l3 3"/></svg>';
+
+  // 模拟加载过程
+  setTimeout(() => {
+    player.innerHTML =
+      '<div class="w-full aspect-video bg-black flex flex-col items-center justify-center">' +
+      '<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" class="text-white/50 animate-spin mx-auto mb-2"><path d="M21 12a9 9 0 1 1-6.219-8.56"/><path d="M12 8v5l3 3"/></svg>' +
+      '<p class="text-white/40 text-sm">正在加载视频...</p>' +
+      '<p class="text-white/20 text-xs mt-1">（实际项目使用 &lt;video&gt; 标签或第三方播放器）</p></div>';
+
+    // 模拟播放完成或失败（随机演示）
+    setTimeout(() => {
+      // 默认显示播放完成状态
+      player.innerHTML =
+        '<div class="w-full aspect-video bg-[#2A2545] flex flex-col items-center justify-center gap-3">' +
+        '<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-green-400"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>' +
+        '<p class="text-white/60 text-sm">播放完成</p>' +
+        '<button onclick="resetVideoPlayer()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#B39EEB]/20 text-[#B39EEB] text-sm hover:bg-[#B39EEB]/30 transition-colors cursor-pointer">重新播放</button></div>';
+    }, 2200);
+  }, 900);
+}
+
+function triggerVideoError() {
+  const player = document.getElementById('videoPlayer');
+  player.innerHTML =
+    '<img src="./assets/local-images/cover-default.jpg" alt="视频封面" class="w-full aspect-video object-cover" />' +
+    '<div class="video-error-overlay">' +
+    '<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-white/40"><circle cx="12" cy="12" r="10"/><path d="M15 9l-6 6"/><path d="m9 9 6 6"/></svg>' +
+    '<p class="text-white/50 text-sm font-medium">播放失败，点击重试</p>' +
+    '<button onclick="resetVideoPlayer()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#B39EEB]/20 text-[#B39EEB] text-sm hover:bg-[#B39EEB]/30 transition-colors cursor-pointer">' +
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 21h5v-5"/></svg>' +
+    '重新播放</button></div>' +
+    '<div class="absolute bottom-2 right-2 bg-black/60 px-2 py-0.5 rounded text-xs text-white font-medium">2:07</div>';
+  showToast('视频播放失败（演示）', 'error');
+}
+
+function resetVideoPlayer() {
+  document.getElementById('videoPlayer').innerHTML =
+    '<img src="./assets/local-images/img_3e0b41fef7e94e98f813.jpg" alt="视频封面" class="w-full aspect-video object-cover" />' +
+    '<button onclick="playVideo()" class="absolute inset-0 flex items-center justify-center group cursor-pointer">' +
+    '<div class="w-14 h-14 rounded-full bg-black/40 backdrop-blur-sm flex items-center justify-center group-hover:bg-black/55 group-hover:scale-110 transition-all duration-200">' +
+    '<svg width="28" height="28" viewBox="0 0 24 24" fill="white" stroke="white" stroke-width="1.5" class="ml-1"><polygon points="5 3 19 12 5 21 5 3"/></svg></div></button>' +
+    '<div class="absolute bottom-2 right-2 bg-black/60 px-2 py-0.5 rounded text-xs text-white font-medium">2:07</div>';
+}
+
+// ============ 页面初始化 ============
+document.addEventListener('DOMContentLoaded', initializePage);
+
+</script>
+
+</body>
+</html>

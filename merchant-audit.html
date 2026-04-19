@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>审核状态 - SoulStar</title>
+<style>
+:root {
+  --purple: #B39EEB; --pink: #F1A7C5; --gradient: linear-gradient(135deg, var(--purple), var(--pink));
+  --bg: #1E1B38; --card-bg: rgba(255,255,255,0.05); --border: rgba(255,255,255,0.1);
+  --text: #fff; --text-secondary: rgba(255,255,255,0.6); --text-hint: rgba(255,255,255,0.4);
+  --green: #22D59C; --orange: #FF9500; --red: #FF3B30; --radius: 16px;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+.header { display: flex; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+.header-back { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; color: var(--text); font-size: 20px; border: none; background: none; cursor: pointer; }
+.header-title { flex: 1; text-align: center; font-size: 17px; font-weight: 700; }
+
+.nav-links { padding: 12px 16px; display: flex; gap: 8px; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
+.nav-link { padding: 6px 12px; border-radius: 12px; background: rgba(255,255,255,0.05); border: 1px solid var(--border); font-size: 12px; color: var(--text-hint); text-decoration: none; }
+
+.status-page { display: flex; flex-direction: column; align-items: center; padding: 60px 20px; }
+.status-icon { width: 80px; height: 80px; border-radius: 40px; display: flex; align-items: center; justify-content: center; font-size: 40px; animation: popIn 0.3s ease; }
+@keyframes popIn { from { transform: scale(0.5); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.status-title { font-size: 24px; font-weight: 700; margin-top: 20px; }
+.status-desc { font-size: 14px; color: var(--text-hint); text-align: center; max-width: 280px; margin-top: 8px; }
+
+.progress-card { width: 100%; max-width: 360px; padding: 20px; border-radius: var(--radius); background: var(--card-bg); border: 1px solid var(--border); margin-top: 32px; }
+.progress-title { font-size: 14px; font-weight: 600; margin-bottom: 16px; }
+.progress-item { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.progress-dot { width: 12px; height: 12px; border-radius: 6px; }
+.progress-dot.done { background: var(--green); }
+.progress-dot.pending { background: rgba(255,255,255,0.2); }
+.progress-info { flex: 1; }
+.progress-name { font-size: 13px; }
+.progress-name.done { color: var(--text); }
+.progress-name.pending { color: var(--text-hint); }
+.progress-time { font-size: 11px; color: var(--text-hint); }
+
+.reject-box { width: 100%; max-width: 360px; padding: 16px; border-radius: 12px; background: rgba(255,59,48,0.1); border: 1px solid rgba(255,59,48,0.2); margin-top: 24px; }
+.reject-title { font-size: 13px; font-weight: 600; color: var(--red); margin-bottom: 4px; }
+.reject-reason { font-size: 13px; color: var(--text-secondary); }
+
+.action-btns { display: flex; gap: 12px; margin-top: 32px; width: 100%; max-width: 360px; padding: 0 20px; }
+.btn { flex: 1; padding: 14px; border-radius: 24px; border: none; font-weight: 600; font-size: 15px; cursor: pointer; }
+.btn.secondary { background: var(--card-bg); color: var(--text); }
+.btn.primary { background: var(--gradient); color: white; }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <button class="header-back" onclick="goBack()">&#x276E;</button>
+  <div class="header-title">审核状态</div>
+</header>
+
+<div class="nav-links">
+  <a href="virtual-gift-panel.html" class="nav-link">🎀 虚拟礼物</a>
+  <a href="real-gift-list.html" class="nav-link">🛍️ 现实礼物</a>
+  <a href="gift-record.html" class="nav-link">📋 礼物记录</a>
+  <a href="merchant-register.html" class="nav-link">📝 商家入驻</a>
+  <a href="merchant-audit.html" class="nav-link">⏳ 审核状态</a>
+  <a href="merchant-backend.html" class="nav-link">🖥️ 商家后台</a>
+  <a href="index.html" class="nav-link">🏠 首页</a>
+</div>
+
+<div class="status-page">
+  <div class="status-icon" style="background:rgba(255,149,0,0.15);">⏳</div>
+  <div class="status-title">审核中</div>
+  <div class="status-desc">您的入驻申请已提交，我们将在3个工作日内完成审核，请耐心等待。</div>
+
+  <div class="progress-card">
+    <div class="progress-title">审核进度</div>
+    <div class="progress-item"><div class="progress-dot done"></div><div class="progress-info"><div class="progress-name done">资料提交完成</div><div class="progress-time">2026-04-15 15:30</div></div></div>
+    <div class="progress-item"><div class="progress-dot done"></div><div class="progress-info"><div class="progress-name done">资料审核中</div><div class="progress-time">预计3个工作日内完成</div></div></div>
+    <div class="progress-item"><div class="progress-dot pending"></div><div class="progress-info"><div class="progress-name pending">审核结果通知</div><div class="progress-time">等待中</div></div></div>
+  </div>
+</div>
+
+<div class="action-btns">
+  <button class="btn secondary" onclick="window.location.href='index.html'">返回首页</button>
+  <button class="btn primary" onclick="window.location.href='merchant-backend.html'">查看商家指南</button>
+</div>
+
+<script>
+function goBack() {
+  if (window.history.length > 1) window.history.back();
+  else window.location.href = 'merchant-register.html';
+}
+</script>
+</body>
+</html>

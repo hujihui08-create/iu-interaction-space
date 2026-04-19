@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🔧 404错误诊断工具</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+  background: linear-gradient(135deg, #ff6b6b 0%, #ee5a6f 100%);
+  min-height: 100vh;
+  padding: 20px;
+}
+.container {
+  max-width: 800px;
+  margin: 0 auto;
+}
+.header {
+  text-align: center;
+  color: white;
+  padding: 30px;
+  background: rgba(0,0,0,0.2);
+  border-radius: 15px;
+  margin-bottom: 20px;
+}
+.header h1 { font-size: 28px; margin-bottom: 10px; }
+.card {
+  background: white;
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 15px;
+  box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+}
+.card h2 {
+  color: #333;
+  font-size: 18px;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.test-btn {
+  display: block;
+  width: 100%;
+  padding: 14px;
+  margin: 8px 0;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  text-decoration: none;
+  border-radius: 8px;
+  font-weight: 600;
+  text-align: center;
+  transition: transform 0.2s;
+}
+.test-btn:hover {
+  transform: translateY(-2px);
+}
+.status-ok {
+  color: #28a745;
+  font-weight: 600;
+}
+.status-error {
+  color: #dc3545;
+  font-weight: 600;
+}
+.code-block {
+  background: #f8f9fa;
+  padding: 12px;
+  border-radius: 6px;
+  font-family: 'Courier New', monospace;
+  font-size: 13px;
+  margin: 8px 0;
+  overflow-x: auto;
+}
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <h1>🔧 社交空间404错误诊断</h1>
+    <p>点击下方按钮测试各个页面是否正常加载</p>
+  </div>
+
+  <div class="card">
+    <h2>📋 核心页面测试</h2>
+    <a href="dada-messages-preview.html" class="test-btn" target="_blank">
+      ✅ 测试：搭搭消息页
+    </a>
+    <a href="activity-list.html" class="test-btn" target="_blank">
+      ✅ 测试：B端活动列表（新建）
+    </a>
+    <a href="activity-detail.html?id=act-001" class="test-btn" target="_blank">
+      ✅ 测试：B端活动详情（新建）
+    </a>
+    <a href="social-space-nav-preview.html" class="test-btn" target="_blank">
+      ⚠️ 测试：社交空间导航（重点检查）
+    </a>
+    <a href="social-space-detail-preview.html?type=dada&id=test" class="test-btn" target="_blank">
+      ⚠️ 测试：社交空间详情
+    </a>
+    <a href="chat-detail-preview.html?conversationId=test&type=private" class="test-btn" target="_blank">
+      ⚠️ 测试：聊天详情页
+    </a>
+  </div>
+
+  <div class="card">
+    <h2>🔍 常见404原因及解决方案</h2>
+
+    <div style="margin: 15px 0; padding: 12px; background: #fff3cd; border-left: 4px solid #ffc107; border-radius: 4px;">
+      <strong>问题1：缺少 .html 扩展名</strong>
+      <div class="code-block">
+        错误：/social-space-preview<br>
+        正确：/social-space-preview.html
+      </div>
+    </div>
+
+    <div style="margin: 15px 0; padding: 12px; background: #d4edda; border-left: 4px solid #28a745; border-radius: 4px;">
+      <strong>✅ 解决方案</strong>
+      <p style="margin-top: 8px;">所有链接必须包含完整的 .html 文件名</p>
+    </div>
+
+    <div style="margin: 15px 0; padding: 12px; background: #f8d7da; border-left: 4px solid #dc3545; border-radius: 4px;">
+      <strong>问题2：Vite依赖缺失 (@vite/client)</strong>
+      <p style="margin-top: 8px; font-size: 14px;">
+        某些HTML文件可能引用了Vite开发服务器的客户端脚本，
+        但我们使用的是Python简单HTTP服务器，不支持Vite。
+      </p>
+      <div class="code-block">
+        这个404可以忽略，不影响功能
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>💡 快速修复建议</h2>
+    <ol style="padding-left: 20px; line-height: 1.8;">
+      <li><strong>强制刷新浏览器：</strong>按 Ctrl+Shift+R 清除缓存</li>
+      <li><strong>使用无痕模式：</strong>Ctrl+Shift+N 打开新窗口</li>
+      <li><strong>检查控制台：</strong>按F12查看具体哪个URL返回404</li>
+      <li><strong>确认端口：</strong>确保访问的是 http://localhost:3000 而非其他端口</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h2>📊 当前服务器状态</h2>
+    <div id="serverStatus" style="padding: 15px; background: #e9ecef; border-radius: 8px; text-align: center;">
+      正在检测...
+    </div>
+  </div>
+
+</div>
+
+<script>
+// 检测服务器状态
+fetch(window.location.href, { method: 'HEAD' })
+  .then(response => {
+    const status = document.getElementById('serverStatus');
+    if (response.ok) {
+      status.innerHTML = '<span class="status-ok">✅ 服务器运行正常</span><br><small>端口：' + window.location.port + '</small>';
+      status.style.background = '#d4edda';
+    } else {
+      status.innerHTML = '<span class="status-error">❌ 服务器异常</span><br><small>状态码：' + response.status + '</small>';
+      status.style.background = '#f8d7da';
+    }
+  })
+  .catch(error => {
+    document.getElementById('serverStatus').innerHTML =
+      '<span class="status-error">❌ 无法连接到服务器</span><br><small>' + error.message + '</small>';
+  });
+
+console.log('🔧 404诊断工具已加载');
+console.log('请点击上方按钮测试各页面');
+</script>
+</body>
+</html>

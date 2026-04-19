@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>权限申请弹窗组件预览</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    /* Spring animation for modal */
+    @keyframes modalSpringIn {
+      0% {
+        transform: scale(0.9);
+        opacity: 0;
+      }
+      100% {
+        transform: scale(1);
+        opacity: 1;
+      }
+    }
+
+    @keyframes modalSpringOut {
+      0% {
+        transform: scale(1);
+        opacity: 1;
+      }
+      100% {
+        transform: scale(0.9);
+        opacity: 0;
+      }
+    }
+
+    @keyframes backdropFadeIn {
+      0% {
+        opacity: 0;
+      }
+      100% {
+        opacity: 1;
+      }
+    }
+
+    @keyframes backdropFadeOut {
+      0% {
+        opacity: 1;
+      }
+      100% {
+        opacity: 0;
+      }
+    }
+
+    .modal-enter {
+      animation: modalSpringIn 250ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    .modal-exit {
+      animation: modalSpringOut 250ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    .backdrop-enter {
+      animation: backdropFadeIn 200ms ease-out forwards;
+    }
+
+    .backdrop-exit {
+      animation: backdropFadeOut 200ms ease-out forwards;
+    }
+
+    /* Gradient button */
+    .btn-gradient {
+      background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+    }
+
+    /* Icon container */
+    .icon-container {
+      background: rgba(99, 102, 241, 0.1);
+    }
+  </style>
+</head>
+<body class="bg-gray-100 min-h-screen">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    // Permission configurations
+    const permissionConfigs = {
+      location: {
+        icon: 'MapPin',
+        title: '需要获取您的位置权限',
+        description: '用于为您推荐附近的搭友和搭搭活动，提升匹配体验。',
+      },
+      camera: {
+        icon: 'Camera',
+        title: '需要获取您的相机权限',
+        description: '用于拍照上传头像、发布动态等功能。',
+      },
+      microphone: {
+        icon: 'Mic',
+        title: '需要获取您的麦克风权限',
+        description: '用于语音消息、语音匹配等功能。',
+      },
+      photos: {
+        icon: 'Image',
+        title: '需要获取您的相册权限',
+        description: '用于从相册选择头像、图片等功能。',
+      },
+    };
+
+    // Icon component
+    const Icon = ({ name, className }) => {
+      const iconElement = lucide.createElement(lucide.icons[name], { className });
+      return iconElement;
+    };
+
+    // Permission Modal Component
+    const PermissionModal = ({ type, isOpen, onClose, onAllow, onDeny }) => {
+      const [isVisible, setIsVisible] = useState(false);
+      const [isAnimating, setIsAnimating] = useState(false);
+      const [isExiting, setIsExiting] = useState(false);
+
+      const config = permissionConfigs[type];
+
+      useEffect(() => {
+        if (isOpen) {
+          setIsVisible(true);
+          setIsExiting(false);
+          requestAnimationFrame(() => {
+            setIsAnimating(true);
+          });
+        } else {
+          setIsExiting(true);
+          setIsAnimating(false);
+          const timer = setTimeout(() => {
+            setIsVisible(false);
+            setIsExiting(false);
+          }, 250);
+          return () => clearTimeout(timer);
+        }
+      }, [isOpen]);
+
+      const handleClose = () => {
+        setIsExiting(true);
+        setIsAnimating(false);
+        setTimeout(() => {
+          onClose();
+          setIsVisible(false);
+          setIsExiting(false);
+        }, 250);
+      };
+
+      const handleDeny = () => {
+        setIsExiting(true);
+        setIsAnimating(false);
+        setTimeout(() => {
+          onDeny();
+          setIsVisible(false);
+          setIsExiting(false);
+        }, 250);
+      };
+
+      const handleAllow = () => {
+        setIsExiting(true);
+        setIsAnimating(false);
+        setTimeout(() => {
+          onAllow();
+          setIsVisible(false);
+          setIsExiting(false);
+        }, 250);
+      };
+
+      if (!isVisible) return null;
+
+      return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center">
+          {/* Backdrop */}
+          <div
+            className={`absolute inset-0 bg-black/50 ${isAnimating ? 'backdrop-enter' : ''} ${isExiting ? 'backdrop-exit' : ''}`}
+            onClick={handleClose}
+          />
+
+          {/* Modal */}
+          <div
+            className={`relative bg-white rounded-2xl shadow-2xl w-[320px] mx-4 overflow-hidden ${isAnimating ? 'modal-enter' : ''} ${isExiting ? 'modal-exit' : ''}`}
+          >
+            {/* Close button */}
+            <button
+              onClick={handleClose}
+              className="absolute top-4 right-4 p-1 rounded-full hover:bg-gray-100 transition-colors"
+            >
+              <Icon name="X" className="w-5 h-5 text-gray-400" />
+            </button>
+
+            {/* Content */}
+            <div className="flex flex-col items-center p-8 pt-10">
+              {/* Icon */}
+              <div className="mb-6 p-4 icon-container rounded-full">
+                <Icon name={config.icon} className="w-16 h-16 text-[#6366f1]" />
+              </div>
+
+              {/* Title */}
+              <h2 className="text-lg font-semibold text-gray-900 text-center mb-3">
+                {config.title}
+              </h2>
+
+              {/* Description */}
+              <p className="text-sm text-gray-500 text-center mb-8 leading-relaxed">
+                {config.description}
+              </p>
+
+              {/* Buttons */}
+              <div className="flex gap-3 w-full">
+                <button
+                  onClick={handleDeny}
+                  className="flex-1 py-3 px-4 rounded-xl border border-gray-300 text-gray-700 font-medium text-sm hover:bg-gray-50 transition-colors"
+                >
+                  拒绝
+                </button>
+                <button
+                  onClick={handleAllow}
+                  className="flex-1 py-3 px-4 rounded-xl text-white font-medium text-sm btn-gradient hover:opacity-90 transition-opacity"
+                >
+                  允许
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    // Preview App
+    const App = () => {
+      const [activeModal, setActiveModal] = useState(null);
+      const [lastAction, setLastAction] = useState('');
+
+      const openModal = (type) => {
+        setActiveModal(type);
+        setLastAction('');
+      };
+
+      const closeModal = () => {
+        setActiveModal(null);
+      };
+
+      const handleAllow = () => {
+        setLastAction(`已允许${permissionConfigs[activeModal].title.replace('需要获取您的', '')}`);
+        setActiveModal(null);
+      };
+
+      const handleDeny = () => {
+        setLastAction(`已拒绝${permissionConfigs[activeModal].title.replace('需要获取您的', '')}`);
+        setActiveModal(null);
+      };
+
+      return (
+        <div className="min-h-screen bg-gray-100 p-8">
+          <div className="max-w-2xl mx-auto">
+            <h1 className="text-3xl font-bold text-gray-900 mb-2">权限申请弹窗组件</h1>
+            <p className="text-gray-600 mb-8">点击下方按钮预览不同权限类型的弹窗效果</p>
+
+            {/* Action feedback */}
+            {lastAction && (
+              <div className="mb-6 p-4 bg-green-50 border border-green-200 rounded-lg">
+                <p className="text-green-700 font-medium">{lastAction}</p>
+              </div>
+            )}
+
+            {/* Permission buttons */}
+            <div className="grid grid-cols-2 gap-4 mb-8">
+              <button
+                onClick={() => openModal('location')}
+                className="p-6 bg-white rounded-xl shadow-sm hover:shadow-md transition-shadow border border-gray-200 flex flex-col items-center gap-3"
+              >
+                <div className="p-3 bg-[#6366f1]/10 rounded-full">
+                  <Icon name="MapPin" className="w-8 h-8 text-[#6366f1]" />
+                </div>
+                <span className="font-medium text-gray-700">位置权限</span>
+              </button>
+
+              <button
+                onClick={() => openModal('camera')}
+                className="p-6 bg-white rounded-xl shadow-sm hover:shadow-md transition-shadow border border-gray-200 flex flex-col items-center gap-3"
+              >
+                <div className="p-3 bg-[#6366f1]/10 rounded-full">
+                  <Icon name="Camera" className="w-8 h-8 text-[#6366f1]" />
+                </div>
+                <span className="font-medium text-gray-700">相机权限</span>
+              </button>
+
+              <button
+                onClick={() => openModal('microphone')}
+                className="p-6 bg-white rounded-xl shadow-sm hover:shadow-md transition-shadow border border-gray-200 flex flex-col items-center gap-3"
+              >
+                <div className="p-3 bg-[#6366f1]/10 rounded-full">
+                  <Icon name="Mic" className="w-8 h-8 text-[#6366f1]" />
+                </div>
+                <span className="font-medium text-gray-700">麦克风权限</span>
+              </button>
+
+              <button
+                onClick={() => openModal('photos')}
+                className="p-6 bg-white rounded-xl shadow-sm hover:shadow-md transition-shadow border border-gray-200 flex flex-col items-center gap-3"
+              >
+                <div className="p-3 bg-[#6366f1]/10 rounded-full">
+                  <Icon name="Image" className="w-8 h-8 text-[#6366f1]" />
+                </div>
+                <span className="font-medium text-gray-700">相册权限</span>
+              </button>
+            </div>
+
+            {/* Component info */}
+            <div className="bg-white rounded-xl p-6 border border-gray-200">
+              <h2 className="text-lg font-semibold text-gray-900 mb-4">组件特性</h2>
+              <ul className="space-y-2 text-gray-600">
+                <li className="flex items-center gap-2">
+                  <span className="w-2 h-2 bg-[#6366f1] rounded-full"></span>
+                  支持 4 种权限类型：位置、相机、麦克风、相册
+                </li>
+                <li className="flex items-center gap-2">
+                  <span className="w-2 h-2 bg-[#6366f1] rounded-full"></span>
+                  弹窗缩放弹入动画 250ms，使用 spring 缓动函数
+                </li>
+                <li className="flex items-center gap-2">
+                  <span className="w-2 h-2 bg-[#6366f1] rounded-full"></span>
+                  背景遮罩淡入动画 200ms
+                </li>
+                <li className="flex items-center gap-2">
+                  <span className="w-2 h-2 bg-[#6366f1] rounded-full"></span>
+                  "允许"按钮使用主题色渐变填充
+                </li>
+                <li className="flex items-center gap-2">
+                  <span className="w-2 h-2 bg-[#6366f1] rounded-full"></span>
+                  "拒绝"按钮使用描边样式
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          {/* Active Modal */}
+          {activeModal && (
+            <PermissionModal
+              type={activeModal}
+              isOpen={true}
+              onClose={closeModal}
+              onAllow={handleAllow}
+              onDeny={handleDeny}
+            />
+          )}
+        </div>
+      );
+    };
+
+    // Render the app
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>

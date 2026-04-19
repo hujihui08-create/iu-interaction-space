@@ -1,0 +1,1506 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>搭搭消息 - M09 Preview</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  background: #1E1B38;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+.app-container {
+  width: 100%;
+  min-height: 100vh;
+  background: #1E1B38;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ========== Top Navigation Bar ========== */
+.nav-bar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: rgba(30, 27, 56, 0.95);
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.nav-bar .back-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255,255,255,0.05);
+  color: rgba(255,255,255,0.85);
+  font-size: 18px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 200ms;
+  flex-shrink: 0;
+}
+.nav-bar .back-btn:hover { background: rgba(255,255,255,0.1); }
+.nav-title {
+  flex: 1;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 600;
+  color: #fff;
+  letter-spacing: 0.5px;
+}
+.nav-bar .action-btn {
+  flex-shrink: 0;
+  padding: 7px 14px;
+  border-radius: 18px;
+  border: none;
+  background: linear-gradient(135deg, #B39EEB 0%, #F1A7C5 100%);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 200ms;
+  white-space: nowrap;
+}
+.nav-bar .action-btn:hover { opacity: 0.85; }
+
+/* Search Box (inline in nav) */
+.nav-search-box {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+}
+.nav-search-box.active { display: flex; }
+.nav-search-box .nav-title.hidden { display: none; }
+.nav-search-box .search-input-wrapper {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  background: rgba(255,255,255,0.9);
+  border-radius: 20px;
+  padding: 0 12px;
+  height: 36px;
+}
+.nav-search-box .search-input-wrapper input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 14px;
+  color: #333;
+  font-family: inherit;
+}
+.nav-search-box .search-input-wrapper .clear-btn {
+  display: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ccc;
+  color: #fff;
+  border: none;
+  font-size: 11px;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  line-height: 18px;
+}
+.nav-search-box .search-input-wrapper .clear-btn.visible { display: flex; }
+.nav-search-box .cancel-btn {
+  white-space: nowrap;
+  border: none;
+  background: transparent;
+  color: #fff;
+  font-size: 14px;
+  cursor: pointer;
+  font-weight: 500;
+}
+
+/* Search toggle button */
+.search-toggle-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255,255,255,0.05);
+  color: rgba(255,255,255,0.7);
+  font-size: 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 200ms;
+  flex-shrink: 0;
+}
+.search-toggle-btn:hover { background: rgba(255,255,255,0.1); }
+.search-toggle-btn.hidden { display: none; }
+
+/* ========== Message List Area ========== */
+.message-list {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  position: relative;
+  z-index: 10;
+}
+.message-list::-webkit-scrollbar { display: none; }
+
+/* Message Item Base */
+.msg-item {
+  display: flex;
+  align-items: center;
+  padding: 14px 16px;
+  margin: 8px 12px;
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+  transition: background-color 150ms;
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 14px;
+  touch-action: pan-y;
+  animation: fadeInUp 0.3s ease-out both;
+}
+.msg-item.pinned-bg {
+  background: rgba(179, 158, 235, 0.08);
+}
+.msg-item.swiped { transform: translateX(-160px); }
+
+@keyframes fadeInUp {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.msg-item-inner {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 2;
+}
+
+.msg-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  object-fit: cover;
+  flex-shrink: 0;
+  margin-right: 12px;
+}
+.pin-icon-left {
+  position: absolute;
+  left: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 14px;
+  z-index: 2;
+}
+
+.msg-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.msg-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.msg-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.msg-name-muted { color: rgba(255,255,255,0.85) !important; }
+.mute-icon {
+  font-size: 13px;
+  opacity: 0.6;
+  flex-shrink: 0;
+}
+.msg-preview {
+  font-size: 13px;
+  color: rgba(255,255,255,0.45);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.msg-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex-shrink: 0;
+  margin-left: 8px;
+}
+.msg-time {
+  font-size: 11px;
+  color: rgba(255,255,255,0.35);
+  white-space: nowrap;
+}
+.unread-badge {
+  min-width: 18px;
+  height: 18px;
+  border-radius: 9px;
+  background: #FF3B30;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 5px;
+  line-height: 1;
+}
+.unread-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #FF3B30;
+}
+
+/* ========== Dada Special Fields ========== */
+.dada-status-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.dada-status-tag.status-ongoing {
+  background: rgba(76, 175, 80, 0.15);
+  color: #81C784;
+  border: 1px solid rgba(76, 175, 80, 0.25);
+}
+.dada-status-tag.status-ended {
+  background: rgba(158, 158, 158, 0.15);
+  color: #BDBDBD;
+  border: 1px solid rgba(158, 158, 158, 0.2);
+}
+.dada-status-tag.status-full {
+  background: rgba(255, 152, 0, 0.15);
+  color: #FFB74D;
+  border: 1px solid rgba(255, 152, 0, 0.25);
+}
+
+.friend-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 7px;
+  border-radius: 8px;
+  font-size: 10px;
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.friend-tag.is-friend {
+  background: rgba(179, 158, 235, 0.15);
+  color: #B39EEB;
+  border: 1px solid rgba(179, 158, 235, 0.25);
+}
+.friend-tag.not-friend {
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.add-friend-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(179, 158, 235, 0.4);
+  background: rgba(179, 158, 235, 0.1);
+  color: #B39EEB;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 200ms ease;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.add-friend-btn:hover {
+  background: rgba(179, 158, 235, 0.2);
+  border-color: rgba(179, 158, 235, 0.6);
+}
+.add-friend-btn:active { transform: scale(0.95); }
+
+.msg-tags-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  flex-wrap: wrap;
+}
+
+/* Swipe Action Buttons */
+.swipe-actions {
+  position: absolute;
+  right: -160px;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  width: 160px;
+  z-index: 1;
+  pointer-events: none;
+}
+.msg-item.swiped .swipe-actions {
+  pointer-events: auto;
+}
+.swipe-actions .action-btn {
+  width: 80px;
+  border: none;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 200ms;
+}
+.swipe-actions .btn-delete { background: #FF3B30; }
+.swipe-actions .btn-pin { background: #4A90E9; }
+
+/* ========== Empty State ========== */
+.empty-state {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 80px 40px;
+  text-align: center;
+  position: relative;
+  z-index: 10;
+}
+.empty-state.visible { display: flex; }
+.empty-icon {
+  font-size: 64px;
+  margin-bottom: 16px;
+  opacity: 0.6;
+}
+.empty-text {
+  font-size: 15px;
+  color: rgba(255,255,255,0.5);
+  line-height: 1.6;
+}
+.empty-subtext {
+  font-size: 13px;
+  color: rgba(255,255,255,0.35);
+  margin-top: 8px;
+}
+.empty-action-btn {
+  margin-top: 24px;
+  padding: 10px 28px;
+  border: none;
+  border-radius: 20px;
+  background: linear-gradient(135deg, #B39EEB 0%, #F1A7C5 100%);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 200ms;
+}
+.empty-action-btn:hover { opacity: 0.85; }
+
+/* ========== Delete Confirm Modal ========== */
+.modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.5);
+  z-index: 999;
+  align-items: center;
+  justify-content: center;
+  animation: fadeIn 200ms ease-out;
+}
+.modal-overlay.visible { display: flex; }
+.modal-overlay.fade-out { animation: fadeOut 200ms ease-out forwards; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fadeOut { from { opacity: 1; } to { opacity: 0; } }
+.modal-dialog {
+  background: #fff;
+  border-radius: 12pt;
+  padding: 28px 24px 20px;
+  width: 280px;
+  text-align: center;
+  animation: modalIn 200ms ease-out;
+}
+@keyframes modalIn { from { transform: scale(0.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.modal-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #333;
+  margin-bottom: 8px;
+}
+.modal-desc {
+  font-size: 13px;
+  color: #888;
+  margin-bottom: 24px;
+}
+.modal-buttons {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+}
+.modal-btn {
+  padding: 8px 24px;
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  border: none;
+  transition: opacity 200ms;
+}
+.modal-btn-cancel {
+  background: #f0f0f0;
+  color: #666;
+}
+.modal-btn-confirm {
+  background: #FF3B30;
+  color: #fff;
+}
+.modal-btn:hover { opacity: 0.8; }
+
+/* ========== Search Highlight ========== */
+.highlight-keyword {
+  background: rgba(255, 241, 118, 0.35);
+  color: #fff;
+  border-radius: 2px;
+  padding: 0 2px;
+}
+
+/* ========== Toast ========== */
+.toast {
+  position: fixed;
+  top: 80px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-20px);
+  background: rgba(0,0,0,0.75);
+  color: #fff;
+  padding: 10px 20px;
+  border-radius: 8px;
+  font-size: 13px;
+  z-index: 1100;
+  opacity: 0;
+  transition: all 300ms ease;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* ========== Virtual Gifts ========== */
+.gift-container {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  flex-wrap: wrap;
+}
+.gift-item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  cursor: pointer;
+  transition: transform 200ms ease, box-shadow 200ms ease;
+  border-radius: 10px;
+  overflow: hidden;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(179, 158, 235, 0.1) 100%);
+  border: 1px solid rgba(179, 158, 235, 0.2);
+}
+.gift-item:hover {
+  transform: scale(1.2) translateY(-3px);
+  box-shadow: 0 10px 24px rgba(179, 158, 235, 0.4), 0 0 0 2px rgba(179, 158, 235, 0.3);
+  border-color: rgba(179, 158, 235, 0.6);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0%, rgba(179, 158, 235, 0.18) 100%);
+}
+.gift-item:active {
+  transform: scale(0.95);
+}
+.gift-image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 2px;
+  transition: filter 200ms ease, transform 200ms ease;
+}
+.gift-item:hover .gift-image {
+  filter: brightness(1.15) saturate(1.2);
+  transform: scale(1.05) rotate(3deg);
+}
+.gift-count-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 16px;
+  height: 16px;
+  background: linear-gradient(135deg, #FF6B6B 0%, #FF8E53 100%);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+  line-height: 1;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+  animation: giftBadgePulse 2s ease-in-out infinite;
+  z-index: 10;
+}
+@keyframes giftBadgePulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.1); }
+}
+.gift-tooltip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(30, 27, 56, 0.95);
+  color: #fff;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: all 200ms ease;
+  z-index: 100;
+  border: 1px solid rgba(179, 158, 235, 0.3);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+}
+.gift-tooltip::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 6px solid transparent;
+  border-top-color: rgba(30, 27, 56, 0.95);
+}
+.gift-item:hover .gift-tooltip {
+  opacity: 1;
+  visibility: visible;
+  bottom: calc(100% + 10px);
+}
+@keyframes giftPop {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.3); }
+  100% { transform: scale(1); }
+}
+
+</style>
+</head>
+<body>
+<div class="app-container">
+
+  <!-- 顶部导航：返回 + 标题 + 发起搭搭 -->
+  <header class="nav-bar" id="topNavBar">
+    <button type="button" class="back-btn" id="backBtn" aria-label="返回"><i data-lucide="arrow-left" style="width:20px;height:20px;color:rgba(255,255,255,0.85)"></i></button>
+    <div class="nav-title" id="navTitle"><i data-lucide="calendar" style="width:20px;height:20px;vertical-align:middle;margin-right:6px;color:#B39EEB"></i>搭搭消息</div>
+
+    <button type="button" class="action-btn" id="activityListBtn" style="background:linear-gradient(135deg,#64B5F6 0%,#42A5F5 100%);margin-right:8px;">B端活动</button>
+    <button type="button" class="action-btn" id="launchDadaBtn">发起搭搭</button>
+
+    <!-- 搜索框（默认隐藏） -->
+    <button type="button" class="search-toggle-btn hidden" id="searchToggleBtn" aria-label="搜索"><i data-lucide="search" style="width:18px;height:18px;color:rgba(255,255,255,0.7)"></i></button>
+    <div class="nav-search-box" id="searchBox">
+      <div class="search-input-wrapper">
+        <input type="text" id="searchInput" placeholder="搜索昵称或消息内容..." autocomplete="off">
+        <button type="button" class="clear-btn" id="clearBtn"><i data-lucide="x" style="width:12px;height:12px;color:#fff"></i></button>
+      </div>
+      <button type="button" class="cancel-btn" id="cancelSearchBtn">取消</button>
+    </div>
+  </header>
+
+  <div class="message-list" id="messageList"></div>
+
+  <!-- Empty State -->
+  <div class="empty-state" id="emptyState">
+    <div class="empty-icon" id="emptyIcon">🍽️</div>
+    <div class="empty-text" id="emptyText">暂无搭搭消息</div>
+    <div class="empty-subtext" id="emptySubtext">去社交空间发起搭搭吧~</div>
+    <button class="empty-action-btn" id="emptyActionBtn">去发起搭搭</button>
+  </div>
+
+  <!-- Delete Confirmation Modal -->
+  <div class="modal-overlay" id="deleteModal">
+    <div class="modal-dialog">
+      <div class="modal-title">确定删除该聊天记录？</div>
+      <div class="modal-desc">删除后不可恢复</div>
+      <div class="modal-buttons">
+        <button class="modal-btn modal-btn-cancel" id="modalCancel">取消</button>
+        <button class="modal-btn modal-btn-confirm" id="modalConfirm">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+</div>
+
+<script>
+// ==================== Data ====================
+var ASSET_BUST = '20260419b';
+function pickAvatarFallbackByKey(key) {
+  var s = String(key == null ? '' : key);
+  var h = 0;
+  for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  var n = (h % 4) + 1;
+  var rel = './assets/local-images/avatar-fallback-' + n + '.png?v=' + ASSET_BUST;
+  try {
+    return new URL(rel, document.baseURI || window.location.href).href;
+  } catch (e) {
+    return rel;
+  }
+}
+
+function avatar(seed) {
+  return pickAvatarFallbackByKey(seed);
+}
+function timeAgo(minutesAgo) { return new Date(Date.now() - minutesAgo * 60 * 1000); }
+
+// 搭搭会话数据 - 10条，包含不同状态、好友/非好友、置顶、未读
+const dadaConversations = [
+  {
+    id: 'conv-dada-001',
+    type: 'dada',
+    userId: 'user-001',
+    name: '林小鹿',
+    avatar: pickAvatarFallbackByKey('conv-dada-001'),
+    lastMessage: '好的，那我们周六下午三点见！',
+    lastMessageTime: timeAgo(2),
+    unreadCount: 2,
+    isPinned: true,
+    pinnedTime: timeAgo(1440),
+    isFriend: true,
+    dadaStatus: 'ongoing',
+    activityName: '周末美食探店',
+    isGroupChat: false,
+    activityId: null,
+    gifts: [
+      { giftId: 'gift-004', count: 1 },
+      { giftId: 'gift-001', count: 3 }
+    ]
+  },
+  {
+    id: 'conv-dada-002',
+    type: 'dada',
+    userId: 'user-002',
+    name: '陈思远',
+    avatar: pickAvatarFallbackByKey('conv-dada-002'),
+    lastMessage: '[语音] 哎，位置发你了',
+    lastMessageTime: timeAgo(15),
+    unreadCount: 0,
+    isFriend: false,
+    dadaStatus: 'ongoing',
+    activityName: '城市骑行活动',
+    isGroupChat: false,
+    activityId: null
+  },
+  {
+    id: 'conv-dada-003',
+    type: 'dada',
+    userId: 'user-003',
+    name: '苏晴',
+    avatar: pickAvatarFallbackByKey('conv-dada-003'),
+    lastMessage: '[图片] 这家店的甜品超赞！',
+    lastMessageTime: timeAgo(45),
+    unreadCount: 5,
+    isMuted: true,
+    isFriend: true,
+    dadaStatus: 'full', // 已满员
+    activityName: '下午茶拼单',
+    isGroupChat: false,
+    activityId: null,
+    gifts: [
+      { giftId: 'gift-002', count: 1 },
+      { giftId: 'gift-003', count: 2 }
+    ]
+  },
+  {
+    id: 'conv-dada-004',
+    type: 'dada',
+    userId: 'user-004',
+    name: '周子墨',
+    avatar: pickAvatarFallbackByKey('conv-dada-004'),
+    lastMessage: '那个bug终于修好了！',
+    lastMessageTime: timeAgo(180),
+    unreadCount: 1,
+    isFriend: false,
+    dadaStatus: 'ended', // 已结束
+    activityName: '编程互助小组',
+    isGroupChat: false,
+    activityId: null
+  },
+  {
+    id: 'conv-dada-005',
+    type: 'dada',
+    userId: 'user-005',
+    name: '许安然',
+    avatar: pickAvatarFallbackByKey('conv-dada-005'),
+    lastMessage: '[搭搭邀请] 周末一起去爬山吗？',
+    lastMessageTime: timeAgo(1440),
+    unreadCount: 0,
+    isMuted: true,
+    isFriend: true,
+    dadaStatus: 'ongoing',
+    activityName: '周末登山活动',
+    isGroupChat: false,
+    activityId: null
+  },
+  {
+    id: 'conv-dada-006',
+    type: 'dada',
+    userId: 'user-006',
+    name: '顾北辰',
+    avatar: pickAvatarFallbackByKey('conv-dada-006'),
+    lastMessage: '电影票买好了，周六见~',
+    lastMessageTime: timeAgo(30),
+    unreadCount: 3,
+    isPinned: true,
+    pinnedTime: timeAgo(720),
+    isFriend: true,
+    dadaStatus: 'ongoing',
+    activityName: '周末观影搭子',
+    isGroupChat: false,
+    activityId: null,
+    gifts: [
+      { giftId: 'gift-005', count: 2 },
+      { giftId: 'gift-007', count: 1 }
+    ]
+  },
+  {
+    id: 'conv-dada-007',
+    type: 'dada',
+    userId: 'user-007',
+    name: '夏浅浅',
+    avatar: pickAvatarFallbackByKey('conv-dada-007'),
+    lastMessage: '蛋糕配方发你了，记得看哦~',
+    lastMessageTime: timeAgo(360),
+    unreadCount: 0,
+    isFriend: false,
+    dadaStatus: 'full',
+    activityName: '烘焙学习班',
+    isGroupChat: false,
+    activityId: null
+  },
+  {
+    id: 'conv-dada-008',
+    type: 'dada',
+    userId: 'user-008',
+    name: '赵星辰',
+    avatar: pickAvatarFallbackByKey('conv-dada-008'),
+    lastMessage: '[位置] 大雁塔北广场集合点',
+    lastMessageTime: timeAgo(720),
+    unreadCount: 0,
+    isFriend: true,
+    dadaStatus: 'ended',
+    activityName: '夜跑打卡团',
+    isGroupChat: false,
+    activityId: null
+  },
+  {
+    id: 'conv-dada-009',
+    type: 'dada',
+    userId: 'user-009',
+    name: '韩宇轩',
+    avatar: pickAvatarFallbackByKey('conv-dada-009'),
+    lastMessage: '新歌练得怎么样了？下周一起合奏吧',
+    lastMessageTime: timeAgo(5),
+    unreadCount: 1,
+    isFriend: false,
+    dadaStatus: 'ongoing',
+    activityName: '音乐练习搭子',
+    isGroupChat: false,
+    activityId: null,
+    gifts: [
+      { giftId: 'gift-009', count: 1 },
+      { giftId: 'gift-001', count: 5 }
+    ]
+  },
+  {
+    id: 'conv-dada-010',
+    type: 'dada',
+    userId: 'user-010',
+    name: '唐糖',
+    avatar: pickAvatarFallbackByKey('conv-dada-010'),
+    lastMessage: '大家记得带好水和防晒霜哦！',
+    lastMessageTime: timeAgo(2880),
+    unreadCount: 0,
+    isFriend: true,
+    dadaStatus: 'ended',
+    activityName: '户外徒步活动',
+    isGroupChat: false,
+    activityId: null
+  },
+  // 活动群聊会话
+  {
+    id: 'conv-group-001',
+    type: 'group',
+    userId: null,
+    name: '[周末美食探店]交流群',
+    avatar: './assets/local-images/img_0fdbc064c71e1ca80777.jpg',
+    lastMessage: '林小鹿: 大家记得准时集合哦~',
+    lastMessageTime: timeAgo(5),
+    unreadCount: 8,
+    isPinned: false,
+    isFriend: false,
+    dadaStatus: 'ongoing',
+    activityName: '周末美食探店',
+    isGroupChat: true,
+    activityId: 'act-001'
+  },
+  {
+    id: 'conv-group-002',
+    type: 'group',
+    userId: null,
+    name: '[城市骑行活动]交流群',
+    avatar: './assets/local-images/img_b9ec504b5e748b340f2c.jpg',
+    lastMessage: '陈思远: 路线图已更新,请查收',
+    lastMessageTime: timeAgo(30),
+    unreadCount: 3,
+    isPinned: true,
+    pinnedTime: timeAgo(120),
+    isFriend: false,
+    dadaStatus: 'ongoing',
+    activityName: '城市骑行活动',
+    isGroupChat: true,
+    activityId: 'act-002'
+  },
+  {
+    id: 'conv-group-003',
+    type: 'group',
+    userId: null,
+    name: '[编程互助小组]交流群',
+    avatar: './assets/local-images/img_976ee6310e4050aad825.jpg',
+    lastMessage: '周子墨: 这个问题我解决了,代码分享给大家',
+    lastMessageTime: timeAgo(1440),
+    unreadCount: 0,
+    isMuted: true,
+    isPinned: false,
+    isFriend: false,
+    dadaStatus: 'ended',
+    activityName: '编程互助小组',
+    isGroupChat: true,
+    activityId: 'act-004'
+  }
+];
+
+// ==================== Virtual Gifts Data ====================
+const virtualGifts = [
+  { id: 'gift-001', name: '🌹 玫瑰', image: './assets/local-images/cover-default.jpg', value: 10 },
+  { id: 'gift-002', name: '🎂 蛋糕', image: './assets/local-images/cover-default.jpg', value: 20 },
+  { id: 'gift-003', name: '🍫 巧克力', image: './assets/local-images/cover-default.jpg', value: 15 },
+  { id: 'gift-004', name: '💎 钻石', image: './assets/local-images/cover-default.jpg', value: 100 },
+  { id: 'gift-005', name: '🎁 礼盒', image: './assets/local-images/cover-default.jpg', value: 50 },
+  { id: 'gift-006', name: '🚀 火箭', image: './assets/local-images/cover-default.jpg', value: 200 },
+  { id: 'gift-007', name: '👑 皇冠', image: './assets/local-images/cover-default.jpg', value: 500 },
+  { id: 'gift-008', name: '🏰 城堡', image: './assets/local-images/cover-default.jpg', value: 1000 },
+  { id: 'gift-009', name: '🎸 吉他', image: './assets/local-images/cover-default.jpg', value: 80 },
+  { id: 'gift-010', name: '🎮 游戏机', image: './assets/local-images/cover-default.jpg', value: 150 }
+];
+
+function getGiftById(giftId) {
+  return virtualGifts.find(g => g.id === giftId);
+}
+
+let allMessages = JSON.parse(JSON.stringify(dadaConversations));
+
+// ==================== State ====================
+let searchActive = false;
+let searchKeyword = '';
+let deleteTargetId = null;
+let swipeState = {};
+let debounceTimer = null;
+
+// ==================== Time Format ====================
+function formatTime(dateStr) {
+  const date = new Date(dateStr);
+  if (isNaN(date.getTime())) return '';
+  const now = new Date();
+  const diff = now - date;
+  const minutes = Math.floor(diff / 60000);
+  const hours = Math.floor(diff / 3600000);
+
+  if (minutes < 1) return '刚刚';
+  if (minutes < 60) return `${minutes}分钟前`;
+  if (hours < 24) {
+    if (date.toDateString() === now.toDateString()) {
+      return date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+    }
+  }
+  const yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (date.toDateString() === yesterday.toDateString()) {
+    return `昨天 ${date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}`;
+  }
+  if (date.getFullYear() === now.getFullYear()) {
+    return `${date.getMonth() + 1}-${String(date.getDate()).padStart(2,'0')}`;
+  }
+  return `${date.getFullYear()}-${date.getMonth() + 1}-${String(date.getDate()).padStart(2,'0')}`;
+}
+
+// ==================== Sort Logic ====================
+function sortMessages(list) {
+  return [...list].sort((a, b) => {
+    if (a.isPinned && !b.isPinned) return -1;
+    if (!a.isPinned && b.isPinned) return 1;
+    if (a.isPinned && b.isPinned) {
+      return new Date(b.pinnedTime || 0) - new Date(a.pinnedTime || 0);
+    }
+    const aUnread = a.unreadCount > 0;
+    const bUnread = b.unreadCount > 0;
+    if (aUnread && !bUnread) return -1;
+    if (!aUnread && bUnread) return 1;
+    const timeA = new Date(a.lastMessageTime || 0);
+    const timeB = new Date(b.lastMessageTime || 0);
+    return timeB - timeA;
+  });
+}
+
+// ==================== Search Highlight ====================
+function highlightKeyword(text, keyword) {
+  if (!keyword) return escapeHtml(text);
+  const escaped = escapeHtml(text);
+  const kw = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const regex = new RegExp(`(${kw})`, 'gi');
+  return escaped.replace(regex, '<span class="highlight-keyword">$1</span>');
+}
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+// ==================== Dada Status Label ====================
+function getDadaStatusLabel(status) {
+  const map = {
+    ongoing: { label: '进行中', cls: 'status-ongoing' },
+    ended:   { label: '已结束', cls: 'status-ended' },
+    full:    { label: '已满员', cls: 'status-full' }
+  };
+  const s = map[status] || map.ongoing;
+  return `<span class="dada-status-tag ${s.cls}">${s.label}</span>`;
+}
+
+// ==================== Friend Tag ====================
+function getFriendTag(isFriend) {
+  if (isFriend) {
+    return `<span class="friend-tag is-friend">✓ 已是好友</span>`;
+  } else {
+    return `<span class="friend-tag not-friend">非好友</span>`;
+  }
+}
+
+// ==================== Virtual Gifts Render ====================
+function renderGifts(gifts) {
+  if (!gifts || gifts.length === 0) return '';
+
+  let giftHtml = '<div class="gift-container">';
+  
+  gifts.forEach(function(gift) {
+    const giftInfo = getGiftById(gift.giftId);
+    if (giftInfo) {
+      const countBadge = gift.count > 1 
+        ? `<span class="gift-count-badge">${gift.count}</span>` 
+        : '';
+      
+      giftHtml += `
+        <div class="gift-item" onclick="event.stopPropagation(); handleGiftClick('${giftInfo.id}', '${giftInfo.name}')">
+          <img class="gift-image" src="${giftInfo.image}" alt="${giftInfo.name}" loading="lazy"
+               onerror="this.style.display='none'; this.parentElement.innerHTML='<span style=\\'font-size:24px\\'>🎁</span>' + this.parentElement.innerHTML;">
+          ${countBadge}
+          <div class="gift-tooltip">${giftInfo.name} ×${gift.count}</div>
+        </div>
+      `;
+    }
+  });
+  
+  giftHtml += '</div>';
+  return giftHtml;
+}
+
+// ==================== Render Functions ====================
+function renderDadaItem(item, keyword, index) {
+  const hasPin = item.isPinned ? '<span class="pin-icon-left"><i data-lucide="pin" style="width:14px;height:14px;color:#B39EEB"></i></span>' : '';
+  const hasMute = item.isMuted ? '<span class="mute-icon"><i data-lucide="volume-x" style="width:13px;height:13px;color:rgba(255,255,255,0.4)"></i></span>' : '';
+
+  // 群聊特殊处理：显示群组图标在头像旁边
+  const groupIcon = item.isGroupChat ? '<div style="position:absolute;bottom:-2px;right:-2px;width:18px;height:18px;background:linear-gradient(135deg,#B39EEB,#F1A7C5);border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid #1E1B38;"><i data-lucide="users" style="width:10px;height:10px;color:#fff;"></i></div>' : '';
+
+  let unreadEl = '';
+  if (item.unreadCount > 0) {
+    const num = item.unreadCount > 99 ? '99+' : item.unreadCount;
+    unreadEl = `<span class="unread-badge">${num}</span>`;
+  }
+
+  const bgClass = item.isPinned ? ' pinned-bg' : '';
+  const animationDelay = index * 50;
+
+  // 搭搭状态标签
+  const statusLabel = getDadaStatusLabel(item.dadaStatus);
+
+  // 好友关系标识（群聊不显示）
+  const friendTag = item.isGroupChat ? '' : getFriendTag(item.isFriend);
+
+  // 非好友显示"+好友"按钮（群聊不显示）
+  const addFriendBtn = (!item.isFriend && !item.isGroupChat)
+    ? `<button class="add-friend-btn" onclick="event.stopPropagation(); handleAddFriend('${item.id}', '${escapeHtml(item.name)}')">+好友</button>`
+    : '';
+
+  // 活动名称预览
+  const activityPreview = item.activityName
+    ? `<span style="font-size:11px;color:rgba(255,255,255,0.3);margin-left:4px;">[${highlightKeyword(item.activityName, keyword)}]</span>`
+    : '';
+
+  // 虚拟礼物展示
+  const giftsHtml = renderGifts(item.gifts);
+
+  return `
+    <div class="msg-item${bgClass}" data-id="${item.id}" data-type="${item.type}"
+         style="animation-delay: ${animationDelay}ms;">
+      ${hasPin}
+      <div class="swipe-actions">
+        <button class="action-btn btn-delete" onclick="event.stopPropagation(); handleDelete('${item.id}')">删除</button>
+        <button class="action-btn btn-pin" onclick="event.stopPropagation(); handlePin('${item.id}')">置顶</button>
+      </div>
+      <div class="msg-item-inner">
+        <div style="position:relative;flex-shrink:0;margin-right:12px;">
+          <img class="msg-avatar" src="${item.avatar}" alt="${String(item.name).replace(/"/g, '&quot;')}" data-ak="${String(item.id).replace(/"/g, '&quot;')}" onerror="this.onerror=null;this.src=pickAvatarFallbackByKey(this.getAttribute('data-ak')||this.alt)" ${item.userId ? `data-user-id="${item.userId}" onclick="handleAvatarClick('${item.userId}', event)" style="cursor:pointer;"` : ''}>
+          ${groupIcon}
+        </div>
+        <div class="msg-body">
+          <div class="msg-header">
+            <span class="msg-name${item.isMuted?' msg-name-muted':''}">${highlightKeyword(item.name, keyword)}</span>${hasMute}
+            ${statusLabel}
+            ${friendTag}
+          </div>
+          <div class="msg-preview">${highlightKeyword(item.lastMessage, keyword)}${activityPreview}</div>
+          <div class="msg-tags-row">
+            ${addFriendBtn}
+          </div>
+          ${giftsHtml}
+        </div>
+        <div class="msg-right">
+          <span class="msg-time">${formatTime(item.lastMessageTime)}</span>
+          ${unreadEl}
+        </div>
+      </div>
+    </div>`;
+}
+
+// ==================== Main Render ====================
+function renderList(keyword) {
+  const listEl = document.getElementById('messageList');
+  const emptyEl = document.getElementById('emptyState');
+  const kw = (keyword || '').trim();
+
+  let data = [...allMessages].filter(function(item) { return item.type === 'dada'; });
+
+  // 搜索过滤
+  if (kw) {
+    data = data.filter(function (item) {
+      return (item.name || '').includes(kw)
+        || (item.lastMessage || '').includes(kw)
+        || (item.activityName || '').includes(kw);
+    });
+  }
+
+  const sorted = sortMessages(data);
+
+  if (sorted.length === 0) {
+    listEl.innerHTML = '';
+    emptyEl.classList.add('visible');
+
+    if (kw) {
+      document.getElementById('emptyIcon').innerHTML = '<i data-lucide="search" style="width:64px;height:64px"></i>';
+      document.getElementById('emptyText').textContent = '未找到相关搭搭消息';
+      document.getElementById('emptySubtext').textContent = '试试其他关键词';
+      document.getElementById('emptyActionBtn').style.display = 'none';
+    } else {
+      document.getElementById('emptyIcon').innerHTML = '<i data-lucide="calendar" style="width:64px;height:64px"></i>';
+      document.getElementById('emptyText').textContent = '暂无搭搭消息';
+      document.getElementById('emptySubtext').textContent = '去社交空间发起搭搭吧~';
+      document.getElementById('emptyActionBtn').style.display = 'inline-block';
+    }
+    return;
+  }
+
+  emptyEl.classList.remove('visible');
+
+  let html = '';
+  sorted.forEach(function (item, idx) {
+    html += renderDadaItem(item, kw, idx);
+  });
+
+  listEl.innerHTML = html;
+  bindSwipeEvents();
+  updateNavBadge();
+  if (typeof lucide !== 'undefined') { lucide.createIcons(); }
+}
+
+// ==================== Message Click Handler ====================
+let lastNavigateAt = 0;
+function handleMessageClick(conversation) {
+  if (!conversation) return;
+  var now = Date.now();
+  if (now - lastNavigateAt < 450) return;
+  lastNavigateAt = now;
+
+  // 群聊跳转逻辑
+  if (conversation.isGroupChat && conversation.activityId) {
+    var targetPage = 'chat-detail-preview.html';
+    var params = '?conversationId=' + encodeURIComponent(conversation.id) + '&type=group&activityId=' + encodeURIComponent(conversation.activityId);
+    window.location.href = targetPage + params;
+  } else if (conversation.type === 'group') {
+    // 其他群聊处理
+    var targetPage = 'chat-detail-preview.html';
+    var params = '?conversationId=' + encodeURIComponent(conversation.id) + '&type=group';
+    window.location.href = targetPage + params;
+  } else {
+    // 原有私聊逻辑
+    var targetPage = 'chat-detail-preview.html';
+    var params = '?conversationId=' + encodeURIComponent(conversation.id) + '&type=private';
+    window.location.href = targetPage + params;
+  }
+}
+// ==================== Avatar Click Handler ====================
+function handleAvatarClick(userId, event) {
+  if (event) event.stopPropagation();
+  window.location.href = 'other-user-profile-preview.html?userId=' + encodeURIComponent(userId);
+}
+
+// ==================== Add Friend Handler ====================
+function handleAddFriend(conversationId, userName) {
+  showToast(`已向「${userName}」发送好友请求`);
+}
+
+// ==================== Gift Click Handler ====================
+function handleGiftClick(giftId, giftName) {
+  const gift = getGiftById(giftId);
+  if (gift) {
+    showToast(`收到「${giftName}」礼物！价值 ${gift.value} 积分`);
+    
+    const giftEl = document.querySelector(`.gift-item[onclick*="${giftId}"]`);
+    if (giftEl) {
+      giftEl.style.animation = 'none';
+      giftEl.offsetHeight;
+      giftEl.style.animation = 'giftPop 400ms ease-out';
+    }
+  }
+}
+
+// ==================== Search ====================
+function openSearch() {
+  searchActive = true;
+  document.getElementById('searchBox').classList.add('active');
+  document.getElementById('navTitle').classList.add('hidden');
+  document.getElementById('launchDadaBtn').style.display = 'none';
+  document.getElementById('searchToggleBtn').classList.add('hidden');
+  document.getElementById('searchInput').focus();
+}
+function closeSearch() {
+  searchActive = false;
+  document.getElementById('searchBox').classList.remove('active');
+  document.getElementById('navTitle').classList.remove('hidden');
+  document.getElementById('launchDadaBtn').style.display = '';
+  document.getElementById('searchToggleBtn').classList.remove('hidden');
+  document.getElementById('searchInput').value = '';
+  document.getElementById('clearBtn').classList.remove('visible');
+  searchKeyword = '';
+  renderList('');
+}
+function onSearchInput(e) {
+  const val = e.target.value;
+  document.getElementById('clearBtn').classList.toggle('visible', val.length > 0);
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(() => {
+    searchKeyword = val;
+    renderList(val);
+  }, 300);
+}
+
+// ==================== Left Swipe ====================
+function bindSwipeEvents() {
+  const items = document.querySelectorAll('.msg-item[data-id]');
+  items.forEach(item => {
+    const id = item.dataset.id;
+    item.addEventListener('touchstart', handleTouchStart, { passive: true });
+    item.addEventListener('touchmove', handleTouchMove, { passive: false });
+    item.addEventListener('touchend', handleTouchEnd, { passive: true });
+    item.addEventListener('mousedown', handleMouseDown);
+  });
+}
+
+function getTouchX(e) {
+  return e.touches ? e.touches[0].clientX : e.clientX;
+}
+function getTouchY(e) {
+  if (e.changedTouches && e.changedTouches.length) return e.changedTouches[0].clientY;
+  return e.touches ? e.touches[0].clientY : e.clientY;
+}
+
+function handleTouchStart(e) {
+  const item = e.currentTarget;
+  const id = item.dataset.id;
+  const x = getTouchX(e);
+  const y = e.touches ? e.touches[0].clientY : e.clientY;
+  swipeState[id] = { startX: x, startY: y, currentX: x, swiping: false };
+  closeOtherSwipes(id);
+}
+function handleTouchMove(e) {
+  const item = e.currentTarget;
+  const id = item.dataset.id;
+  const state = swipeState[id];
+  if (!state) return;
+  state.currentX = getTouchX(e);
+  const diff = state.startX - state.currentX;
+  if (diff > 12) {
+    state.swiping = true;
+  }
+  if (state.swiping && diff > 28) {
+    e.preventDefault();
+  }
+  if (state.swiping && diff >= 0) {
+    const translateX = Math.min(diff, 160);
+    item.style.transform = `translateX(${-translateX}px)`;
+    item.style.transition = 'none';
+  } else if (state.swiping) {
+    item.style.transform = 'translateX(0)';
+  }
+}
+function handleTouchEnd(e) {
+  const item = e.currentTarget;
+  const id = item.dataset.id;
+  const state = swipeState[id];
+  if (!state) return;
+  const diff = state.startX - state.currentX;
+  item.style.transition = 'transform 200ms ease-out';
+  if (diff > 60) {
+    item.classList.add('swiped');
+    item.style.transform = 'translateX(-160px)';
+  } else {
+    item.classList.remove('swiped');
+    item.style.transform = 'translateX(0)';
+  }
+  delete swipeState[id];
+  const endY = getTouchY(e);
+  const dy = Math.abs(endY - state.startY);
+  if (Math.abs(diff) < 18 && dy < 22 && !e.target.closest('.swipe-actions')) {
+    const conversation = allMessages.find(function (m) { return m.id === id; });
+    handleMessageClick(conversation);
+  }
+}
+
+function handleMouseDown(e) {
+  const item = e.currentTarget;
+  const id = item.dataset.id;
+  closeOtherSwipes(id);
+  const startX = e.clientX;
+  function onMouseMove(ev) {
+    const diff = startX - ev.clientX;
+    if (diff > 0) {
+      const translateX = Math.min(diff, 160);
+      item.style.transform = `translateX(${-translateX}px)`;
+      item.style.transition = 'none';
+    }
+  }
+  function onMouseUp(ev) {
+    const diff = startX - ev.clientX;
+    item.style.transition = 'transform 200ms ease-out';
+    if (diff > 60) {
+      item.classList.add('swiped');
+      item.style.transform = 'translateX(-160px)';
+    } else {
+      item.classList.remove('swiped');
+      item.style.transform = 'translateX(0)';
+    }
+    document.removeEventListener('mousemove', onMouseMove);
+    document.removeEventListener('mouseup', onMouseUp);
+  }
+  document.addEventListener('mousemove', onMouseMove);
+  document.addEventListener('mouseup', onMouseUp);
+}
+
+function closeOtherSwipes(exceptId) {
+  document.querySelectorAll('.msg-item.swiped').forEach(el => {
+    if (el.dataset.id !== exceptId) {
+      el.classList.remove('swiped');
+      el.style.transform = 'translateX(0)';
+    }
+  });
+}
+
+// ==================== Actions ====================
+function handleDelete(id) {
+  deleteTargetId = id;
+  document.getElementById('deleteModal').classList.add('visible');
+  document.getElementById('deleteModal').classList.remove('fade-out');
+}
+function confirmDelete() {
+  if (deleteTargetId) {
+    allMessages = allMessages.filter(function (item) { return item.id !== deleteTargetId; });
+    showToast('已删除');
+    renderList(searchKeyword);
+  }
+  closeModal();
+}
+function closeModal() {
+  const modal = document.getElementById('deleteModal');
+  modal.classList.add('fade-out');
+  setTimeout(() => {
+    modal.classList.remove('visible', 'fade-out');
+    deleteTargetId = null;
+  }, 200);
+}
+function handlePin(id) {
+  const idx = allMessages.findIndex(function (i) { return i.id === id; });
+  if (idx !== -1) {
+    const item = allMessages[idx];
+    item.isPinned = !item.isPinned;
+    item.pinnedTime = item.isPinned ? new Date().toISOString() : null;
+    showToast(item.isPinned ? '已置顶' : '已取消置顶');
+    renderList(searchKeyword);
+    const el = document.querySelector('.msg-item[data-id="' + id + '"]');
+    if (el) {
+      el.classList.remove('swiped');
+      el.style.transform = 'translateX(0)';
+    }
+  }
+}
+
+// ==================== Toast ====================
+function showToast(msg) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.classList.add('show');
+  clearTimeout(toast._timer);
+  toast._timer = setTimeout(() => toast.classList.remove('show'), 1800);
+}
+
+// ==================== Update Nav Badge ====================
+function updateNavBadge() {
+  let total = 0;
+  allMessages.forEach(function (item) {
+    total += (item.unreadCount || 0);
+  });
+
+  const navEl = document.getElementById('messageNavBadge');
+  if (!navEl) return;
+  if (total <= 0) {
+    navEl.textContent = '';
+    navEl.setAttribute('hidden', '');
+    return;
+  }
+  navEl.removeAttribute('hidden');
+  navEl.textContent = total > 99 ? '99+' : String(total);
+}
+
+// ==================== Event Bindings ====================
+document.getElementById('backBtn').addEventListener('click', function () {
+  const urlParams = new URLSearchParams(window.location.search);
+  const fromDetail = urlParams.get('fromDetail');
+
+  if (fromDetail === 'dada') {
+    const dadaId = urlParams.get('dadaId');
+    window.location.href = `social-space-detail-preview.html?type=dada&id=${encodeURIComponent(dadaId || '')}`;
+  } else if (fromDetail === 'activity') {
+    const activityId = urlParams.get('activityId');
+    window.location.href = `social-space-detail-preview.html?type=activity&id=${encodeURIComponent(activityId || '')}`;
+  } else if (fromDetail === 'group' && urlParams.get('activityId')) {
+    const activityId = urlParams.get('activityId');
+    window.location.href = `activity-detail.html?id=${encodeURIComponent(activityId)}`;
+  } else {
+    window.location.href = 'message-center-preview.html';
+  }
+});
+
+document.getElementById('launchDadaBtn').addEventListener('click', function () {
+  window.location.href = 'social-space-nav-preview.html';
+});
+
+document.getElementById('activityListBtn').addEventListener('click', function () {
+  window.location.href = 'activity-list.html';
+});
+
+document.getElementById('searchToggleBtn').addEventListener('click', openSearch);
+document.getElementById('cancelSearchBtn').addEventListener('click', closeSearch);
+document.getElementById('searchInput').addEventListener('input', onSearchInput);
+document.getElementById('clearBtn').addEventListener('click', function () {
+  document.getElementById('searchInput').value = '';
+  document.getElementById('clearBtn').classList.remove('visible');
+  searchKeyword = '';
+  renderList('');
+});
+document.getElementById('modalCancel').addEventListener('click', closeModal);
+document.getElementById('modalConfirm').addEventListener('click', confirmDelete);
+document.getElementById('deleteModal').addEventListener('click', function (e) {
+  if (e.target === e.currentTarget) closeModal();
+});
+
+// Empty action button
+document.getElementById('emptyActionBtn').addEventListener('click', function () {
+  window.location.href = 'social-space-nav-preview.html';
+});
+
+// List click handler
+document.getElementById('messageList').addEventListener('click', function (e) {
+  if (e.target.closest('.swipe-actions') || e.target.closest('.add-friend-btn')) {
+    return;
+  }
+  const row = e.target.closest('.msg-item[data-id]');
+  if (row) {
+    const id = row.dataset.id;
+    const conversation = allMessages.find(function (m) { return m.id === id; });
+    handleMessageClick(conversation);
+    return;
+  }
+  closeOtherSwipes(null);
+});
+
+// ==================== Init ====================
+window.addEventListener('load', function () {
+  renderList('');
+  if (typeof lucide !== 'undefined') { lucide.createIcons(); }
+});
+window.addEventListener('resize', function () {});
+
+</script>
+</body>
+</html>

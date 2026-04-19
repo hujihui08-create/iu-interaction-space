@@ -1,0 +1,24 @@
+{
+  "name": "iu-interaction-space-demo",
+  "version": "1.0.0",
+  "description": "IU 交互空间 - 模块间关联与页面连接演示",
+  "scripts": {
+    "start": "npx http-server -p 8080 -c-1",
+    "serve": "npx live-server --port=8080 --no-browser"
+  },
+  "keywords": [
+    "iu",
+    "social",
+    "interaction",
+    "demo"
+  ],
+  "author": "IU Team",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": ""
+  },
+  "devDependencies": {
+    "sharp": "^0.34.5"
+  }
+}

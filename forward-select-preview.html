@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>转发至... - M09 Preview</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  background: #1E1B38;
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+}
+.app-container {
+  width: 100%;
+  width: 100%;
+  min-height: 100vh;
+  background: #1E1B38;
+  position: relative;
+  overflow: hidden;
+}
+
+/* ========== Navigation Bar (简化) ========== */
+.nav-bar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: #1E1B38;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.nav-back-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255,255,255,0.25);
+  color: #fff;
+  font-size: 18px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 200ms;
+  flex-shrink: 0;
+}
+.nav-back-btn:hover { background: rgba(255,255,255,0.35); }
+.nav-back-btn:active { transform: scale(0.92); }
+.nav-title {
+  flex: 1;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 600;
+  color: #fff;
+  letter-spacing: 0.5px;
+}
+.nav-placeholder { width: 36px; }
+
+/* ========== Search Bar ========== */
+.search-bar {
+  padding: 12px 16px 8px;
+  position: relative;
+  z-index: 10;
+}
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 16px;
+  border-radius: 20px;
+  background: rgba(255,255,255,0.08);
+  border: 1px solid rgba(255,255,255,0.12);
+  transition: all 200ms;
+}
+.search-box:focus-within {
+  border-color: rgba(179,158,235,0.5);
+  background: rgba(255,255,255,0.12);
+}
+.search-icon {
+  font-size: 15px;
+  color: rgba(255,255,255,0.35);
+  flex-shrink: 0;
+}
+.search-input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-size: 14px;
+  color: #fff;
+  font-family: inherit;
+}
+.search-input::placeholder { color: rgba(255,255,255,0.3); }
+.search-clear {
+  display: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.15);
+  color: rgba(255,255,255,0.6);
+  border: none;
+  font-size: 11px;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  line-height: 20px;
+  transition: background 200ms;
+}
+.search-clear.visible { display: flex; }
+.search-clear:hover { background: rgba(255,255,255,0.25); }
+
+/* ========== Content Area ========== */
+.content-area {
+  overflow-y: auto;
+  height: calc(100vh - 120px);
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Section Header */
+.section-header {
+  padding: 18px 16px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: rgba(179,158,235,0.7);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  position: sticky;
+  top: 0;
+  background: transparent;
+  z-index: 5;
+}
+
+/* Contact Item (简化) */
+.contact-list { padding: 4px 0 24px; position: relative; z-index: 10; }
+.contact-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 18px;
+  margin: 6px 14px;
+  cursor: pointer;
+  transition: background 200ms ease-out;
+  position: relative;
+  border-radius: 14px;
+  background: rgba(255,255,255,0.05);
+}
+.contact-item:hover {
+  background: rgba(255,255,255,0.08);
+}
+.contact-item:active { transform: scale(0.98); }
+.contact-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 2px solid rgba(179,158,235,0.2);
+}
+.contact-avatar-placeholder {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  border: 2px solid rgba(179,158,235,0.2);
+}
+.contact-avatar.group-avatar {
+  border-radius: 12px;
+}
+.contact-info {
+  flex: 1;
+  min-width: 0;
+}
+.contact-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.contact-subtitle {
+  font-size: 12px;
+  color: rgba(255,255,255,0.35);
+  margin-top: 2px;
+}
+.btn-forward {
+  padding: 6px 16px;
+  border-radius: 14px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  background: #B39EEB;
+  color: #fff;
+  flex-shrink: 0;
+  transition: all 200ms;
+  white-space: nowrap;
+}
+.btn-forward:hover { opacity: 0.85; }
+.btn-forward:active { transform: scale(0.94); }
+.btn-forward.forwarded {
+  background: rgba(52,199,89,0.9);
+  box-shadow: 0 3px 12px rgba(52,199,89,0.25);
+  pointer-events: none;
+}
+
+/* Divider */
+.contact-divider {
+  height: 1px;
+  background: rgba(255,255,255,0.04);
+  margin: 0 28px;
+}
+
+/* ========== Empty State ========== */
+.empty-state {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 80px 32px;
+  text-align: center;
+}
+.empty-state.visible { display: flex; }
+.empty-icon { font-size: 52px; margin-bottom: 16px; opacity: 0.4; }
+.empty-text { font-size: 15px; color: rgba(255,255,255,0.4); line-height: 1.6; }
+
+/* ========== Forward Success Toast / Animation ========== */
+@keyframes checkPopIn {
+  0% { transform: scale(0) rotate(-45deg); opacity: 0; }
+  60% { transform: scale(1.25) rotate(5deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+.check-pop { animation: checkPopIn 350ms ease-out forwards; }
+
+/* ========== Toast ========== */
+.toast {
+  position: fixed;
+  top: 80px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-20px);
+  background: rgba(0,0,0,0.78);
+  color: #fff;
+  padding: 10px 22px;
+  border-radius: 10px;
+  font-size: 13px;
+  z-index: 1100;
+  opacity: 0;
+  transition: all 300ms ease;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.toast.success-toast { background: rgba(52,199,89,0.88); }
+
+/* ========== Bottom Navigation Bar ========== */
+.bottom-nav{position:fixed;bottom:0;left:0;right:0;z-index:1000;background:#1E1B38;border-top:1px solid rgba(255,255,255,0.08);padding:12px 16px 24px;border-radius:16px 16px 0 0}
+.nav-items{display:flex;align-items:center;justify-content:space-around}
+.nav-item{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 16px;background:none;border:none;cursor:pointer;transition:all 200ms ease}
+.nav-item:active{transform:scale(0.9)}
+.nav-icon-wrapper{position:relative}
+.nav-icon{width:24px;height:24px;color:rgba(255,255,255,0.5);transition:color 200ms ease}
+.nav-item.active .nav-icon{color:#B39EEB}
+.nav-badge{position:absolute;top:-4px;right:-4px;width:16px;height:16px;background:#F1A7C5;border-radius:50%;font-size:10px;font-weight:700;color:#fff;display:flex;align-items:center;justify-content:center;line-height:1}
+.nav-label{font-size:10px;font-weight:500;color:rgba(255,255,255,0.5);transition:color 200ms ease}
+.nav-item.active .nav-label{color:#fff}
+.nav-indicator{position:absolute;bottom:-4px;left:50%;transform:translateX(-50%);width:4px;height:4px;border-radius:50%;background:#B39EEB}
+.app-container{padding-bottom:80px!important}
+</style>
+</head>
+<body>
+<div class="app-container">
+
+  <!-- Navigation Bar -->
+  <div class="nav-bar">
+    <button class="nav-back-btn" onclick="history.back()">←</button>
+    <div class="nav-title">转发至...</div>
+    <div class="nav-placeholder"></div>
+  </div>
+
+  <!-- Search Bar -->
+  <div class="search-bar">
+    <div class="search-box">
+      <span class="search-icon">🔍</span>
+      <input type="text" class="search-input" id="searchInput" placeholder="搜索联系人或群聊">
+      <button class="search-clear" id="searchClear">✕</button>
+    </div>
+  </div>
+
+  <!-- Content Area -->
+  <div class="content-area" id="contentArea"></div>
+
+  <!-- Empty State -->
+  <div class="empty-state" id="emptyState">
+    <div class="empty-icon">🔍</div>
+    <div class="empty-text">未找到相关联系人或群聊</div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <!-- ========== Bottom Navigation Bar ========== -->
+  <nav class="bottom-nav" id="bottomNav">
+    <div class="nav-items">
+      <button class="nav-item" data-nav="home" onclick="handleBottomNav('home')">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        <span class="nav-label">首页</span>
+      </button>
+      <button class="nav-item" data-nav="community" onclick="handleBottomNav('community')">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg>
+        <span class="nav-label">社友圈</span>
+      </button>
+      <button class="nav-item active" data-nav="message" onclick="handleBottomNav('message')">
+        <div class="nav-icon-wrapper">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span class="nav-badge">1</span>
+        </div>
+        <span class="nav-label">消息</span>
+        <div class="nav-indicator"></div>
+      </button>
+      <button class="nav-item" data-nav="profile" onclick="handleBottomNav('profile')">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        <span class="nav-label">我的</span>
+      </button>
+    </div>
+  </nav>
+</div>
+
+<script>
+// ==================== Data ====================
+const recentChats = [
+  { id: 'recent-001', name: '小明', avatarColor: '#B39EEB', subtitle: null, isGroup: false },
+  { id: 'recent-002', name: '徒步活动群', avatarColor: '#F1A7C5', subtitle: '(8人)', isGroup: true },
+];
+
+const friendList = [
+  { id: 'friend-001', name: '小红', avatarColor: '#6EC6FF', subtitle: null, isGroup: false },
+  { id: 'friend-002', name: '阿杰', avatarColor: '#81D4FA', subtitle: null, isGroup: false },
+  { id: 'friend-003', name: '小李', avatarColor: '#A5D6A7', subtitle: null, isGroup: false },
+  { id: 'friend-004', name: '小王', avatarColor: '#FFCC80', subtitle: null, isGroup: false },
+  { id: 'friend-005', name: '小张', avatarColor: '#CE93D8', subtitle: null, isGroup: false },
+];
+
+let searchKeyword = '';
+let forwardedSet = new Set();
+
+// ==================== Render ====================
+function renderContent() {
+  const areaEl = document.getElementById('contentArea');
+  const emptyEl = document.getElementById('emptyState');
+  const kw = searchKeyword.trim().toLowerCase();
+
+  let filteredRecent = recentChats.filter(c => c.name.toLowerCase().includes(kw));
+  let filteredFriends = friendList.filter(c => c.name.toLowerCase().includes(kw));
+
+  if (kw && filteredRecent.length === 0 && filteredFriends.length === 0) {
+    areaEl.innerHTML = '';
+    emptyEl.classList.add('visible');
+    return;
+  }
+
+  emptyEl.classList.remove('visible');
+
+  let html = '';
+
+  if (filteredRecent.length > 0) {
+    html += '<div class="section-header">最近聊天</div><div class="contact-list">';
+    filteredRecent.forEach((item, idx) => {
+      html += renderContactItem(item, idx < filteredRecent.length - 1);
+    });
+    html += '</div>';
+  }
+
+  if (filteredFriends.length > 0) {
+    html += '<div class="section-header">好友列表</div><div class="contact-list">';
+    filteredFriends.forEach((item, idx) => {
+      html += renderContactItem(item, idx < filteredFriends.length - 1);
+    });
+    html += '</div>';
+  }
+
+  areaEl.innerHTML = html;
+
+  // Bind forward buttons
+  document.querySelectorAll('.btn-forward').forEach(btn => {
+    btn.addEventListener('click', handleForward);
+  });
+}
+
+function renderContactItem(item, showDivider) {
+  const isForwarded = forwardedSet.has(item.id);
+  const forwardedClass = isForwarded ? 'forwarded' : '';
+  const btnText = isForwarded ? '✓ 已转发' : '转发';
+  const avatarClass = item.isGroup ? 'contact-avatar group-avatar' : 'contact-avatar';
+  const placeholderClass = item.isGroup ? 'contact-avatar-placeholder' : 'contact-avatar-placeholder';
+  const placeholderStyle = `background:${item.avatarColor}`;
+  const avatarHtml = `<div class="${placeholderClass}" style="${placeholderStyle}">${item.isGroup ? '👥' : item.name[0]}</div>`;
+
+  return `
+    <div class="contact-item" data-id="${item.id}">
+      ${avatarHtml}
+      <div class="contact-info">
+        <div class="contact-name">${item.name}</div>
+        ${item.subtitle ? `<div class="contact-subtitle">${item.subtitle}</div>` : ''}
+      </div>
+      <button class="btn-forward ${forwardedClass}" data-id="${item.id}">${btnText}</button>
+    </div>
+    ${showDivider ? '<div class="contact-divider"></div>' : ''}`;
+}
+
+// ==================== Actions ====================
+function handleForward(e) {
+  e.stopPropagation();
+  const btn = e.currentTarget;
+  const id = btn.dataset.id;
+  if (forwardedSet.has(id)) return;
+
+  forwardedSet.add(id);
+
+  btn.className = 'btn-forward forwarded';
+  btn.textContent = '✓ 已转发';
+
+  showToast('已成功转发', true);
+}
+
+function showToast(msg, isSuccess) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.className = 'toast show' + (isSuccess ? ' success-toast' : '');
+  clearTimeout(toast._timer);
+  toast._timer = setTimeout(() => {
+    toast.classList.remove('show', 'success-toast');
+  }, 1800);
+}
+
+// ==================== Search ====================
+const searchInput = document.getElementById('searchInput');
+const searchClear = document.getElementById('searchClear');
+
+searchInput.addEventListener('input', () => {
+  const val = searchInput.value;
+  searchClear.classList.toggle('visible', val.length > 0);
+  clearTimeout(searchInput._debounce);
+  searchInput._debounce = setTimeout(() => {
+    searchKeyword = val;
+    renderContent();
+  }, 250);
+});
+
+searchClear.addEventListener('click', () => {
+  searchInput.value = '';
+  searchClear.classList.remove('visible');
+  searchKeyword = '';
+  renderContent();
+  searchInput.focus();
+});
+
+// ==================== Init ====================
+window.addEventListener('load', () => { renderContent(); });
+
+// ==================== Bottom Navigation ====================
+function handleBottomNav(navId) {
+  const routeMap = { 'home': 'home-preview.html', 'community': 'community-preview.html', 'message': 'message-center-preview.html', 'profile': 'personal-center-preview.html' };
+  document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
+  const activeItem = document.querySelector(`.nav-item[data-nav="${navId}"]`);
+  if (activeItem) activeItem.classList.add('active');
+  const targetRoute = routeMap[navId];
+  if (targetRoute && navId !== 'message') window.location.href = targetRoute;
+}
+</script>
+</body>
+</html>

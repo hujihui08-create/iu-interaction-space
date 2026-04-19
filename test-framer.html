@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>测试 Framer Motion</title>
+  <script src="https://unpkg.com/framer-motion@10.16.4/dist/framer-motion.js"></script>
+</head>
+<body>
+  <h1>检查 Framer Motion 全局变量</h1>
+  <pre id="output"></pre>
+  <script>
+    const output = document.getElementById('output');
+    let result = 'window 对象中所有包含 motion 的键:\n\n';
+    
+    // 检查所有可能的键
+    const motionKeys = Object.keys(window).filter(k => 
+      k.toLowerCase().includes('motion') || 
+      k.toLowerCase().includes('framer')
+    );
+    
+    result += '包含 motion/framer 的键: ' + JSON.stringify(motionKeys, null, 2) + '\n\n';
+    
+    // 检查具体的键
+    result += 'window.Motion: ' + (typeof window.Motion) + '\n';
+    result += 'window.FramerMotion: ' + (typeof window.FramerMotion) + '\n';
+    result += 'window.framerMotion: ' + (typeof window.framerMotion) + '\n';
+    result += 'window["framer-motion"]: ' + (typeof window["framer-motion"]) + '\n';
+    result += 'window.MotionPackage: ' + (typeof window.MotionPackage) + '\n';
+    
+    // 输出整个 window 对象的前100个键
+    result += '\nwindow 前50个键: ' + JSON.stringify(Object.keys(window).slice(0, 50), null, 2);
+    
+    output.textContent = result;
+  </script>
+</body>
+</html>

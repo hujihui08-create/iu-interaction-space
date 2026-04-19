@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>迹遇动态流 - IU交互空间</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: #1E1B38;
+    }
+    #root {
+      width: 100%;
+      min-height: 100vh;
+    }
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 2px; }
+
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fadeInDown {
+      from { opacity: 0; transform: translateY(-20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes scaleIn {
+      from { opacity: 0; transform: scale(0.9); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    @keyframes heartBeat {
+      0%, 100% { transform: scale(1); }
+      25% { transform: scale(1.3); }
+      50% { transform: scale(1); }
+      75% { transform: scale(1.15); }
+    }
+    @keyframes heartFloatUp {
+      0% { opacity: 1; transform: translateY(0) scale(1); }
+      100% { opacity: 0; transform: translateY(-50px) scale(0.5); }
+    }
+    @keyframes likeBtnPop {
+      0% { transform: scale(1); }
+      50% { transform: scale(0.92); }
+      100% { transform: scale(1); }
+    }
+    @keyframes commentSlideIn {
+      from { opacity: 0; max-height: 0; }
+      to { opacity: 1; max-height: 500px; }
+    }
+
+    .animate-fade-in-up { animation: fadeInUp 0.5s ease-out forwards; }
+    .animate-fade-in-down { animation: fadeInDown 0.5s ease-out forwards; }
+    .animate-fade-in { animation: fadeIn 0.3s ease-out forwards; }
+    .animate-scale-in { animation: scaleIn 0.4s ease-out forwards; }
+    .animate-heart-beat { animation: heartBeat 0.6s ease-in-out; }
+    .animate-heart-float { animation: heartFloatUp 0.8s ease-out forwards; }
+    .animate-like-pop { animation: likeBtnPop 0.3s ease-out; }
+    .animate-comment-slide { animation: commentSlideIn 0.35s ease-out forwards; overflow: hidden; }
+
+    @keyframes tipFadeIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.95); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes tipFadeOut {
+      from { opacity: 1; transform: translateY(0) scale(1); }
+      to { opacity: 0; transform: translateY(-10px) scale(0.95); }
+    }
+
+    .note-success-tip {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 9999;
+      padding: 24px 32px;
+      border-radius: 12pt;
+      background: linear-gradient(135deg, #B39EEB, #F1A7C5);
+      box-shadow: 0 8px 32px rgba(179,158,235,0.4);
+      text-align: center;
+      min-width: 260px;
+      animation: tipFadeIn 200ms ease-out forwards;
+    }
+    .note-success-tip.fade-out {
+      animation: tipFadeOut 300ms ease-out forwards;
+    }
+    .note-success-tip p {
+      margin: 0 0 12px;
+      font-size: 16px;
+      font-weight: 600;
+      color: white;
+    }
+    .note-success-tip a {
+      color: white;
+      text-decoration: underline;
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    .delay-100 { animation-delay: 0.1s; opacity: 0; }
+    .delay-150 { animation-delay: 0.15s; opacity: 0; }
+
+    /* ========== 传纸条弹窗面板 ========== */
+    .note-overlay {
+      position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(26, 26, 46, 0.45); z-index: 9998;
+      opacity: 0; visibility: hidden;
+      transition: opacity 0.25s ease, visibility 0.25s ease;
+    }
+    .note-overlay.active { opacity: 1; visibility: visible; }
+    .note-panel {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: #fff; border-radius: 24px 24px 0 0; z-index: 9999;
+      max-height: 85vh; overflow-y: auto;
+      transform: translateY(100%);
+      transition: transform 0.35s cubic-bezier(0.32, 0.72, 0, 1);
+      box-shadow: 0 -8px 40px rgba(26, 26, 46, 0.15);
+    }
+    .note-panel.active { transform: translateY(0); }
+    .note-panel-header {
+      position: sticky; top: 0; background: #fff;
+      border-bottom: 1px solid #f0edf8; padding: 18px 20px;
+      display: flex; align-items: center; justify-content: space-between;
+      border-radius: 24px 24px 0 0; z-index: 10;
+    }
+    .note-panel-title { font-size: 18px; font-weight: 700; color: #1a1a2e; }
+    .note-panel-close {
+      width: 32px; height: 32px; border-radius: 50%; background: #f5f3ff; border: none;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; color: #8888a0; font-size: 18px; transition: background 0.2s;
+    }
+    .note-panel-close:hover { background: #ede8fb; }
+    .note-body { padding: 20px; }
+    .note-target-info {
+      display: flex; align-items: center; gap: 12px;
+      margin-bottom: 20px; padding: 12px 16px;
+      background: #faf8ff; border-radius: 12px;
+    }
+    .note-target-avatar { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
+    .note-target-name { font-size: 15px; font-weight: 600; color: #1a1a2e; }
+    .note-target-hint { font-size: 12px; color: #B39EEB; }
+    .note-presets-label { font-size: 13px; font-weight: 600; color: #666680; margin-bottom: 10px; }
+    .note-presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+    .note-preset-btn {
+      padding: 8px 16px; border-radius: 20px;
+      border: 1.5px solid #e8dff5; background: #fff; color: #555570;
+      font-size: 13px; cursor: pointer; transition: all 0.2s ease;
+    }
+    .note-preset-btn:hover { border-color: #B39EEB; color: #B39EEB; }
+    .note-preset-btn.selected {
+      background: linear-gradient(135deg, #B39EEB, #A78CF0); color: #fff; border-color: transparent;
+    }
+    .note-input-wrapper { position: relative; margin-bottom: 16px; }
+    .note-input {
+      width: 100%; min-height: 90px; padding: 14px 16px;
+      border: 1.5px solid #e8dff5; border-radius: 14px;
+      font-size: 15px; resize: vertical; outline: none;
+      font-family: inherit; box-sizing: border-box; transition: border-color 0.2s;
+    }
+    .note-input:focus { border-color: #B39EEB; }
+    .note-input::placeholder { color: #bbb; }
+    .note-char-count { text-align: right; font-size: 11px; color: #ccc; margin-top: 4px; }
+    .note-send-btn {
+      width: 100%; padding: 14px; border-radius: 14px;
+      background: linear-gradient(135deg, #B39EEB, #A78CF0);
+      color: #fff; border: none; font-size: 16px; font-weight: 600;
+      cursor: pointer; transition: all 0.2s ease;
+    }
+    .note-send-btn:hover {
+      background: linear-gradient(135deg, #A38ADB, #977CE0);
+      box-shadow: 0 4px 14px rgba(163, 138, 219, 0.4);
+    }
+    .toast {
+      position: fixed; top: 50%; left: 50%;
+      transform: translate(-50%, -50%) scale(0.8);
+      background: rgba(26, 26, 46, 0.85); color: #fff;
+      padding: 14px 28px; border-radius: 12px; font-size: 15px;
+      z-index: 10000; opacity: 0; visibility: hidden;
+      transition: all 0.3s ease; backdrop-filter: blur(8px);
+    }
+    .toast.show { opacity: 1; visibility: visible; transform: translate(-50%, -50%) scale(1); }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo } = React;
+
+    // ============ 头像工具函数 ============
+    function getAvatarUrl(userId) {
+      if (!userId) return './assets/local-images/pravatar-68.jpg';
+      const hash = userId.split('').reduce((acc, char) => ((acc << 5) - acc) + char.charCodeAt(0), 0);
+      const imgId = (Math.abs(hash) % 70) + 1;
+      return `./assets/local-images/pravatar-${imgId}.jpg`;
+    }
+
+    // ============ 纯 SVG 图标组件 ============
+    const ChevronLeftIcon = ({ size = 24, className = '' }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+        <path d="m15 18-6-6 6-6" />
+      </svg>
+    );
+
+    const MapPinIcon = ({ size = 24, className = '', fill = 'none' }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill={fill} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+        <circle cx="12" cy="10" r="3" />
+      </svg>
+    );
+
+    const MailIcon = ({ size = 24, className = '' }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+        <rect width="20" height="16" x="2" y="4" rx="2" />
+        <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+      </svg>
+    );
+
+    const XIcon = ({ size = 24, className = '' }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+        <path d="M18 6 6 18M6 6l12 12" />
+      </svg>
+    );
+
+    const HeartIcon = ({ size = 20, className = '', fill = false }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill={fill ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+        <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.29 1.51 4.04 3 5.5l7 7Z" />
+      </svg>
+    );
+
+    const MessageCircleIcon = ({ size = 20, className = '' }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+        <path d="M7.9 10A3.293 3.293 0 0 0 9 13a3.293 3.293 0 0 0 3-1H17l4 4V7a2 2 0 0 0-2-2h-4a3.293 3.293 0 0 0-1-3Z" />
+        <path d="M12 11v.01" />
+      </svg>
+    );
+
+    const SendIcon = ({ size = 18, className = '' }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+        <path d="m22 2-7 20-4-9-9-4Z" />
+        <path d="M22 2 11 13" />
+      </svg>
+    );
+
+    // ============ 常量配置 ============
+    const TIME_RANGES = [
+      { type: "30min", label: "30分钟" },
+      { type: "1hour", label: "1小时" },
+      { type: "today", label: "今天" },
+      { type: "custom", label: "自定义" },
+    ];
+
+    const NOTE_MESSAGES = [
+      "嗨，我们也在这里打过卡，交个朋友吧！",
+      "缘分让我们在这里相遇，打个招呼吧~",
+      "同一个地方，同一个时间，你好呀！",
+    ];
+
+    const DAILY_NOTE_LIMIT = 10;
+
+    // ============ 模拟数据 ============
+    const MOCK_FEED = [
+      {
+        id: "1",
+        userId: "u1",
+        userAvatar: getAvatarUrl("u1"),
+        userNickname: "Daniel",
+        content: "今天天气真好，来这里喝杯咖啡放松一下~",
+        images: ["./assets/local-images/img_b3f80857bdd1238da03d.jpg"],
+        createdAt: new Date(Date.now() - 11 * 60 * 1000),
+        likes: 12,
+        poi: "瑞幸咖啡",
+        comments: [
+          { id: "c1", userId: "u99", userAvatar: getAvatarUrl("u99"), userNickname: "我", content: "好想去！", createdAt: new Date(Date.now() - 5 * 60 * 1000) },
+          { id: "c2", userId: "u88", userAvatar: getAvatarUrl("u88"), userNickname: "Lily", content: "下次一起呀~", createdAt: new Date(Date.now() - 8 * 60 * 1000) },
+        ],
+      },
+      {
+        id: "2",
+        userId: "u2",
+        userAvatar: getAvatarUrl("u2"),
+        userNickname: "Maria",
+        content: "这里的氛围真的很棒，适合工作和阅读。推荐给大家！",
+        images: [
+          "./assets/local-images/img_06a5e202fc926e98afbe.jpg",
+          "./assets/local-images/img_aa315896f772fd429994.jpg",
+        ],
+        createdAt: new Date(Date.now() - 25 * 60 * 1000),
+        likes: 8,
+        poi: "星巴克",
+        comments: [],
+      },
+      {
+        id: "3",
+        userId: "u3",
+        userAvatar: getAvatarUrl("u3"),
+        userNickname: "吴彦祖",
+        content: "想法1232456789890123456789...",
+        images: [
+          "./assets/local-images/img_45c326f68c94128038ac.jpg",
+          "./assets/local-images/img_11a0b3c0d7a3311503cb.jpg",
+          "./assets/local-images/img_f24e1f906bcf66dea409.jpg",
+        ],
+        createdAt: new Date(Date.now() - 45 * 60 * 1000),
+        likes: 520,
+        poi: "瑞幸咖啡",
+        comments: [
+          { id: "c3", userId: "u77", userAvatar: getAvatarUrl("u77"), userNickname: "Tom", content: "太酷了吧！", createdAt: new Date(Date.now() - 30 * 60 * 1000) },
+        ],
+      },
+      {
+        id: "4",
+        userId: "u4",
+        userAvatar: getAvatarUrl("u4"),
+        userNickname: "范范范",
+        content: "今天天气真好~",
+        createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000),
+        likes: 5,
+        comments: [],
+      },
+      {
+        id: "5",
+        userId: "u5",
+        userAvatar: getAvatarUrl("u5"),
+        userNickname: "Verno",
+        content: "",
+        images: [
+          "./assets/local-images/img_b3f80857bdd1238da03d.jpg",
+          "./assets/local-images/img_06a5e202fc926e98afbe.jpg",
+          "./assets/local-images/img_aa315896f772fd429994.jpg",
+          "./assets/local-images/img_45c326f68c94128038ac.jpg",
+        ],
+        createdAt: new Date(Date.now() - 3 * 60 * 60 * 1000),
+        likes: 15,
+        poi: "喜茶",
+        comments: [],
+      },
+    ];
+
+    // ============ 辅助函数 ============
+    function formatTimeAgo(date, timeRange) {
+      const minutes = Math.floor((Date.now() - date.getTime()) / (1000 * 60));
+      if (minutes < 1) return "刚刚";
+      if (minutes < 60) return `${minutes}分钟前`;
+
+      const hours = Math.floor(minutes / 60);
+      if (hours < 24) {
+        if (timeRange === "today" || timeRange === "custom") {
+          const timeStr = date.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
+          return `${hours}小时前 · ${timeStr}`;
+        }
+        return `${hours}小时前`;
+      }
+
+      return `${Math.floor(hours / 24)}天前`;
+    }
+
+    function getNoteSentKey(userId) {
+      const today = new Date();
+      return `note_sent_${userId}_${today.getFullYear()}_${today.getMonth()}_${today.getDate()}`;
+    }
+
+    function getDailyNoteCountKey() {
+      const today = new Date();
+      return `daily_note_count_${today.getFullYear()}_${today.getMonth()}_${today.getDate()}`;
+    }
+
+    // ============ 主组件 ============
+    function EncounterFeedPage() {
+      const [selectedTimeRange, setSelectedTimeRange] = useState("30min");
+      const [feed] = useState(MOCK_FEED);
+      const [isLoading, setIsLoading] = useState(false);
+      const [sentNotes, setSentNotes] = useState(new Set());
+      const [previewImage, setPreviewImage] = useState(null);
+      const [previewImages, setPreviewImages] = useState([]);
+      const [previewIndex, setPreviewIndex] = useState(0);
+      const [currentPOI] = useState("瑞幸咖啡");
+
+      const [likedPosts, setLikedPosts] = useState(new Set());
+      const [likeCounts, setLikeCounts] = useState(() => {
+        const counts = {};
+        MOCK_FEED.forEach(item => { counts[item.id] = item.likes; });
+        return counts;
+      });
+      const [likeAnimKeys, setLikeAnimKeys] = useState({});
+      const [floatingHeartsMap, setFloatingHeartsMap] = useState({});
+      const [expandedComments, setExpandedComments] = useState(new Set());
+      const [commentInputs, setCommentInputs] = useState({});
+      const [postComments, setPostComments] = useState(() => {
+        const comments = {};
+        MOCK_FEED.forEach(item => { comments[item.id] = item.comments || []; });
+        return comments;
+      });
+      const [noteSuccessTip, setNoteSuccessTip] = useState(null);
+
+      // 加载已发送纸条记录
+      useEffect(() => {
+        const sentSet = new Set();
+        MOCK_FEED.forEach((item) => {
+          if (localStorage.getItem(getNoteSentKey(item.userId)) === "true") {
+            sentSet.add(item.id);
+          }
+        });
+        setSentNotes(sentSet);
+      }, []);
+
+      // 根据时间范围筛选动态
+      const filteredFeed = useMemo(() => {
+        const now = Date.now();
+        let timeLimit;
+
+        switch (selectedTimeRange) {
+          case "30min":
+            timeLimit = 30 * 60 * 1000;
+            break;
+          case "1hour":
+            timeLimit = 60 * 60 * 1000;
+            break;
+          case "today":
+            timeLimit = 24 * 60 * 60 * 1000;
+            break;
+          default:
+            timeLimit = 30 * 60 * 1000;
+        }
+
+        return feed.filter((item) => now - item.createdAt.getTime() <= timeLimit);
+      }, [feed, selectedTimeRange]);
+
+      // 切换时间范围
+      const handleTimeRangeChange = (type) => {
+        if (type === "custom") {
+          alert("自定义时间范围功能开发中...");
+          return;
+        }
+        setIsLoading(true);
+        setSelectedTimeRange(type);
+        setTimeout(() => setIsLoading(false), 500);
+      };
+
+      // 发送纸条 - 打开传纸条弹窗
+      const handleSendNote = (checkIn) => {
+        if (sentNotes.has(checkIn.id)) return;
+        
+        const dailyCount = parseInt(localStorage.getItem(getDailyNoteCountKey()) || "0");
+        if (dailyCount >= DAILY_NOTE_LIMIT) {
+          showToast('今日纸条已发完，明天再来吧~');
+          return;
+        }
+
+        setCurrentNoteTarget({ userId: checkIn.userId, userName: checkIn.userNickname, avatar: checkIn.userAvatar });
+        setNoteInput('');
+        setSelectedPreset(-1);
+        setShowNotePanel(true);
+      };
+
+      // 发送纸条确认
+      const confirmSendNote = () => {
+        const text = noteInput.trim();
+        if (!text) return;
+        
+        const dailyCount = parseInt(localStorage.getItem(getDailyNoteCountKey()) || "0");
+        
+        const message = NOTE_MESSAGES[Math.floor(Math.random() * NOTE_MESSAGES.length)];
+        setNoteSuccessTip(message);
+
+        const newSentNotes = new Set(sentNotes);
+        newSentNotes.add(currentNoteTarget.userId);
+        setSentNotes(newSentNotes);
+
+        localStorage.setItem(getNoteSentKey(currentNoteTarget.userId), "true");
+        localStorage.setItem(getDailyNoteCountKey(), (dailyCount + 1).toString());
+
+        setShowNotePanel(false);
+        setTimeout(() => setNoteSuccessTip(null), 3000);
+        
+        // 延迟导航到传纸条编辑页
+        setTimeout(() => {
+          const targetUser = currentNoteTarget ? `&targetUserId=${currentNoteTarget.userId}&targetName=${encodeURIComponent(currentNoteTarget.nickname)}` : '';
+          window.location.href = `note-paper-preview.html?from=encounter${targetUser}`;
+        }, 1500);
+      };
+
+      // 图片预览
+      const handleImageClick = (images, index) => {
+        setPreviewImages(images);
+        setPreviewIndex(index);
+        setPreviewImage(images[index]);
+      };
+
+      const handleClosePreview = () => {
+        setPreviewImage(null);
+        setPreviewImages([]);
+        setPreviewIndex(0);
+      };
+
+      const handlePrevImage = () => {
+        if (previewIndex > 0) {
+          const newIndex = previewIndex - 1;
+          setPreviewIndex(newIndex);
+          setPreviewImage(previewImages[newIndex]);
+        }
+      };
+
+      const handleNextImage = () => {
+        if (previewIndex < previewImages.length - 1) {
+          const newIndex = previewIndex + 1;
+          setPreviewIndex(newIndex);
+          setPreviewImage(previewImages[newIndex]);
+        }
+      };
+
+      // 获取图片布局
+      const getImageGridClass = (count) => {
+        if (count === 1) return "grid-cols-1";
+        if (count === 2) return "grid-cols-2";
+        if (count === 3) return "grid-cols-3";
+        if (count === 4) return "grid-cols-2";
+        return "grid-cols-3";
+      };
+
+      const getImageAspectClass = (count, index) => {
+        if (count === 1) return "aspect-[4/3]";
+        return "aspect-square";
+      };
+
+      const handleBack = () => {
+        window.history.back();
+      };
+
+      const handleChangeLocation = () => {
+        window.location.href = "encounter-map-picker-preview.html";
+      };
+
+      const handleViewProfile = (userId) => {
+        window.location.href = `other-user-profile-preview.html?userId=${userId}`;
+      };
+
+      const handleLike = (postId) => {
+        const isCurrentlyLiked = likedPosts.has(postId);
+        setLikedPosts(prev => {
+          const next = new Set(prev);
+          if (isCurrentlyLiked) next.delete(postId); else next.add(postId);
+          return next;
+        });
+        setLikeCounts(prev => ({
+          ...prev,
+          [postId]: (prev[postId] || 0) + (isCurrentlyLiked ? -1 : 1),
+        }));
+        setLikeAnimKeys(prev => ({ ...prev, [postId]: (prev[postId] || 0) + 1 }));
+        if (!isCurrentlyLiked) {
+          const hearts = Array.from({ length: 5 }, (_, i) => ({
+            id: Date.now() + i,
+            x: Math.random() * 30 - 15,
+            delay: i * 70,
+            size: 10 + Math.random() * 6,
+          }));
+          setFloatingHeartsMap(prev => ({ ...prev, [postId]: hearts }));
+          setTimeout(() => {
+            setFloatingHeartsMap(prev => ({ ...prev, [postId]: [] }));
+          }, 900);
+        }
+      };
+
+      const toggleComments = (postId) => {
+        setExpandedComments(prev => {
+          const next = new Set(prev);
+          if (next.has(postId)) next.delete(postId); else next.add(postId);
+          return next;
+        });
+      };
+
+      const handleCommentInputChange = (postId, value) => {
+        setCommentInputs(prev => ({ ...prev, [postId]: value }));
+      };
+
+      const handleSubmitComment = (postId) => {
+        const text = commentInputs[postId]?.trim();
+        if (!text) return;
+        const newComment = {
+          id: `c_new_${Date.now()}`,
+          userId: "u_me",
+          userAvatar: getAvatarUrl("u_me"),
+          userNickname: "我",
+          content: text,
+          createdAt: new Date(),
+        };
+        setPostComments(prev => ({
+          ...prev,
+          [postId]: [...(prev[postId] || []), newComment],
+        }));
+        setCommentInputs(prev => ({ ...prev, [postId]: "" }));
+      };
+
+      return (
+        <div className="relative w-full min-h-screen bg-[#1E1B38] text-white">
+          {/* 导航栏 */}
+          <header className="relative z-20 flex items-center px-4 pt-12 pb-4 animate-fade-in-down">
+            <button onClick={handleBack} className="w-10 h-10 flex items-center justify-center rounded-full bg-white/5 backdrop-blur-sm hover:bg-white/10 transition-all active:scale-95">
+              <ChevronLeftIcon size={24} className="text-white" />
+            </button>
+            <h1 className="ml-4 text-lg font-bold text-white">迹遇</h1>
+          </header>
+
+          {/* 位置和时间信息 */}
+          <div className="px-4 mb-4 animate-fade-in-up delay-100">
+            {/* 位置卡片 */}
+            <button onClick={handleChangeLocation} className="w-full flex items-center gap-2 p-4 rounded-2xl bg-white/5 border border-white/10 mb-3 hover:bg-white/10 transition-colors">
+              <MapPinIcon size={18} className="text-[#FF6B9D]" />
+              <span className="text-white/90">此刻在 {currentPOI}</span>
+            </button>
+
+            {/* 时间选择器 */}
+            <div className="flex gap-2">
+              {TIME_RANGES.map((range) => (
+                <button key={range.type} onClick={() => handleTimeRangeChange(range.type)} className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all duration-200 ${
+                  selectedTimeRange === range.type ? "bg-[#FF6B9D] text-white shadow-lg shadow-[#FF6B9D]/30" : "bg-white/10 text-white/60 hover:bg-white/15"
+                }`}>
+                  {range.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* 动态列表 */}
+          <div className="px-4 pb-8">
+            {isLoading ? (
+              <div className="space-y-4 animate-fade-in">
+                {[...Array(3)].map((_, i) => (
+                  <div key={i} className="p-4 rounded-2xl bg-white/5 animate-pulse">
+                    <div className="flex items-center gap-3 mb-3">
+                      <div className="w-10 h-10 rounded-full bg-white/10" />
+                      <div className="flex-1">
+                        <div className="w-20 h-4 bg-white/10 rounded mb-1" />
+                        <div className="w-16 h-3 bg-white/5 rounded" />
+                      </div>
+                    </div>
+                    <div className="w-full h-20 bg-white/10 rounded-lg" />
+                  </div>
+                ))}
+              </div>
+            ) : filteredFeed.length > 0 ? (
+              <div className="space-y-3 animate-fade-in">
+                {filteredFeed.map((item, index) => (
+                  <div key={item.id} className="p-4 rounded-2xl bg-white/5 border border-white/10 animate-fade-in-up" style={{animationDelay: `${index * 0.1}s`, opacity: 0}}>
+                    {/* 用户信息 */}
+                    <div className="flex items-center gap-3 mb-3">
+                      <button onClick={() => handleViewProfile(item.userId)} className="relative">
+                        <img src={item.userAvatar} alt={item.userNickname} className="w-10 h-10 rounded-full object-cover border border-white/10" />
+                      </button>
+                      <div className="flex-1">
+                        <div className="text-white font-medium text-[15px]">{item.userNickname}</div>
+                        <div className="text-white/40 text-[13px]">{formatTimeAgo(item.createdAt, selectedTimeRange)}</div>
+                      </div>
+                    </div>
+
+                    {/* 文字内容 */}
+                    {item.content && (
+                      <p className="text-white/90 text-[15px] leading-relaxed mb-3">{item.content}</p>
+                    )}
+
+                    {/* 图片内容 */}
+                    {item.images && item.images.length > 0 && (
+                      <div className={`grid gap-1 ${getImageGridClass(item.images.length)} mb-3`}>
+                        {item.images.map((image, imgIndex) => (
+                          <button key={imgIndex} onClick={() => handleImageClick(item.images, imgIndex)} className={`relative overflow-hidden rounded-lg ${getImageAspectClass(item.images.length, imgIndex)} hover:opacity-80 transition-opacity`}>
+                            <img src={image} alt={`图片 ${imgIndex + 1}`} className="w-full h-full object-cover" />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* 传纸条按钮 */}
+                    <div className="flex items-center gap-3 mt-3 pt-3 border-t border-white/8">
+                      <button
+                        onClick={() => handleLike(item.id)}
+                        className={`relative flex items-center justify-center gap-1.5 px-4 py-2 rounded-full text-sm font-medium transition-all duration-300 ${
+                          likedPosts.has(item.id)
+                            ? 'bg-[#FF6B9D] text-white shadow-md'
+                            : 'bg-white/5 text-white/70 hover:bg-white/10 active:scale-95'
+                        }`}
+                        style={{ animation: likeAnimKeys[item.id] > 0 ? 'likeBtnPop 0.3s ease-out' : 'none' }}
+                      >
+                        <HeartIcon
+                          size={16}
+                          fill={likedPosts.has(item.id)}
+                          className={`${likedPosts.has(item.id) ? 'text-white animate-heart-beat' : ''}`}
+                        />
+                        <span>{likeCounts[item.id] || item.likes}</span>
+                        {(floatingHeartsMap[item.id] || []).map(heart => (
+                          <span
+                            key={heart.id}
+                            className="absolute pointer-events-none text-[#FF6B9D] animate-heart-float"
+                            style={{
+                              left: `calc(50% + ${heart.x}px)`,
+                              top: '-4px',
+                              fontSize: `${heart.size}px`,
+                              animationDelay: `${heart.delay}ms`,
+                            }}
+                          >
+                            ♥
+                          </span>
+                        ))}
+                      </button>
+
+                      <button
+                        onClick={() => toggleComments(item.id)}
+                        className={`flex items-center justify-center gap-1.5 px-4 py-2 rounded-full text-sm font-medium transition-all duration-200 ${
+                          expandedComments.has(item.id)
+                            ? 'bg-[#B39EEB]/20 text-[#B39EEB]'
+                            : 'bg-white/5 text-white/70 hover:bg-white/10'
+                        }`}
+                      >
+                        <MessageCircleIcon size={15} />
+                        <span>{(postComments[item.id] || []).length}</span>
+                        <span className="text-xs">{expandedComments.has(item.id) ? '收起' : '评论'}</span>
+                      </button>
+
+                      <div className="flex-1" />
+
+                      <button onClick={() => handleSendNote(item)} disabled={sentNotes.has(item.id)} className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-medium transition-all duration-200 ${
+                        sentNotes.has(item.id) ? "bg-white/5 text-white/40 cursor-not-allowed" : "border border-[#FF6B9D] text-[#FF6B9D] hover:bg-[#FF6B9D]/10 active:scale-95"
+                      }`}>
+                        <MailIcon size={14} />
+                        <span className="hidden sm:inline">{sentNotes.has(item.id) ? "已发送" : "纸条"}</span>
+                      </button>
+                    </div>
+
+                    {/* 评论区域 */}
+                    {expandedComments.has(item.id) && (
+                      <div className="mt-2 animate-comment-slide">
+                        {/* 评论列表 */}
+                        {(postComments[item.id] || []).length > 0 && (
+                          <div className="space-y-2.5 mb-3 max-h-[200px] overflow-y-auto pr-1">
+                            {(postComments[item.id] || []).map(comment => (
+                              <div key={comment.id} className="flex gap-2.5">
+                                <img src={comment.userAvatar} alt="" className="w-7 h-7 rounded-full object-cover flex-shrink-0 border border-white/10" />
+                                <div className="flex-1 min-w-0 bg-white/5 rounded-xl px-3 py-2">
+                                  <div className="flex items-center gap-2 mb-0.5">
+                                    <span className="text-xs font-semibold text-white/90">{comment.userNickname}</span>
+                                    <span className="text-[10px] text-white/30">{formatTimeAgo(comment.createdAt, selectedTimeRange)}</span>
+                                  </div>
+                                  <p className="text-[13px] text-white/80 leading-snug">{comment.content}</p>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        {/* 评论输入框 */}
+                        <div className="flex items-center gap-2">
+                          <img src={getAvatarUrl("u_me")} alt="" className="w-7 h-7 rounded-full object-cover flex-shrink-0 border border-white/10" />
+                          <div className="flex-1 flex items-center gap-1.5 bg-white/5 rounded-full px-3 py-1.5 border border-white/10 focus-within:border-[#B39EEB]/40 transition-colors">
+                            <input
+                              type="text"
+                              value={commentInputs[item.id] || ""}
+                              onChange={e => handleCommentInputChange(item.id, e.target.value)}
+                              onKeyDown={e => { if (e.key === 'Enter') handleSubmitComment(item.id); }}
+                              placeholder="说点什么..."
+                              className="flex-1 bg-transparent text-[13px] text-white placeholder:text-white/30 outline-none"
+                              maxLength={100}
+                            />
+                            <button
+                              onClick={() => handleSubmitComment(item.id)}
+                              disabled={!commentInputs[item.id]?.trim()}
+                              className="flex-shrink-0 w-7 h-7 rounded-full flex items-center justify-center transition-all disabled:opacity-30 disabled:cursor-not-allowed active:scale-90"
+                              style={commentInputs[item.id]?.trim() ? { background: 'linear-gradient(135deg, #B39EEB, #F1A7C5)' } : {}}
+                            >
+                              <SendIcon size={13} className={!commentInputs[item.id]?.trim() ? 'text-white/30' : 'text-white'} />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center py-20 animate-scale-in">
+                <div className="w-24 h-24 rounded-full bg-white/5 flex items-center justify-center mb-4">
+                  <MailIcon size={40} className="text-white/30" />
+                </div>
+                <p className="text-white/60 text-base">暂无其他人的动态，快去打卡吧~</p>
+              </div>
+            )}
+          </div>
+
+          {/* 图片预览弹窗 */}
+          {previewImage && (
+            <div className="fixed inset-0 z-50 bg-black flex items-center justify-center animate-fade-in" onClick={handleClosePreview}>
+              <button className="absolute top-12 left-4 w-10 h-10 flex items-center justify-center rounded-full bg-white/10 text-white z-10 hover:bg-white/20 transition-colors" onClick={handleClosePreview}>
+                <XIcon size={24} />
+              </button>
+
+              <div className="absolute top-12 right-4 text-white/80 text-sm">
+                {previewIndex + 1} / {previewImages.length}
+              </div>
+
+              <img key={previewImage} src={previewImage} alt="预览" className="max-w-full max-h-full object-contain animate-scale-in" onClick={(e) => e.stopPropagation()} />
+
+              {previewImages.length > 1 && (
+                <>
+                  {previewIndex > 0 && (
+                    <button className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors" onClick={(e) => { e.stopPropagation(); handlePrevImage(); }}>
+                      <ChevronLeftIcon size={24} />
+                    </button>
+                  )}
+                  {previewIndex < previewImages.length - 1 && (
+                    <button className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors" onClick={(e) => { e.stopPropagation(); handleNextImage(); }}>
+                      <ChevronLeftIcon size={24} className="rotate-180" />
+                    </button>
+                  )}
+                </>
+              )}
+
+              {previewImages.length > 1 && (
+                <div className="absolute bottom-8 left-1/2 -translate-x-1/2 flex gap-2">
+                  {previewImages.map((_, index) => (
+                    <button key={index} onClick={(e) => { e.stopPropagation(); setPreviewIndex(index); setPreviewImage(previewImages[index]); }} className={`w-2 h-2 rounded-full transition-all duration-200 ${
+                      index === previewIndex ? "bg-white w-4" : "bg-white/40 hover:bg-white/60"
+                    }`} />
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 传纸条成功提示 */}
+          {noteSuccessTip && (
+            <div className="note-success-tip">
+              <p>📬 传纸条已发送</p>
+              <a href="message-center-preview.html">前往消息中心查看对话 →</a>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<EncounterFeedPage />);
+  </script>
+</body>
+</html>

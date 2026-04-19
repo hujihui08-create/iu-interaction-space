@@ -1,0 +1,1195 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>社友圈 - 动态详情页预览</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://cdn.jsdelivr.net/npm/react@18/umd/react.development.js"></script>
+  <script crossorigin src="https://cdn.jsdelivr.net/npm/react-dom@18/umd/react-dom.development.js"></script>
+  <script crossorigin src="https://cdn.jsdelivr.net/npm/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/framer-motion@10.16.4/dist/framer-motion.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'bg-primary': '#1E1B38',
+            'purple-start': '#B39EEB',
+            'pink-end': '#F1A7C5',
+            'danger': '#FF3B30',
+            'link-blue': '#8BB5FF',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #1E1B38;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    #root { width: 100%; height: 100%; }
+
+    .custom-scrollbar::-webkit-scrollbar { width: 3px; }
+    .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 10px; }
+
+    .line-clamp-6 {
+      display: -webkit-box;
+      -webkit-line-clamp: 6;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .line-clamp-3 {
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .safe-area-bottom {
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    .topic-link, .mention-link {
+      color: #8BB5FF;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .topic-link:hover, .mention-link:hover {
+      text-decoration: underline;
+    }
+
+    /* 触觉反馈模拟 */
+    @keyframes hapticPulse {
+      0% { transform: scale(1); }
+      50% { transform: scale(0.97); }
+      100% { transform: scale(1); }
+    }
+    .haptic-pulse { animation: hapticPulse 80ms ease-out; }
+  </style>
+</head>
+<body class="bg-[#1E1B38]">
+  <!-- 纯 HTML：不依赖 React/CDN，始终可点到传纸条列表（预览兜底） -->
+  <a
+    href="note-paper-preview.html?from=social-circle"
+    id="preview-fallback-note-link"
+    style="position:fixed;top:10px;right:10px;z-index:2147483647;padding:8px 12px;border-radius:999px;background:rgba(42,37,69,0.95);border:1px solid rgba(179,158,235,0.45);color:#B39EEB;font-size:12px;font-weight:600;text-decoration:none;box-shadow:0 2px 12px rgba(0,0,0,0.35);font-family:system-ui,sans-serif"
+  >传纸条消息 →</a>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useCallback, useRef, useEffect, useMemo } = React;
+    
+    // 安全获取 framer-motion
+    let motion;
+    let AnimatePresence;
+    try {
+      const MotionLib = window["framerMotion"] || window["Motion"] || window["FramerMotion"] || {};
+      motion = MotionLib.motion || MotionLib;
+      // 如果 motion 不是函数/对象，使用 React.Fragment 作为降级
+      if (typeof motion !== 'function' && typeof motion !== 'object') {
+        motion = React.Fragment;
+      }
+      AnimatePresence = MotionLib.AnimatePresence || (({ children }) => children);
+    } catch (e) {
+      console.warn('framer-motion 加载失败，使用降级方案:', e);
+      motion = React.Fragment;
+      AnimatePresence = ({ children }) => children;
+    }
+
+    // ================================================================
+    // ============ 模拟数据（一条完整的丰富动态） ============
+    // ================================================================
+
+    const POST_DATA = {
+      id: 'post-009',
+      authorId: 'user-009',
+      authorName: '唐糖',
+      authorAvatar: `./assets/local-images/pravatar-${hashCode('user-009') % 70 + 1}.jpg`,
+      authorTags: ['旅行达人', '摄影爱好者'],
+      content: `上周末和朋友们去了华山看日出！凌晨四点开始爬，虽然腿都要断了，但看到日出的那一刻一切都值了。附上沿途风景照~这次旅行真的太难忘啦，推荐大家有机会一定要去体验一下，那种站在山顶看着太阳从云海中升起的感觉，真的是无法用言语形容的震撼。
+
+华山作为五岳之一，其险峻程度名不虚传。我们走的西峰索道线路，缆车本身就已经是一种震撼体验。到达山顶时气温很低，但看到第一缕阳光穿透云层的那一刻，所有的疲惫都烟消云散了。强烈推荐大家在秋季前往，那时的红叶配上云海日出，绝对是人生必看的美景！
+
+特别感谢 @陈思远 一路帮忙背包，还有 @赵星辰 提供的摄影装备，拍出来的照片真的太棒了！推荐大家都来 #华山日出 #旅行日记 #户外探险`,
+      images: [
+        './assets/local-images/cover-default.jpg',
+        './assets/local-images/cover-default.jpg',
+        './assets/local-images/img_1dd666654c1ab59a748f.jpg',
+        './assets/local-images/cover-default.jpg',
+        './assets/local-images/img_12c197400ebad5bab7d4.jpg'
+      ],
+      video: {
+        coverUrl: './assets/local-images/img_3e0b41fef7e94e98f813.jpg',
+        duration: 127,
+        url: ''
+      },
+      location: '渭南·华山风景区',
+      visibility: 'public',
+      likeCount: 891,
+      commentCount: 76,
+      shareCount: 34,
+      createdAt: new Date(Date.now() - 480 * 60 * 1000),
+      editedAt: new Date(Date.now() - 120 * 60 * 1000), // 已编辑
+      topics: [
+        { id: 'topic-001', name: '华山日出' },
+        { id: 'topic-002', name: '旅行日记' },
+        { id: 'topic-003', name: '户外探险' }
+      ],
+      mentions: [
+        { id: 'user-002', name: '陈思远' },
+        { id: 'user-014', name: '赵星辰' }
+      ],
+      isLiked: false
+    };
+
+    const COMMENTS_DATA = [
+      {
+        id: 'c1', postId: 'post-009', authorId: 'user-002', authorName: '陈思远',
+        authorAvatar: getAvatarUrl('user-002'),
+        content: '华山的日出真的绝了！去年去过一次，至今难忘。下次再组队去的话一定要叫上我~',
+        likeCount: 32, isLiked: false, createdAt: new Date(Date.now() - 460 * 60 * 1000),
+        replies: [
+          {
+            id: 'c1r1', postId: 'post-009', authorId: 'user-009', authorName: '唐糖',
+            authorAvatar: getAvatarUrl('user-009'),
+            content: '对吧！虽然爬山很累但完全值得，你走的哪条线？',
+            parentId: 'c1', replyToUserName: '陈思远',
+            likeCount: 10, isLiked: false, createdAt: new Date(Date.now() - 455 * 60 * 1000), replies: []
+          },
+          {
+            id: 'c1r2', postId: 'post-009', authorId: 'user-002', authorName: '陈思远',
+            authorAvatar: getAvatarUrl('user-002'),
+            content: '西峰索道上来的，下次想试试徒步全程，据说更刺激！',
+            parentId: 'c1', replyToUserName: '唐糖',
+            likeCount: 7, isLiked: false, createdAt: new Date(Date.now() - 450 * 60 * 1000), replies: []
+          }
+        ]
+      },
+      {
+        id: 'c2', postId: 'post-009', authorId: 'user-014', authorName: '赵星辰',
+        authorAvatar: getAvatarUrl('user-014'),
+        content: '第三张照片那个云海也太壮观了！是用什么设备拍的？我也想入手一台',
+        likeCount: 18, isLiked: false, createdAt: new Date(Date.now() - 440 * 60 * 1000), replies: []
+      },
+      {
+        id: 'c3', postId: 'post-009', authorId: 'user-005', authorName: '许安然',
+        authorAvatar: getAvatarUrl('user-005'),
+        content: '组队吗？下个月想去一趟泰山看日出，正好看到你的动态被种草了！',
+        likeCount: 22, isLiked: false, createdAt: new Date(Date.now() - 420 * 60 * 1000),
+        replies: [
+          {
+            id: 'c3r1', postId: 'post-009', authorId: 'user-009', authorName: '唐糖',
+            authorAvatar: getAvatarUrl('user-009'),
+            content: '好啊好啊！正好也想再去一座山，泰山日出也是人生必看系列！',
+            parentId: 'c3', replyToUserName: '许安然',
+            likeCount: 9, isLiked: false, createdAt: new Date(Date.now() - 415 * 60 * 1000), replies: []
+          },
+          {
+            id: 'c3r2', postId: 'post-009', authorId: 'user-005', authorName: '许安然',
+            authorAvatar: getAvatarUrl('user-005'),
+            content: '太好了！那我先做攻略，到时候拉个群聊~',
+            parentId: 'c3', replyToUserName: '唐糖',
+            likeCount: 5, isLiked: false, createdAt: new Date(Date.now() - 410 * 60 * 1000), replies: []
+          }
+        ]
+      }
+    ];
+
+    // 当前登录用户ID（用于判断是否为自己的动态）
+    const CURRENT_USER_ID = 'user-001';
+
+    // ================================================================
+    // ============ 工具函数 ============
+    // ================================================================
+
+    function hashCode(str) {
+      let hash = 0;
+      for (let i = 0; i < str.length; i++) {
+        const char = str.charCodeAt(i);
+        hash = ((hash << 5) - hash) + char;
+        hash |= 0;
+      }
+      return Math.abs(hash);
+    }
+
+    function getAvatarUrl(userId) {
+      const imgId = hashCode(userId) % 70 + 1;
+      return `./assets/local-images/pravatar-${imgId}.jpg`;
+    }
+
+    function formatRelativeTime(date) {
+      const now = new Date();
+      const diff = now.getTime() - date.getTime();
+      const minutes = Math.floor(diff / 60000);
+      if (minutes < 1) return '刚刚';
+      if (minutes < 60) return minutes + '分钟前';
+      const hours = Math.floor(minutes / 60);
+      if (hours < 24) return hours + '小时前';
+      const days = Math.floor(hours / 24);
+      if (days === 1) return '昨天';
+      if (days <= 7) return days + '天前';
+      if (days <= 365) return (date.getMonth()+1) + '-' + date.getDate();
+      return date.getFullYear() + '-' + (date.getMonth()+1) + '-' + date.getDate();
+    }
+
+    function formatVideoDuration(seconds) {
+      const m = Math.floor(seconds / 60);
+      const s = seconds % 60;
+      return m + ':' + (s < 10 ? '0' : '') + s;
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    function needsExpand(content) {
+      return Math.ceil(content.length / 18) > 6;
+    }
+
+    // 判断是否在24小时内（用于编辑按钮显示）
+    function isWithin24Hours(date) {
+      const diff = Date.now() - date.getTime();
+      return diff <= 24 * 60 * 60 * 1000;
+    }
+
+    // 渲染内容中的话题和@提及为可点击链接
+    function renderContentWithLinks(content, onTopicClick, onMentionClick) {
+      let result = escapeHtml(content);
+
+      // 处理话题 #话题名#
+      if (POST_DATA.topics && POST_DATA.topics.length > 0) {
+        POST_DATA.topics.forEach((topic) => {
+          const regex = new RegExp('#' + topic.name + '#', 'g');
+          result = result.replace(regex,
+            `<span class="topic-link" data-topic-id="${topic.id}">#${topic.name}#</span>`
+          );
+        });
+      }
+
+      // 处理 @用户名
+      if (POST_DATA.mentions && POST_DATA.mentions.length > 0) {
+        POST_DATA.mentions.forEach((m) => {
+          const regex = new RegExp('@' + m.name, 'g');
+          result = result.replace(regex,
+            `<span class="mention-link" data-user-id="${m.id}">@${m.name}</span>`
+          );
+        });
+      }
+
+      return result;
+    }
+
+    // ================================================================
+    // ============ 子组件：顶部导航栏 (功能1) ============
+    // ================================================================
+
+    function TopNavBar({ onBack, onToggleMoreMenu }) {
+      return (
+        <header className="sticky top-0 z-30 bg-[#1E1B38]/95 backdrop-blur-md flex items-center justify-between px-4 h-12 shrink-0">
+          {/* 返回按钮 */}
+          <button
+            onClick={onBack}
+            className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-white/5 active:bg-white/10 transition-colors"
+          >
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="m15 18-6-6 6-6"/>
+            </svg>
+          </button>
+
+          {/* 标题 */}
+          <h1 className="text-base font-semibold text-white absolute left-1/2 -translate-x-1/2">动态详情</h1>
+
+          {/* 更多操作按钮 */}
+          <button
+            onClick={onToggleMoreMenu}
+            className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-white/5 active:bg-white/10 transition-colors relative"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.8)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="12" r="1"/>
+              <circle cx="12" cy="5" r="1"/>
+              <circle cx="12" cy="19" r="1"/>
+            </svg>
+          </button>
+        </header>
+      );
+    }
+
+    // ================================================================
+    // ============ 子组件：用户信息区 (功能2) ============
+    // ================================================================
+
+    function UserInfoArea({ post }) {
+      // 使用原生 <a href>：即使 React 合成事件异常，浏览器仍会执行默认跳转（与同目录 HTML 预览兼容）
+      const handleAvatarClick = (e) => {
+        e.stopPropagation();
+        window.location.href = `other-user-profile-preview.html?userId=${post.authorId}`;
+      };
+
+      return (
+        <div className="flex items-center gap-3 px-4 py-3">
+          {/* 头像 - 渐变描边 from-[#B39EEB] to-[#F1A7C5] */}
+          <div className="p-[2px] rounded-full bg-gradient-to-r from-[#B39EEB] to-[#F1A7C5]">
+            <img
+              src={post.authorAvatar}
+              alt={post.authorName}
+              className="w-11 h-11 rounded-full object-cover border-2 border-[#1E1B38] cursor-pointer"
+              onClick={handleAvatarClick}
+            />
+          </div>
+
+          {/* 用户信息 */}
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 mb-0.5">
+              {/* 昵称粗体 */}
+              <span className="font-semibold text-white text-base truncate">{post.authorName}</span>
+              {/* 用户标签胶囊 */}
+              {post.authorTags && post.authorTags.map((tag, idx) => (
+                <span key={idx} className="bg-white/[0.08] px-2 py-0.5 rounded-full text-xs text-white/50 shrink-0 border border-white/[0.06]">
+                  {tag}
+                </span>
+              ))}
+            </div>
+            {/* 相对时间 */}
+            <span className="text-xs text-white/40">{formatRelativeTime(post.createdAt)}</span>
+          </div>
+
+          {/* 右侧传纸条：原生链接 → note-paper-preview.html */}
+          <a
+            href="note-paper-preview.html?from=social-circle"
+            onClick={() => console.log('[传纸条给]', post.authorId, post.authorName)}
+            className="no-underline rounded-full px-3 py-1.5 text-xs border border-[#B39EEB]/50 text-[#B39EEB] hover:bg-[#B39EEB]/10 active:bg-[#B39EEB]/20 transition-colors shrink-0"
+          >
+            传纸条
+          </a>
+        </div>
+      );
+    }
+
+    // ================================================================
+    // ============ 子组件：互动数据栏 (功能3) ============
+    // ================================================================
+
+    function InteractionBar({ likeCount, commentCount, shareCount, onShareClick }) {
+      return (
+        <div className="flex items-center justify-center gap-4 py-3 border-b border-[#F0F0F0]/[0.08]">
+          {/* 点赞数 */}
+          <div className="flex items-center gap-1.5">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.5)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
+            </svg>
+            <span className="text-sm text-white/70">{likeCount}</span>
+          </div>
+
+          {/* 竖线分隔 #F0F0F0 */}
+          <span className="text-[#F0F0F0]/30">|</span>
+
+          {/* 评论数 */}
+          <div className="flex items-center gap-1.5">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.5)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>
+            </svg>
+            <span className="text-sm text-white/70">{commentCount}</span>
+          </div>
+
+          {/* 竖线分隔 #F0F0F0 */}
+          <span className="text-[#F0F0F0]/30">|</span>
+
+          {/* 分享数 */}
+          <button onClick={onShareClick} className="flex items-center gap-1.5 cursor-pointer bg-transparent border-none p-0 hover:opacity-80 transition-opacity">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.5)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
+              <line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/>
+            </svg>
+            <span className="text-sm text-white/70">{shareCount}</span>
+          </button>
+        </div>
+      );
+    }
+
+    // ================================================================
+    // ============ 子组件：图片网格 (1-9张布局规则, 圆角8pt) ============
+    // ================================================================
+
+    function ImageGrid({ images }) {
+      const count = images.length;
+
+      if (count === 1) {
+        return (
+          <div className="mt-3">
+            <img src={images[0]} alt="" className="w-full max-h-80 object-cover rounded-lg" style={{ borderRadius: '8px' }} />
+          </div>
+        );
+      }
+
+      if (count === 2) {
+        return (
+          <div className="mt-3 grid grid-cols-2 gap-1.5">
+            {images.map((img, i) => (
+              <img key={i} src={img} alt="" className="w-full aspect-square object-cover" style={{ borderRadius: '8px' }} />
+            ))}
+          </div>
+        );
+      }
+
+      if (count === 3) {
+        return (
+          <div className="mt-3 grid grid-cols-2 gap-1.5">
+            <img src={images[0]} alt="" className="w-full row-span-2 aspect-[3/4] object-cover" style={{ borderRadius: '8px' }} />
+            <img src={images[1]} alt="" className="w-full aspect-square object-cover" style={{ borderRadius: '8px' }} />
+            <img src={images[2]} alt="" className="w-full aspect-square object-cover" style={{ borderRadius: '8px' }} />
+          </div>
+        );
+      }
+
+      if (count === 4) {
+        return (
+          <div className="mt-3 grid grid-cols-2 gap-1.5">
+            {images.map((img, i) => (
+              <img key={i} src={img} alt="" className="w-full aspect-square object-cover" style={{ borderRadius: '8px' }} />
+            ))}
+          </div>
+        );
+      }
+
+      if (count === 5) {
+        return (
+          <div className="mt-3 grid grid-cols-3 gap-1.5">
+            <img src={images[0]} alt="" className="col-span-2 w-full aspect-[2/1] object-cover" style={{ borderRadius: '8px' }} />
+            <img src={images[1]} alt="" className="w-full aspect-square object-cover" style={{ borderRadius: '8px' }} />
+            {images.slice(2).map((img, i) => (
+              <img key={`sub-${i}`} src={img} alt="" className="w-full aspect-square object-cover" style={{ borderRadius: '8px' }} />
+            ))}
+          </div>
+        );
+      }
+
+      // 6~9图: 3列网格
+      return (
+        <div className="mt-3 grid grid-cols-3 gap-1.5">
+          {images.map((img, i) => (
+            <img key={i} src={img} alt="" className="w-full aspect-square object-cover" style={{ borderRadius: '8px' }} />
+          ))}
+        </div>
+      );
+    }
+
+    // ================================================================
+    // ============ 子组件：视频播放器 (封面+播放按钮+时长标签) ============
+    // ================================================================
+
+    function VideoPlayer({ video, onPlay }) {
+      const [isPlaying, setIsPlaying] = useState(false);
+
+      const handlePlay = () => {
+        setIsPlaying(true);
+        onPlay && onPlay();
+      };
+
+      if (isPlaying) {
+        return (
+          <div className="mt-3 w-full max-h-80 rounded-lg overflow-hidden relative bg-black/20 flex items-center justify-center" style={{ borderRadius: '8px', height: '220px' }}>
+            <p className="text-white/50 text-sm">视频播放中...（预览模式）</p>
+          </div>
+        );
+      }
+
+      return (
+        <div className="mt-3 w-full max-h-80 rounded-lg overflow-hidden relative bg-black/20 cursor-pointer" style={{ borderRadius: '8px' }} onClick={handlePlay}>
+          {/* 视频封面 */}
+          <img src={video.coverUrl} alt="视频封面" className="w-full h-full object-cover" style={{ maxHeight: '320px' }} />
+
+          {/* 居中播放按钮 */}
+          <button className="absolute inset-0 flex items-center justify-center bg-transparent border-none cursor-pointer pointer-events-none">
+            <motion.div
+              whileHover={{ scale: 1.1 }}
+              whileTap={{ scale: 0.95 }}
+              className="w-14 h-14 rounded-full bg-black/40 flex items-center justify-center backdrop-blur-sm"
+            >
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="white" stroke="white" strokeWidth="2">
+                <polygon points="5 3 19 12 5 21 5 3"/>
+              </svg>
+            </motion.div>
+          </button>
+
+          {/* 右下角时长标签 */}
+          <span className="absolute bottom-2 right-2 bg-black/60 px-2 py-0.5 rounded text-xs text-white backdrop-blur-sm">
+            {formatVideoDuration(video.duration)}
+          </span>
+        </div>
+      );
+    }
+
+    // ================================================================
+    // ============ 子组件：内容展示区 (功能4) ============
+    // ================================================================
+
+    function ContentArea({ post, onTopicClick, onMentionClick }) {
+      const [expanded, setExpanded] = useState(false);
+      const shouldExpand = needsExpand(post.content);
+      const contentRef = useRef(null);
+
+      const toggleExpand = () => setExpanded(!expanded);
+
+      // 使用 dangerouslySetInnerHTML 渲染带链接的内容
+      const renderedContent = useMemo(() => {
+        return renderContentWithLinks(post.content, onTopicClick, onMentionClick);
+      }, [post.content]);
+
+      // 绑定话题/提及点击事件
+      useEffect(() => {
+        if (contentRef.current) {
+          contentRef.current.querySelectorAll('.topic-link').forEach(el => {
+            el.onclick = (e) => {
+              e.stopPropagation();
+              onTopicClick(el.dataset.topicId);
+            };
+          });
+          contentRef.current.querySelectorAll('.mention-link').forEach(el => {
+            el.onclick = (e) => {
+              e.stopPropagation();
+              onMentionClick(el.dataset.userId);
+            };
+          });
+        }
+      }, [renderedContent, expanded]);
+
+      return (
+        <div className="px-4 py-4">
+          {/* 位置信息（如有） */}
+          {post.location && (
+            <div className="flex items-center gap-1 mb-3 text-xs text-white/40">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
+              </svg>
+              <span>{post.location}</span>
+            </div>
+          )}
+
+          {/* 文字内容区域 */}
+          <div className="relative">
+            <p
+              ref={contentRef}
+              className={`text-sm text-white/85 leading-relaxed whitespace-pre-wrap break-words ${shouldExpand && !expanded ? 'line-clamp-6' : ''}`}
+              dangerouslySetInnerHTML={{ __html: renderedContent }}
+            />
+
+            {/* 展开全文 / 收起 按钮 */}
+            {shouldExpand && (
+              <button
+                onClick={toggleExpand}
+                className="mt-1 text-sm text-[#8BB5FF] font-medium cursor-pointer bg-transparent border-none p-0 hover:text-[#9FC3FF]"
+              >
+                {expanded ? '收起' : '展开全文'}
+              </button>
+            )}
+
+            {/* 已编辑标注（灰色小字） */}
+            {post.editedAt && (
+              <span className="inline-block text-xs text-white/30 ml-2 mt-0.5">已编辑</span>
+            )}
+          </div>
+
+          {/* 图片网格 */}
+          {post.images && post.images.length > 0 && (
+            <ImageGrid images={post.images} />
+          )}
+
+          {/* 视频播放器 */}
+          {post.video && (
+            <VideoPlayer video={post.video} />
+          )}
+        </div>
+      );
+    }
+
+    // ================================================================
+    // ============ 子组件：评论项（支持二级回复） ============
+    // ================================================================
+
+    function CommentItem({ comment, depth, onReply, onLike, onAvatarClick }) {
+      const [liked, setLiked] = useState(comment.isLiked);
+      const [likeCnt, setLikeCnt] = useState(comment.likeCount);
+
+      const handleLike = (e) => {
+        e.stopPropagation();
+        const newLiked = !liked;
+        setLiked(newLiked);
+        setLikeCnt(newLiked ? likeCnt + 1 : likeCnt - 1);
+        onLike && onLike(comment.id, newLiked, newLiked ? likeCnt + 1 : likeCnt - 1);
+      };
+
+      const handleAvatarClickInternal = (e) => {
+        e.stopPropagation();
+        if (onAvatarClick) {
+          onAvatarClick(comment.authorId);
+        }
+      };
+
+      return (
+        <div className={`py-3 border-b border-white/5 last:border-b-0 ${depth > 0 ? 'pl-3 border-l border-white/10' : ''}`}>
+          <div className="flex gap-3">
+            <img
+              src={comment.authorAvatar}
+              alt={comment.authorName}
+              className={`${depth > 0 ? 'w-6 h-6' : 'w-8 h-8'} rounded-full shrink-0 cursor-pointer`}
+              onClick={handleAvatarClickInternal}
+            />
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2 mb-1">
+                <span className="font-medium text-sm text-white">{comment.authorName}</span>
+                {comment.replyToUserName && (
+                  <span className="text-xs text-white/30 ml-1">回复 @{comment.replyToUserName}</span>
+                )}
+              </div>
+              <p className="text-sm text-white/70 leading-relaxed line-clamp-3 mb-1.5">{comment.content}</p>
+              <div className="flex items-center gap-3">
+                <span className="text-xs text-white/40">{formatRelativeTime(comment.createdAt)}</span>
+
+                {/* 点赞按钮 */}
+                <motion.button
+                  onClick={handleLike}
+                  className="flex items-center gap-1 text-xs transition-colors bg-transparent border-none p-0 cursor-pointer"
+                  whileTap={{ scale: 0.85 }}
+                >
+                  <motion.svg
+                    width="12" height="12" viewBox="0 0 24 24"
+                    fill={liked ? '#F1A7C5' : 'none'}
+                    stroke={liked ? '#F1A7C5' : 'rgba(255,255,255,0.4)'}
+                    strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+                    animate={liked ? { scale: [1, 1.3, 1] } : {}}
+                    transition={{ duration: 0.3, ease: 'easeOut' }}
+                  >
+                    <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
+                  </motion.svg>
+                  <span className={liked ? 'text-[#F1A7C5]' : 'text-white/40'}>
+                    {likeCnt > 0 ? likeCnt : ''}
+                  </span>
+                </motion.button>
+
+                {/* 回复按钮 */}
+                <button
+                  onClick={() => onReply(comment.id)}
+                  className="text-xs text-white/40 hover:text-white/60 transition-colors bg-transparent border-none p-0 cursor-pointer"
+                >
+                  回复
+                </button>
+              </div>
+
+              {/* 二级回复列表 */}
+              {comment.replies && comment.replies.length > 0 && (
+                <div className="ml-0 mt-2 space-y-2 pl-3 border-l border-white/10">
+                  {comment.replies.map(reply => (
+                    <CommentItem
+                      key={reply.id}
+                      comment={reply}
+                      depth={depth + 1}
+                      onReply={onReply}
+                      onLike={onLike}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // ================================================================
+    // ============ 子组件：评论区 (功能5) ============
+    // ================================================================
+
+    function CommentSection({ comments, onReply, onCommentLike, onAvatarClick }) {
+      const [sortMode, setSortMode] = useState('time'); // 'time' | 'hot'
+
+      const handleToggleSort = () => {
+        setSortMode(prev => prev === 'time' ? 'hot' : 'time');
+      };
+
+      return (
+        <div className="mt-2">
+          {/* 标题区 + 排序切换 */}
+          <div className="flex items-center justify-between px-4 py-3">
+            <span className="font-semibold text-white">评论 ({comments.length})</span>
+            <button
+              onClick={handleToggleSort}
+              className="text-xs text-white/50 hover:text-white/70 transition-colors cursor-pointer bg-transparent border-none p-0"
+            >
+              {sortMode === 'time' ? '按时间' : '按热度'}
+            </button>
+          </div>
+
+          {/* 评论列表 */}
+          <div className="px-4">
+            {comments.length === 0 ? (
+              <div className="py-8 text-center text-sm text-white/30">暂无评论，快来抢沙发~</div>
+            ) : (
+              comments.map(comment => (
+                <CommentItem
+                  key={comment.id}
+                  comment={comment}
+                  depth={0}
+                  onReply={onReply}
+                  onLike={onCommentLike}
+                  onAvatarClick={onAvatarClick}
+                />
+              ))
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    // ================================================================
+    // ============ 子组件：底部操作栏 (功能6) ============
+    // ================================================================
+
+    function BottomActionBar({ isLiked, likeCount, commentText, onCommentInput, onSendComment, onLike, onCommentKeydown }) {
+      const hasText = commentText.trim().length > 0;
+
+      return (
+        <div className="fixed bottom-0 left-0 right-0 z-40 safe-area-bottom bg-white border-t border-[#F0F0F0]">
+          <div className="h-14 flex items-center gap-3 px-4">
+            {/* 评论输入框 */}
+            <input
+              type="text"
+              value={commentText}
+              onChange={(e) => onCommentInput(e.target.value)}
+              onKeyDown={(e) => onCommentKeydown(e)}
+              placeholder="写评论..."
+              className="flex-1 bg-[#F5F5F5] rounded-full px-4 py-2 text-sm text-gray-800 placeholder:text-gray-400 outline-none focus:ring-1 focus:ring-[#B39EEB]/50 transition-shadow"
+            />
+
+            {/* 点赞爱心按钮 (带弹跳动画) */}
+            <motion.button
+              onClick={onLike}
+              className="w-10 h-10 rounded-full flex items-center justify-center hover:bg-gray-100 active:bg-gray-200 transition-colors bg-transparent border-none p-0 cursor-pointer"
+              whileTap={{ scale: 0.85 }}
+            >
+              <motion.svg
+                width="22" height="22" viewBox="0 0 24 24"
+                fill={isLiked ? '#F1A7C5' : 'none'}
+                stroke={isLiked ? '#F1A7C5' : '#999'}
+                strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+                animate={isLiked ? {
+                  scale: [1, 1.3, 1],
+                } : {}}
+                transition={{
+                  duration: 0.3,
+                  ease: [0.175, 0.885, 0.32, 1.275],
+                  times: [0, 0.4, 1]
+                }}
+              >
+                <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
+              </motion.svg>
+            </motion.button>
+
+            {/* 发送按钮 */}
+            <AnimatePresence>
+              {hasText && (
+                <motion.button
+                  initial={{ opacity: 0, scale: 0.8, width: 0 }}
+                  animate={{ opacity: 1, scale: 1, width: 40 }}
+                  exit={{ opacity: 0, scale: 0.8, width: 0 }}
+                  onClick={onSendComment}
+                  className="w-10 h-10 rounded-full flex items-center justify-center bg-gradient-to-r from-[#B39EEB] to-[#F1A7C5] hover:opacity-90 active:opacity-80 transition-opacity bg-transparent border-none p-0 cursor-pointer overflow-hidden"
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>
+                  </svg>
+                </motion.button>
+              )}
+            </AnimatePresence>
+          </div>
+        </div>
+      );
+    }
+
+    // ================================================================
+    // ============ 子组件：更多操作菜单 (功能7) ============
+    // ================================================================
+
+    function MoreMenu({ isOpen, isOwnPost, postCreatedAt, onClose, onEdit, onDelete, onReport, onBlockUser }) {
+      // 判断是否在24小时内（编辑按钮仅在24h内显示）
+      const canEdit = isOwnPost && isWithin24Hours(postCreatedAt);
+
+      return (
+        <AnimatePresence>
+          {isOpen && (
+            <>
+              {/* 遮罩层 */}
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.15 }}
+                onClick={onClose}
+                className="fixed inset-0 z-40"
+              />
+
+              {/* 菜单面板 */}
+              <motion.div
+                initial={{ opacity: 0, scaleY: 0.95, x: 10 }}
+                animate={{ opacity: 1, scaleY: 1, x: 0 }}
+                exit={{ opacity: 0, scaleY: 0.95, x: 10 }}
+                transition={{ duration: 0.15, ease: 'easeOut' }}
+                style={{ originY: 0, originX: 1 }}
+                className="fixed right-4 top-14 z-50 bg-[#2A2545] rounded-xl overflow-hidden shadow-xl shadow-black/30 w-44"
+              >
+                {isOwnPost ? (
+                  <>
+                    {/* 自己的动态：编辑动态（24h内显示） / 删除动态 */}
+                    {canEdit && (
+                      <button
+                        onClick={() => { onEdit(); onClose(); }}
+                        className="w-full flex items-center gap-3 px-4 py-3 text-sm text-white/90 hover:bg-white/5 transition-colors bg-transparent border-none cursor-pointer text-left"
+                      >
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/>
+                        </svg>
+                        编辑动态
+                      </button>
+                    )}
+                    {/* 分隔线 1px */}
+                    {canEdit && <div className="border-t border-white/5" />}
+                    <button
+                      onClick={() => { onDelete(); onClose(); }}
+                      className="w-full flex items-center gap-3 px-4 py-3 text-sm text-[#FF3B30] hover:bg-white/5 transition-colors bg-transparent border-none cursor-pointer text-left"
+                    >
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FF3B30" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>
+                      </svg>
+                      删除动态
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    {/* 他人的动态：举报 / 屏蔽该用户 */}
+                    <button
+                      onClick={() => { onReport(); onClose(); }}
+                      className="w-full flex items-center gap-3 px-4 py-3 text-sm text-white/90 hover:bg-white/5 transition-colors bg-transparent border-none cursor-pointer text-left"
+                    >
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>
+                      </svg>
+                      举报
+                    </button>
+                    {/* 1px分隔线 */}
+                    <div className="border-t border-white/5" />
+                    <button
+                      onClick={() => { onBlockUser(); onClose(); }}
+                      className="w-full flex items-center gap-3 px-4 py-3 text-sm text-[#FF3B30] hover:bg-white/5 transition-colors bg-transparent border-none cursor-pointer text-left"
+                    >
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FF3B30" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <circle cx="12" cy="12" r="10"/><path d="m4.93 4.93 14.14 14.14"/>
+                      </svg>
+                      屏蔽该用户
+                    </button>
+                  </>
+                )}
+              </motion.div>
+            </>
+          )}
+        </AnimatePresence>
+      );
+    }
+
+    // ================================================================
+    // ============ 子组件：删除二次确认弹窗 (功能8) ============
+    // ================================================================
+
+    function DeleteConfirmModal({ isOpen, onClose, onConfirm }) {
+      return (
+        <AnimatePresence>
+          {isOpen && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.15 }}
+              onClick={onClose}
+              className="fixed inset-0 z-50 flex items-center justify-center"
+            >
+              {/* 遮罩背景 */}
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="absolute inset-0 bg-black/60"
+              />
+
+              {/* 弹窗卡片 */}
+              <motion.div
+                initial={{ scale: 0.9, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.9, opacity: 0 }}
+                transition={{ duration: 0.2, ease: 'easeOut' }}
+                onClick={(e) => e.stopPropagation()}
+                className="bg-[#2A2545] rounded-2xl p-6 mx-6 max-w-sm relative z-10"
+              >
+                <h3 className="text-base font-semibold text-white text-center mb-2">确定删除这条动态？</h3>
+                <p className="text-sm text-white/50 text-center mb-6">删除后无法恢复</p>
+                <div className="flex gap-3">
+                  <button
+                    onClick={onClose}
+                    className="flex-1 py-2.5 rounded-full bg-white/10 text-white/70 text-sm font-medium hover:bg-white/15 transition-colors cursor-pointer border-none"
+                  >
+                    取消
+                  </button>
+                  <button
+                    onClick={onConfirm}
+                    className="flex-1 py-2.5 rounded-full bg-[#FF3B30] text-white text-sm font-medium hover:bg-[#E63428] transition-colors cursor-pointer border-none"
+                  >
+                    确定
+                  </button>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      );
+    }
+
+    // ================================================================
+    // ============ 主应用组件 ============
+    // ================================================================
+
+    function App() {
+      // 状态管理
+      const [isLiked, setIsLiked] = useState(POST_DATA.isLiked);
+      const [likeCount, setLikeCount] = useState(POST_DATA.likeCount);
+      const [showMoreMenu, setShowMoreMenu] = useState(false);
+      const [showDeleteModal, setShowDeleteModal] = useState(false);
+      const [commentText, setCommentText] = useState('');
+      const [comments, setComments] = useState(JSON.parse(JSON.stringify(COMMENTS_DATA)));
+      const scrollRef = useRef(null);
+
+      // 是否为自己的动态
+      const isOwnPost = POST_DATA.authorId === CURRENT_USER_ID;
+
+      // ==================== 事件处理函数 ====================
+
+      const handleBack = useCallback(() => {
+        console.log('[返回]');
+        window.location.href = 'social-circle-main-preview.html';
+      }, []);
+
+      const handleToggleMoreMenu = useCallback(() => {
+        setShowMoreMenu(prev => !prev);
+      }, []);
+
+      const handleCloseMoreMenu = useCallback(() => {
+        setShowMoreMenu(false);
+      }, []);
+
+      // 功能9：点赞交互 (Heart图标scale[1→1.3→1]300ms弹跳 + 颜色变红#F1A7C5 fill + 触觉反馈)
+      const handleLike = useCallback(() => {
+        const newLiked = !isLiked;
+        setIsLiked(newLiked);
+        setLikeCount(prev => newLiked ? prev + 1 : prev - 1);
+        console.log('[点赞状态变更]', newLiked);
+      }, [isLiked]);
+
+      const handleCommentInput = useCallback((value) => {
+        setCommentText(value);
+      }, []);
+
+      const handleCommentKeydown = useCallback((e) => {
+        if (e.key === 'Enter' && commentText.trim()) {
+          handleSendComment();
+        }
+      }, [commentText]);
+
+      const handleSendComment = useCallback(() => {
+        if (!commentText.trim()) return;
+        console.log('[发送评论]', commentText.trim());
+        alert(`发送评论: "${commentText.trim()}"（预览演示）`);
+        setCommentText('');
+      }, [commentText]);
+
+      const handleReply = useCallback((commentId) => {
+        console.log('[回复评论]', commentId);
+        alert('回复评论（预览演示）');
+      }, []);
+
+      const handleCommentLike = useCallback((cid, liked, count) => {
+        console.log('[评论点赞]', cid, liked, count);
+      }, []);
+
+      const handleTopicClick = useCallback((topicId) => {
+        console.log('[点击话题]', topicId);
+        window.location.href = `social-circle-topic-preview.html?topic=${encodeURIComponent(topicId)}`;
+      }, []);
+
+      const handleMentionClick = useCallback((userId) => {
+        console.log('[点击@提及]', userId);
+        window.location.href = `social-circle-user-profile-preview.html?userId=${userId}`;
+      }, []);
+
+      const handleAvatarClick = useCallback((userId) => {
+        console.log('[点击头像]', userId);
+        window.location.href = `other-user-profile-preview.html?userId=${userId}`;
+      }, []);
+
+      const handleEdit = useCallback(() => {
+        console.log('[编辑动态]', POST_DATA.id);
+        window.location.href = `social-circle-edit-preview.html?postId=${POST_DATA.id}`;
+      }, []);
+
+      const handleOpenDeleteModal = useCallback(() => {
+        setShowDeleteModal(true);
+      }, []);
+
+      const handleCloseDeleteModal = useCallback(() => {
+        setShowDeleteModal(false);
+      }, []);
+
+      const handleConfirmDelete = useCallback(() => {
+        console.log('[删除动态]', POST_DATA.id);
+        alert('动态已删除！（预览演示）');
+        setShowDeleteModal(false);
+      }, []);
+
+      const handleReport = useCallback(() => {
+        console.log('[举报动态]', POST_DATA.id);
+        window.location.href = 'social-circle-report-preview.html';
+      }, []);
+
+      const handleBlockUser = useCallback(() => {
+        console.log('[屏蔽用户]', POST_DATA.authorId);
+        window.location.href = 'social-circle-report-preview.html';
+      }, []);
+
+      const handleShareClick = useCallback(() => {
+        console.log('[分享动态]', POST_DATA.id);
+        window.location.href = 'social-circle-share-preview.html';
+      }, []);
+
+      // ==================== 渲染 ====================
+
+      return (
+        <div className="w-full h-full flex flex-col relative overflow-hidden">
+
+          {/* ========== 1. 顶部导航栏 ========== */}
+          <TopNavBar onBack={handleBack} onToggleMoreMenu={handleToggleMoreMenu} />
+
+          {/* ========== 可滚动内容区 ========== */}
+          <div ref={scrollRef} className="flex-1 overflow-y-auto custom-scrollbar pb-20">
+
+            {/* ========== 2. 用户信息区 ========== */}
+            <UserInfoArea post={POST_DATA} />
+
+            {/* ========== 3. 互动数据栏 ========== */}
+            <InteractionBar 
+              likeCount={likeCount} 
+              commentCount={POST_DATA.commentCount} 
+              shareCount={POST_DATA.shareCount}
+              onShareClick={handleShareClick}
+            />
+
+            {/* ========== 4. 内容展示区 ========== */}
+            <ContentArea
+              post={POST_DATA}
+              onTopicClick={handleTopicClick}
+              onMentionClick={handleMentionClick}
+            />
+
+            {/* ========== 5. 评论区 ========== */}
+            <CommentSection
+              comments={comments}
+              onReply={handleReply}
+              onCommentLike={handleCommentLike}
+              onAvatarClick={handleAvatarClick}
+            />
+
+            {/* 底部留白 */}
+            <div className="h-6"></div>
+          </div>
+
+          {/* ========== 6. 底部操作栏 (固定底部白色bg + 顶部分隔线#F0F0F0) ========== */}
+          <BottomActionBar
+            isLiked={isLiked}
+            likeCount={likeCount}
+            commentText={commentText}
+            onCommentInput={handleCommentInput}
+            onSendComment={handleSendComment}
+            onLike={handleLike}
+            onCommentKeydown={handleCommentKeydown}
+          />
+
+          {/* ========== 7. 更多操作菜单 ========== */}
+          <MoreMenu
+            isOpen={showMoreMenu}
+            isOwnPost={isOwnPost}
+            postCreatedAt={POST_DATA.createdAt}
+            onClose={handleCloseMoreMenu}
+            onEdit={handleEdit}
+            onDelete={handleOpenDeleteModal}
+            onReport={handleReport}
+            onBlockUser={handleBlockUser}
+          />
+
+          {/* ========== 8. 删除二次确认弹窗 ========== */}
+          <DeleteConfirmModal
+            isOpen={showDeleteModal}
+            onClose={handleCloseDeleteModal}
+            onConfirm={handleConfirmDelete}
+          />
+
+        </div>
+      );
+    }
+
+    // ================================================================
+    // ============ 启动应用 ============
+    // ================================================================
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+
+    console.log('========================================');
+    console.log('社友圈 - 动态详情页预览');
+    console.log('========================================');
+    console.log('[当前动态作者ID:', POST_DATA.authorId + ', 是否自己的动态:', POST_DATA.authorId === CURRENT_USER_ID + ']');
+    console.log('[提示: 点击右上角 ... 按钮查看更多操作菜单]');
+    console.log('[提示: post-009 的作者是 user-009, 当前模拟用户为 user-001, 所以显示的是"他人动态"菜单]');
+    console.log('[提示: 动态包含图片x5 + 视频 + 话题x3 + @提及x2 + 已编辑标记]');
+  </script>
+  <script>
+    window.addEventListener('load', function () {
+      var el = document.getElementById('root');
+      if (!el) return;
+      function showNoteFallback(msg) {
+        el.innerHTML =
+          '<div style="min-height:100vh;background:#1E1B38;color:#fff;padding:24px;font-family:system-ui,sans-serif;box-sizing:border-box">' +
+          '<p style="margin:0 0 12px;font-size:15px">' + msg + '</p>' +
+          '<p style="margin:0 0 20px;font-size:13px;opacity:0.75">仍可进入传纸条消息列表：</p>' +
+          '<a href="note-paper-preview.html?from=social-circle" style="display:inline-block;padding:12px 20px;border-radius:12px;background:linear-gradient(to right,#B39EEB,#F1A7C5);color:#fff;font-weight:600;text-decoration:none">打开 传纸条消息</a>' +
+          '</div>';
+      }
+      if (typeof React === 'undefined' || typeof ReactDOM === 'undefined') {
+        showNoteFallback('无法加载 React 脚本（请检查网络：cdn.jsdelivr.net、cdn.tailwindcss.com）。');
+        return;
+      }
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () {
+          var inner = (el.innerHTML || '').trim();
+          if (inner.length > 120) return;
+          showNoteFallback('页面未渲染（Babel/脚本可能被拦截或报错，请打开控制台查看）。');
+        });
+      });
+    });
+  </script>
+</body>
+</html>

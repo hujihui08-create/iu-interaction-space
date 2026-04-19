@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>商家后台 - SoulStar</title>
+<style>
+:root {
+  --purple: #B39EEB; --pink: #F1A7C5; --gradient: linear-gradient(135deg, var(--purple), var(--pink));
+  --bg: #1E1B38; --card-bg: rgba(255,255,255,0.05); --border: rgba(255,255,255,0.1);
+  --text: #fff; --text-secondary: rgba(255,255,255,0.6); --text-hint: rgba(255,255,255,0.4);
+  --green: #22D59C; --orange: #FF9500; --radius: 16px;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+.header { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 100; background: rgba(30,27,56,0.95); backdrop-filter: blur(20px); }
+.header-title { font-size: 18px; font-weight: 700; }
+.header-shop { font-size: 12px; color: var(--text-hint); }
+
+.tabs { display: flex; border-bottom: 1px solid var(--border); }
+.tab { flex: 1; padding: 14px; text-align: center; font-size: 14px; font-weight: 600; border: none; cursor: pointer; background: transparent; color: var(--text-hint); }
+.tab.active { color: var(--purple); border-bottom: 2px solid var(--purple); }
+
+.nav-links { padding: 12px 16px; display: flex; gap: 8px; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
+.nav-link { padding: 6px 12px; border-radius: 12px; background: rgba(255,255,255,0.05); border: 1px solid var(--border); font-size: 12px; color: var(--text-hint); text-decoration: none; }
+
+.content { padding: 16px; }
+
+.stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+.stat-card { padding: 16px; border-radius: var(--radius); background: var(--card-bg); border: 1px solid var(--border); }
+.stat-label { font-size: 12px; color: var(--text-hint); }
+.stat-value { font-size: 20px; font-weight: 700; margin-top: 4px; }
+.stat-change { font-size: 11px; margin-top: 2px; }
+.stat-change.up { color: var(--green); }
+.stat-change.down { color: var(--red); }
+
+.product-card { padding: 16px; border-radius: var(--radius); background: var(--card-bg); border: 1px solid var(--border); margin-bottom: 10px; display: flex; align-items: center; gap: 12px; }
+.product-icon { width: 48px; height: 48px; border-radius: 12px; background: rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center; font-size: 24px; }
+.product-info { flex: 1; }
+.product-name { font-size: 14px; font-weight: 600; }
+.product-meta { font-size: 12px; color: var(--text-hint); margin-top: 2px; }
+.product-price { font-size: 14px; color: var(--pink); font-weight: 600; }
+.product-status { padding: 3px 10px; border-radius: 10px; font-size: 11px; font-weight: 600; }
+.product-status.active { background: rgba(34,213,156,0.15); color: var(--green); }
+
+.order-card { padding: 16px; border-radius: var(--radius); background: var(--card-bg); border: 1px solid var(--border); margin-bottom: 10px; }
+.order-header { display: flex; justify-content: space-between; margin-bottom: 8px; }
+.order-id { font-size: 13px; font-weight: 600; }
+.order-time { font-size: 11px; color: var(--text-hint); }
+.order-buyer { font-size: 13px; color: var(--text-secondary); margin-bottom: 8px; }
+.order-footer { display: flex; justify-content: space-between; align-items: center; }
+.order-amount { font-size: 16px; font-weight: 700; color: var(--pink); }
+.order-actions { display: flex; gap: 6px; }
+.order-btn { padding: 6px 12px; border-radius: 12px; border: none; font-size: 12px; font-weight: 600; cursor: pointer; }
+.order-btn.ship { background: rgba(179,158,235,0.15); color: var(--purple); }
+.order-btn.refund { background: rgba(255,149,0,0.15); color: var(--orange); }
+
+.balance-card { padding: 24px; border-radius: var(--radius); background: linear-gradient(135deg, rgba(179,158,235,0.15), rgba(241,167,197,0.15)); border: 1px solid rgba(179,158,235,0.2); text-align: center; margin-bottom: 16px; }
+.balance-label { font-size: 13px; color: var(--text-hint); margin-bottom: 4px; }
+.balance-amount { font-size: 28px; font-weight: 700; }
+.balance-note { font-size: 11px; color: var(--text-hint); margin-top: 4px; }
+.btn-withdraw { margin-top: 16px; padding: 10px 24px; border-radius: 24px; border: none; background: var(--gradient); color: white; font-weight: 600; cursor: pointer; }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="header-title">商家后台</div>
+  <div class="header-shop">我的花店</div>
+</header>
+
+<div class="tabs" id="tabBar"></div>
+
+<div class="nav-links">
+  <a href="virtual-gift-panel.html" class="nav-link">🎀 虚拟礼物</a>
+  <a href="real-gift-list.html" class="nav-link">🛍️ 现实礼物</a>
+  <a href="gift-record.html" class="nav-link">📋 礼物记录</a>
+  <a href="merchant-register.html" class="nav-link">📝 商家入驻</a>
+  <a href="merchant-audit.html" class="nav-link">⏳ 审核状态</a>
+  <a href="merchant-backend.html" class="nav-link">🖥️ 商家后台</a>
+  <a href="index.html" class="nav-link">🏠 首页</a>
+</div>
+
+<div class="content" id="content"></div>
+
+<script>
+const tabs = [{ id: 'products', label: '商品管理' }, { id: 'orders', label: '订单管理' }, { id: 'stats', label: '数据统计' }, { id: 'settlement', label: '结算中心' }];
+let activeTab = 'products';
+
+const products = [
+  { icon: '🌹', name: '红玫瑰花束', price: 99, stock: 50, sold: 128, status: 'active' },
+  { icon: '💄', name: '口红礼盒套装', price: 199, stock: 30, sold: 86, status: 'active' },
+  { icon: '🍫', name: '精品巧克力', price: 68, stock: 0, sold: 256, status: 'sold-out' },
+];
+
+const orders = [
+  { id: 'GF20260415001', buyer: '张**', product: '红玫瑰花束', amount: 159, status: 'pending', time: '2026-04-15 15:30' },
+  { id: 'GF20260415002', buyer: '李**', product: '口红礼盒套装', amount: 199, status: 'shipped', time: '2026-04-15 12:00' },
+  { id: 'GF20260414003', buyer: '王**', product: '精品巧克力', amount: 68, status: 'completed', time: '2026-04-14 18:00' },
+];
+
+function renderTabs() {
+  document.getElementById('tabBar').innerHTML = tabs.map(t => 
+    `<button class="tab ${activeTab === t.id ? 'active' : ''}" onclick="switchTab('${t.id}')">${t.label}</button>`
+  ).join('');
+}
+
+function renderContent() {
+  const c = document.getElementById('content');
+  switch(activeTab) {
+    case 'products': c.innerHTML = products.map(p => `
+      <div class="product-card">
+        <div class="product-icon">${p.icon}</div>
+        <div class="product-info">
+          <div class="product-name">${p.name}</div>
+          <div class="product-meta">库存:${p.stock} · 已售:${p.sold}</div>
+        </div>
+        <div class="product-price">¥${p.price}</div>
+        <div class="product-status ${p.status === 'active' ? 'active' : ''}">${p.status === 'active' ? '已上架' : '已售罄'}</div>
+      </div>
+    `).join(''); break;
+    case 'orders': c.innerHTML = orders.map(o => `
+      <div class="order-card">
+        <div class="order-header"><div class="order-id">订单 ${o.id}</div><div class="order-time">${o.time}</div></div>
+        <div class="order-buyer">${o.buyer} · ${o.product}</div>
+        <div class="order-footer">
+          <div class="order-amount">¥${o.amount}</div>
+          <div class="order-actions">
+            ${o.status === 'pending' ? '<button class="order-btn ship">确认发货</button><button class="order-btn refund">处理退款</button>' : ''}
+            ${o.status === 'shipped' ? '<button class="order-btn ship">查看物流</button>' : ''}
+            ${o.status === 'completed' ? '<span style="font-size:12px;color:var(--text-hint);">已完成</span>' : ''}
+          </div>
+        </div>
+      </div>
+    `).join(''); break;
+    case 'stats': c.innerHTML = `
+      <div class="stats-grid">
+        <div class="stat-card"><div class="stat-label">今日销量</div><div class="stat-value" style="color:var(--purple);">¥1,280</div><div class="stat-change up">+12.5%</div></div>
+        <div class="stat-card"><div class="stat-label">今日订单</div><div class="stat-value" style="color:var(--pink);">23</div><div class="stat-change up">+5.2%</div></div>
+        <div class="stat-card"><div class="stat-label">退款率</div><div class="stat-value" style="color:var(--orange);">2.3%</div><div class="stat-change down">-0.8%</div></div>
+        <div class="stat-card"><div class="stat-label">好评率</div><div class="stat-value" style="color:var(--green);">98.5%</div><div class="stat-change up">+0.3%</div></div>
+      </div>
+    `; break;
+    case 'settlement': c.innerHTML = `
+      <div class="balance-card">
+        <div class="balance-label">可提现余额</div>
+        <div class="balance-amount">¥2,580.00</div>
+        <div class="balance-note">结算周期: T+7 | 手续费: 5%</div>
+        <button class="btn-withdraw">提现</button>
+      </div>
+      <div style="font-size:14px;font-weight:600;margin-bottom:12px;">结算记录</div>
+      <div style="padding:12px;border-radius:12px;background:var(--card-bg);border:1px solid var(--border);display:flex;justify-content:space-between;margin-bottom:8px;">
+        <div><div style="font-size:13px;">2026-04-15</div><div style="font-size:11px;color:var(--text-hint);">手续费: ¥64</div></div>
+        <div style="text-align:right;"><div style="font-size:14px;font-weight:700;">¥1,280</div><div style="font-size:11px;color:var(--orange);">待结算</div></div>
+      </div>
+      <div style="padding:12px;border-radius:12px;background:var(--card-bg);border:1px solid var(--border);display:flex;justify-content:space-between;margin-bottom:8px;">
+        <div><div style="font-size:13px;">2026-04-14</div><div style="font-size:11px;color:var(--text-hint);">手续费: ¥46</div></div>
+        <div style="text-align:right;"><div style="font-size:14px;font-weight:700;">¥920</div><div style="font-size:11px;color:var(--green);">已结算</div></div>
+      </div>
+    `; break;
+  }
+}
+
+function switchTab(id) {
+  activeTab = id;
+  renderTabs();
+  renderContent();
+}
+
+renderTabs();
+renderContent();
+</script>
+</body>
+</html>

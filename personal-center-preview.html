@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>IU空间 - 我的</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/framer-motion@10.16.4/dist/framer-motion.js"></script>
+    <script>
+      if (typeof window !== "undefined" && !window.Motion && window.FramerMotion) {
+        window.Motion = window.FramerMotion;
+      }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+        
+        * {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        body {
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            background: #1E1B38;
+        }
+        
+        ::-webkit-scrollbar {
+            width: 0px;
+            background: transparent;
+        }
+
+        /* 背景图渐变模拟 */
+        .bg-cover-gradient {
+            background: linear-gradient(135deg, #2B2455 0%, #43398D 30%, #B39EEB 70%, #F1A7C5 100%);
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+        const { motion } = window.Motion || window.FramerMotion || {};
+
+        // ============ 工具函数 ============
+        function navigateToPreview(path) {
+            try {
+                window.location.href = new URL(path, window.location.href).href;
+            } catch (e) {
+                window.location.href = path;
+            }
+        }
+
+        // ============ 头像工具函数 ============
+        // 根据 userId 生成真实的头像 URL（使用 pravatar.cc）
+        function getAvatarUrl(userId) {
+            if (!userId || typeof userId !== 'string') {
+                return './assets/local-images/pravatar-68.jpg';
+            }
+            // 使用简单的哈希算法生成稳定的图片 ID（1-70）
+            let hash = 0;
+            const str = userId.trim().toLowerCase();
+            for (let i = 0; i < str.length; i++) {
+                const char = str.charCodeAt(i);
+                hash = ((hash << 5) - hash) + char;
+                hash |= 0; // Convert to 32bit integer
+            }
+            const imgId = (Math.abs(hash) % 70) + 1;
+            return `./assets/local-images/pravatar-${imgId}.jpg`;
+        }
+
+        // ============ 动画配置常量 ============
+        const SPRING_SOFT = { type: "spring", stiffness: 300, damping: 30 };
+        const SPRING_BOUNCY = { type: "spring", stiffness: 400, damping: 20 };
+
+        // ============ 图标组件 ============
+        const Camera = ({ size = 24, className = "" }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                <circle cx="12" cy="13" r="4" />
+            </svg>
+        );
+
+        const Home = ({ size = 24, className = "", fill, fillOpacity }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill={fill || "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} style={{ fillOpacity: fillOpacity || 1 }}>
+                <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                <polyline points="9 22 9 12 15 12 15 22" />
+            </svg>
+        );
+
+        const Compass = ({ size = 24, className = "", fill, fillOpacity }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill={fill || "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} style={{ fillOpacity: fillOpacity || 1 }}>
+                <circle cx="12" cy="12" r="10" />
+                <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
+            </svg>
+        );
+
+        const MessageCircle = ({ size = 24, className = "", fill, fillOpacity }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill={fill || "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} style={{ fillOpacity: fillOpacity || 1 }}>
+                <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
+            </svg>
+        );
+
+        const User = ({ size = 24, className = "", fill, fillOpacity }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill={fill || "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} style={{ fillOpacity: fillOpacity || 1 }}>
+                <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+                <circle cx="12" cy="7" r="4" />
+            </svg>
+        );
+
+        const Users = ({ size = 24, className = "" }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+            </svg>
+        );
+
+        const Handshake = ({ size = 24, className = "" }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <path d="m11 17 2 2a1 1 0 1 0 3-3" />
+                <path d="m14 14 2.5 2.5a1 1 0 0 0 3-3l-3.88-3.87a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 7" />
+                <path d="m21 3 1 11" />
+                <path d="m21 3-4.92 4.92" />
+                <path d="M7 14 3 7" />
+                <path d="M14 10 3 20" />
+                <path d="M10 17 3 11" />
+            </svg>
+        );
+
+        const Eye = ({ size = 24, className = "" }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+                <circle cx="12" cy="12" r="3" />
+            </svg>
+        );
+
+        const Gift = ({ size = 24, className = "" }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <rect x="3" y="8" width="18" height="4" rx="1" />
+                <path d="M12 8v13" />
+                <path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" />
+                <path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5" />
+            </svg>
+        );
+
+        const Wallet = ({ size = 24, className = "" }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" />
+                <path d="M2 12h.01" />
+                <path d="M2 17h.01" />
+                <path d="M2 2h.01" />
+            </svg>
+        );
+
+        const Headphones = ({ size = 24, className = "" }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <path d="M3 18v-6a9 9 0 0 1 18 0v6" />
+                <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
+            </svg>
+        );
+
+        const Calendar = ({ size = 24, className = "" }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <rect x="3" y="4" width="18" height="18" rx="2" />
+                <line x1="16" x2="16" y1="2" y2="6" />
+                <line x1="8" x2="8" y1="2" y2="6" />
+                <line x1="3" x2="21" y1="10" y2="10" />
+            </svg>
+        );
+
+        const FileText = ({ size = 24, className = "" }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                <polyline points="14 2 14 8 20 8" />
+                <line x1="16" y1="13" x2="8" y2="13" />
+                <line x1="16" y1="17" x2="8" y2="17" />
+                <line x1="10" y1="9" x2="8" y2="9" />
+            </svg>
+        );
+
+        const Settings = ({ size = 24, className = "" }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+                <circle cx="12" cy="12" r="3" />
+            </svg>
+        );
+
+        const AlertTriangle = ({ size = 24, className = "" }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+                <line x1="12" y1="9" x2="12" y2="13" />
+                <line x1="12" y1="17" x2="12.01" y2="17" />
+            </svg>
+        );
+
+        const ChevronRight = ({ size = 16, className = "" }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <polyline points="9 18 15 12 9 6" />
+            </svg>
+        );
+
+        const Shield = ({ size = 24, className = "" }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            </svg>
+        );
+
+        const Pencil = ({ size = 16, className = "" }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                <path d="m15 5 4 4" />
+            </svg>
+        );
+
+        // ============ 功能入口网格数据 ============
+        const gridEntries = [
+            { id: "friends", icon: Users, label: "好友", sublabel: "128人", path: "friend-list-preview.html", color: "from-[#B39EEB] to-[#A088E0]" },
+            { id: "partner", icon: Handshake, label: "搭子", sublabel: "搭搭记录", path: "social-space-records-preview.html?type=dada", color: "from-[#F1A7C5] to-[#E08FB5]" },
+            { id: "visitors", icon: Eye, label: "谁看过我", sublabel: "56人", path: "visitor-record-preview.html", color: "from-[#A3D9E8] to-[#8BC5D8]" },
+            { id: "activity", icon: Calendar, label: "活动", sublabel: "", path: "social-space-records-preview.html?type=activity", color: "from-[#B39EEB] to-[#7C3AED]" },
+            { id: "sos", icon: AlertTriangle, label: "一键报警", sublabel: "", path: "sos-preview.html", isSOS: true },
+        ];
+
+        const listEntries = [
+            { id: "gifts", icon: Gift, label: "收赠记录", sublabel: "", path: "gift-record-preview.html" },
+            { id: "settings", icon: Settings, label: "设置", path: "settings-preview.html" },
+            { id: "service", icon: Headphones, label: "在线客服", sublabel: "", path: "customer-service-preview.html" },
+        ];
+
+        const tags = ["音乐", "美食", "运动", "旅行", "摄影", "电影", "咖啡"];
+
+        // ============ 入口卡片组件 ============
+        function EntryCard({ entry }) {
+            const Icon = entry.icon;
+            const isSOS = entry.isSOS;
+
+            return (
+                <motion.div
+                    className={`flex items-center px-4 py-3.5 rounded-xl ${
+                        isSOS
+                            ? "bg-gradient-to-r from-red-500/15 to-red-600/10 border border-red-500/20"
+                            : "bg-white/[0.04] border border-white/[0.06]"
+                    } cursor-pointer`}
+                    whileTap={{ scale: 0.95 }}
+                    transition={{ duration: 0.15 }}
+                    onClick={() => {
+                        if (entry.path) {
+                            navigateToPreview(entry.path);
+                        }
+                    }}
+                >
+                    <div className={`w-9 h-9 rounded-lg flex items-center justify-center mr-3 ${
+                        isSOS
+                            ? "bg-red-500/20"
+                            : "bg-gradient-to-br " + entry.color
+                    }`}>
+                        <Icon size={18} className={isSOS ? "text-red-400" : "text-white"} />
+                    </div>
+                    <span className={`text-sm flex-1 ${
+                        isSOS ? "text-red-400 font-medium" : "text-white/80"
+                    }`}>
+                        {entry.label}
+                    </span>
+                    {entry.sublabel && (
+                        <span className="text-xs text-white/30 mr-1">{entry.sublabel}</span>
+                    )}
+                    <ChevronRight size={14} className="text-white/20" />
+                </motion.div>
+            );
+        }
+
+        // ============ 功能网格卡片组件 ============
+        function GridCard({ entry }) {
+            const Icon = entry.icon;
+            const isSOS = entry.isSOS;
+
+            return (
+                <motion.div
+                    className={`flex flex-col items-center justify-center py-3 rounded-xl ${
+                        isSOS
+                            ? "bg-gradient-to-r from-red-500/15 to-red-600/10 border border-red-500/20"
+                            : "bg-white/[0.04] border border-white/[0.06]"
+                    } cursor-pointer`}
+                    whileTap={{ scale: 0.95 }}
+                    transition={{ duration: 0.15 }}
+                    onClick={() => {
+                        if (entry.path) {
+                            navigateToPreview(entry.path);
+                        }
+                    }}
+                >
+                    <div className={`w-9 h-9 rounded-lg flex items-center justify-center mb-1.5 ${
+                        isSOS
+                            ? "bg-red-500/20"
+                            : "bg-gradient-to-br " + entry.color
+                    }`}>
+                        <Icon size={18} className={isSOS ? "text-red-400" : "text-white"} />
+                    </div>
+                    <span className={`text-xs ${
+                        isSOS ? "text-red-400 font-medium" : "text-white/80"
+                    } font-medium`}>
+                        {entry.label}
+                    </span>
+                    {entry.sublabel && (
+                        <span className="text-[10px] text-white/35 mt-0.5">{entry.sublabel}</span>
+                    )}
+                </motion.div>
+            );
+        }
+
+        // ============ 全屏头像查看器 ============
+        function AvatarViewer({ avatarUrl, onClose }) {
+            return (
+                <motion.div
+                    className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    onClick={onClose}
+                >
+                    <motion.div
+                        className="relative"
+                        initial={{ scale: 0.5, opacity: 0 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        exit={{ scale: 0.5, opacity: 0 }}
+                        transition={{ type: "spring", stiffness: 300, damping: 25 }}
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <img
+                            src={avatarUrl}
+                            alt="头像"
+                            className="w-64 h-64 rounded-full object-cover border-4 border-[#B39EEB]/50 shadow-2xl shadow-[#B39EEB]/30"
+                        />
+                        <button
+                            className="absolute -top-2 -right-2 w-8 h-8 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center text-white"
+                            onClick={onClose}
+                        >
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                                <line x1="18" y1="6" x2="6" y2="18" />
+                                <line x1="6" y1="6" x2="18" y2="18" />
+                            </svg>
+                        </button>
+                    </motion.div>
+                </motion.div>
+            );
+        }
+
+        // ============ 主组件 ============
+        function PersonalCenterPage() {
+            const [showAvatar, setShowAvatar] = useState(false);
+            const [isBgEditMode, setIsBgEditMode] = useState(false);
+            const bgPressTimer = useRef(null);
+            const avatarPressTimer = useRef(null);
+
+            const handleBgPressStart = () => {
+                bgPressTimer.current = setTimeout(() => {
+                    setIsBgEditMode(true);
+                }, 500);
+            };
+
+            const handleBgPressEnd = () => {
+                clearTimeout(bgPressTimer.current);
+            };
+
+            const handleAvatarPressStart = () => {
+                avatarPressTimer.current = setTimeout(() => {
+                    // 长按头像：弹出更换面板（模拟 toast）
+                    clearTimeout(avatarPressTimer.current);
+                }, 1000);
+            };
+
+            const handleAvatarPressEnd = () => {
+                clearTimeout(avatarPressTimer.current);
+            };
+
+            const avatarUrl = getAvatarUrl("xiaoming");
+
+            return (
+                <div className="relative w-full min-h-screen bg-[#1E1B38] text-white overflow-hidden">
+                    {/* 可滚动内容 */}
+                    <div className="overflow-y-auto pb-28">
+                        {/* ====== 顶部背景图区域 ====== */}
+                        <div
+                            className="relative w-full h-[200px] bg-cover-gradient"
+                            onMouseDown={handleBgPressStart}
+                            onMouseUp={handleBgPressEnd}
+                            onMouseLeave={handleBgPressEnd}
+                            onTouchStart={handleBgPressStart}
+                            onTouchEnd={handleBgPressEnd}
+                        >
+                            {/* 暗色叠加层 */}
+                            <div className="absolute inset-0 bg-[#1E1B38]/30" />
+                            {/* 底部渐变遮罩 */}
+                            <div
+                                className="absolute bottom-0 left-0 right-0 h-20"
+                                style={{
+                                    background: "linear-gradient(to top, #1E1B38 0%, transparent 100%)",
+                                }}
+                            />
+
+                            {/* 相机图标 - 长按背景图后显示 */}
+                            {isBgEditMode && (
+                                <motion.button
+                                    className="absolute bottom-4 right-4 z-20 w-10 h-10 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center border border-white/30"
+                                    initial={{ opacity: 0, scale: 0.5 }}
+                                    animate={{ opacity: 1, scale: 1 }}
+                                    exit={{ opacity: 0, scale: 0.5 }}
+                                    onClick={() => {
+                                        setIsBgEditMode(false);
+                                    }}
+                                >
+                                    <Camera size={20} className="text-white" />
+                                </motion.button>
+                            )}
+
+                            {/* 点击背景退出编辑模式 */}
+                            {isBgEditMode && (
+                                <div
+                                    className="absolute inset-0 z-10"
+                                    onClick={() => {
+                                        setIsBgEditMode(false);
+                                        clearTimeout(bgPressTimer.current);
+                                    }}
+                                />
+                            )}
+
+                            {/* ====== 头像及用户信息 ====== */}
+                            <div className="absolute bottom-0 left-0 right-0 z-20 flex flex-col items-center px-4 pb-3">
+                                <motion.div
+                                    className="relative cursor-pointer"
+                                    whileTap={{ scale: 0.95 }}
+                                    onClick={() => setShowAvatar(true)}
+                                    onMouseDown={handleAvatarPressStart}
+                                    onMouseUp={handleAvatarPressEnd}
+                                    onTouchStart={handleAvatarPressStart}
+                                    onTouchEnd={handleAvatarPressEnd}
+                                >
+                                    <div className="w-[80px] h-[80px] rounded-full p-[3px] bg-gradient-to-br from-[#B39EEB] to-[#F1A7C5] shadow-lg shadow-[#B39EEB]/30">
+                                        <img
+                                            src={avatarUrl}
+                                            alt="头像"
+                                            className="w-full h-full rounded-full object-cover border-[3px] border-[#1E1B38]"
+                                        />
+                                    </div>
+                                </motion.div>
+
+                                {/* 昵称 + 年龄性别 */}
+                                <div className="flex items-center mt-2 gap-1.5">
+                                    <h2 className="text-lg font-bold text-white">小明</h2>
+                                    <span className="text-sm text-white/50">25岁</span>
+                                    <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-blue-500/20 text-[11px] text-blue-400">♂</span>
+                                </div>
+
+                                {/* 个人简介 */}
+                                <p className="text-sm text-white/50 mt-1 text-center">
+                                    热爱生活，喜欢交朋友~
+                                </p>
+
+                                {/* 兴趣标签 */}
+                                <div className="flex gap-1.5 mt-2 overflow-x-auto max-w-[90%] pb-1">
+                                    {tags.map((tag, idx) => (
+                                        <span
+                                            key={idx}
+                                            className="px-2.5 py-1 rounded-full text-[11px] bg-white/10 text-white/70 whitespace-nowrap border border-white/[0.08]"
+                                        >
+                                            {tag}
+                                        </span>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* ====== 功能入口网格 ====== */}
+                        <div className="px-4 pt-5">
+                            <div className="grid grid-cols-5 gap-2">
+                                {gridEntries.map((entry) => (
+                                    <GridCard key={entry.id} entry={entry} />
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* ====== 底部列表入口 ====== */}
+                        <div className="px-4 pt-5 pb-2 space-y-2">
+                            {listEntries.map((entry) => (
+                                <EntryCard key={entry.id} entry={entry} />
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* ====== 底部导航栏 ====== */}
+                    <nav
+                        className="fixed bottom-0 left-0 right-0 z-30 pb-6 pt-3 px-4 rounded-t-[32px]"
+                        style={{
+                            background: "rgba(30, 27, 56, 0.8)",
+                            backdropFilter: "blur(32px)",
+                            WebkitBackdropFilter: "blur(32px)",
+                            borderTop: "1px solid rgba(255, 255, 255, 0.08)",
+                        }}
+                    >
+                        <div className="flex items-center justify-around">
+                            {[
+                                { id: "home", label: "首页", icon: Home, path: "home-preview.html" },
+                                { id: "community", label: "社友圈", icon: Compass, path: "community-preview.html" },
+                                { id: "message", label: "消息", icon: MessageCircle, path: "message-center-preview.html", badge: 3 },
+                                { id: "profile", label: "我的", icon: User, path: "personal-center-preview.html", active: true },
+                            ].map((item) => {
+                                const Icon = item.icon;
+                                const isActive = item.active;
+                                return (
+                                    <motion.button
+                                        key={item.id}
+                                        className="relative flex flex-col items-center gap-1 py-2 px-4"
+                                        whileTap={{ scale: 0.9 }}
+                                        onClick={() => {
+                                            if (item.path) {
+                                                navigateToPreview(item.path);
+                                            }
+                                        }}
+                                    >
+                                        <div className="relative">
+                                            <Icon
+                                                size={24}
+                                                className={`transition-colors duration-200 ${
+                                                    isActive ? "text-[#B39EEB]" : "text-white/50"
+                                                }`}
+                                                fill={isActive ? "#B39EEB" : "none"}
+                                                fillOpacity={0.2}
+                                            />
+                                            {item.badge && (
+                                                <div className="absolute -top-1 -right-1 w-4 h-4 bg-[#F1A7C5] rounded-full flex items-center justify-center">
+                                                    <span className="text-[10px] font-bold text-white">{item.badge}</span>
+                                                </div>
+                                            )}
+                                        </div>
+                                        <span className={`text-[10px] font-medium transition-colors duration-200 ${
+                                            isActive ? "text-white" : "text-white/50"
+                                        }`}>
+                                            {item.label}
+                                        </span>
+                                        {isActive && (
+                                            <motion.div
+                                                className="absolute -bottom-1 w-1 h-1 rounded-full bg-[#B39EEB]"
+                                                layoutId="navIndicator"
+                                                transition={{ type: "spring", stiffness: 400, damping: 30 }}
+                                            />
+                                        )}
+                                    </motion.button>
+                                );
+                            })}
+                        </div>
+                    </nav>
+
+                    {/* 全屏头像查看器 */}
+                    {showAvatar && (
+                        <AvatarViewer avatarUrl={avatarUrl} onClose={() => setShowAvatar(false)} />
+                    )}
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<PersonalCenterPage />);
+    </script>
+</body>
+</html>

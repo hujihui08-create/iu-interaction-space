@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>第三方登录完善资料 - 预览</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    /* 自定义动画 */
+    @keyframes slideInFromRight {
+      from {
+        opacity: 0;
+        transform: translateX(50px);
+      }
+      to {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+
+    @keyframes slideInFromLeft {
+      from {
+        opacity: 0;
+        transform: translateX(-50px);
+      }
+      to {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+
+    @keyframes tagBounce {
+      0%, 100% {
+        transform: scale(1);
+      }
+      50% {
+        transform: scale(1.15);
+      }
+    }
+
+    @keyframes slideUp {
+      from {
+        transform: translateY(100%);
+      }
+      to {
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+      }
+      to {
+        opacity: 1;
+      }
+    }
+
+    .step-content-right {
+      animation: slideInFromRight 400ms ease-out;
+    }
+
+    .step-content-left {
+      animation: slideInFromLeft 400ms ease-out;
+    }
+
+    .tag-bounce {
+      animation: tagBounce 200ms ease-out;
+    }
+
+    .animate-slide-up {
+      animation: slideUp 0.3s ease-out;
+    }
+
+    .animate-fade-in {
+      animation: fadeIn 0.2s ease-out;
+    }
+
+    /* 进度指示器过渡 */
+    .progress-dot {
+      transition: all 300ms ease-out;
+    }
+
+    .progress-line {
+      transition: all 300ms ease-out;
+    }
+
+    /* 隐藏滚动条但保留功能 */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* 日期选择器选中项样式 */
+    .date-picker-item {
+      transition: all 0.2s ease;
+    }
+
+    .date-picker-item.selected {
+      color: #3B82F6;
+      font-weight: bold;
+      background-color: #EFF6FF;
+      border-radius: 0.5rem;
+    }
+  </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+  <div id="app" class="min-h-screen flex flex-col">
+    <!-- 顶部安全区域 -->
+    <div class="h-6"></div>
+
+    <!-- 主内容区域 -->
+    <div class="flex-1 flex flex-col justify-center py-8 px-4">
+      <!-- 进度指示器 -->
+      <div id="progress-indicator" class="flex items-center justify-center gap-2 mb-8">
+        <!-- 动态生成 -->
+      </div>
+
+      <!-- 步骤内容容器 -->
+      <div id="step-container" class="w-full max-w-md mx-auto">
+        <!-- 动态生成步骤内容 -->
+      </div>
+    </div>
+
+    <!-- 底部安全区域 -->
+    <div class="h-6"></div>
+  </div>
+
+  <!-- 日期选择器弹窗 -->
+  <div id="date-picker-modal" class="fixed inset-0 z-50 hidden">
+    <!-- 遮罩层 -->
+    <div id="date-picker-overlay" class="absolute inset-0 bg-black/50 animate-fade-in" onclick="closeDatePicker()"></div>
+
+    <!-- 弹窗内容 -->
+    <div class="absolute bottom-0 left-0 right-0 bg-white rounded-t-3xl p-6 animate-slide-up">
+      <!-- 顶部指示条 -->
+      <div class="w-12 h-1 bg-gray-300 rounded-full mx-auto mb-6"></div>
+
+      <h3 class="text-lg font-bold text-gray-800 mb-6 text-center">选择生日</h3>
+
+      <!-- 三列选择器 -->
+      <div class="flex gap-4 mb-6 h-48">
+        <!-- 年份 -->
+        <div class="flex-1 flex flex-col">
+          <span class="text-xs text-gray-400 text-center mb-2">年</span>
+          <div id="year-list" class="flex-1 overflow-y-auto no-scrollbar">
+            <!-- 动态生成 -->
+          </div>
+        </div>
+
+        <!-- 月份 -->
+        <div class="flex-1 flex flex-col">
+          <span class="text-xs text-gray-400 text-center mb-2">月</span>
+          <div id="month-list" class="flex-1 overflow-y-auto no-scrollbar">
+            <!-- 动态生成 -->
+          </div>
+        </div>
+
+        <!-- 日期 -->
+        <div class="flex-1 flex flex-col">
+          <span class="text-xs text-gray-400 text-center mb-2">日</span>
+          <div id="day-list" class="flex-1 overflow-y-auto no-scrollbar">
+            <!-- 动态生成 -->
+          </div>
+        </div>
+      </div>
+
+      <!-- 按钮 -->
+      <div class="flex gap-3">
+        <button
+          onclick="closeDatePicker()"
+          class="flex-1 py-3 rounded-xl bg-gray-100 text-gray-600 font-medium hover:bg-gray-200 transition-colors"
+        >
+          取消
+        </button>
+        <button
+          onclick="confirmDatePicker()"
+          class="flex-1 py-3 rounded-xl bg-blue-500 text-white font-bold hover:bg-blue-600 transition-colors"
+        >
+          确认
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==================== 常量定义 ====================
+    const PRESET_TAGS = [
+      '音乐', '美食', '运动', '摄影',
+      '旅行', '电影', '阅读', '游戏',
+      '科技', '健身', '美妆', '萌宠'
+    ];
+
+    const CONSTELLATIONS = [
+      '摩羯座', '水瓶座', '双鱼座', '白羊座',
+      '金牛座', '双子座', '巨蟹座', '狮子座',
+      '处女座', '天秤座', '天蝎座', '射手座'
+    ];
+
+    // ==================== 状态管理 ====================
+    let currentStep = 1;
+    const totalSteps = 4;
+    let slideDirection = 'right';
+
+    const profileData = {
+      nickname: '',
+      avatar: null,
+      tags: [],
+      gender: null,
+      birthday: null, // { year, month, day }
+      constellation: ''
+    };
+
+    // 日期选择器状态
+    let datePickerState = {
+      year: 1995,
+      month: 1,
+      day: 1
+    };
+
+    // ==================== 工具函数 ====================
+
+    /**
+     * 根据生日计算星座
+     */
+    function getConstellation(year, month, day) {
+      const constellationMap = [
+        { start: [1, 1], end: [1, 19], name: '摩羯座' },
+        { start: [1, 20], end: [2, 18], name: '水瓶座' },
+        { start: [2, 19], end: [3, 20], name: '双鱼座' },
+        { start: [3, 21], end: [4, 19], name: '白羊座' },
+        { start: [4, 20], end: [5, 20], name: '金牛座' },
+        { start: [5, 21], end: [6, 21], name: '双子座' },
+        { start: [6, 22], end: [7, 22], name: '巨蟹座' },
+        { start: [7, 23], end: [8, 22], name: '狮子座' },
+        { start: [8, 23], end: [9, 22], name: '处女座' },
+        { start: [9, 23], end: [10, 23], name: '天秤座' },
+        { start: [10, 24], end: [11, 22], name: '天蝎座' },
+        { start: [11, 23], end: [12, 21], name: '射手座' },
+        { start: [12, 22], end: [12, 31], name: '摩羯座' },
+      ];
+
+      for (const item of constellationMap) {
+        const [startMonth, startDay] = item.start;
+        const [endMonth, endDay] = item.end;
+
+        if (
+          (month === startMonth && day >= startDay) ||
+          (month === endMonth && day <= endDay)
+        ) {
+          return item.name;
+        }
+      }
+      return '摩羯座';
+    }
+
+    /**
+     * 格式化生日显示
+     */
+    function formatBirthdayDisplay(year, month, day) {
+      return `${year}年${month}月${day}日`;
+    }
+
+    /**
+     * 获取某月的天数
+     */
+    function getDaysInMonth(year, month) {
+      return new Date(year, month, 0).getDate();
+    }
+
+    /**
+     * 渲染进度指示器
+     */
+    function renderProgressIndicator() {
+      const container = document.getElementById('progress-indicator');
+      let html = '';
+
+      for (let i = 1; i <= totalSteps; i++) {
+        const isActive = i <= currentStep;
+        const isCompleted = i < currentStep;
+
+        html += `
+          <div class="progress-dot w-3 h-3 rounded-full ${isActive ? 'bg-blue-500 scale-100' : 'bg-gray-300 scale-75'}"></div>
+        `;
+
+        if (i < totalSteps) {
+          html += `
+            <div class="progress-line w-8 h-0.5 ${isCompleted ? 'bg-blue-500' : 'bg-gray-300'}"></div>
+          `;
+        }
+      }
+
+      html += `<span class="ml-3 text-sm text-gray-500 font-medium">${currentStep}/${totalSteps}</span>`;
+      container.innerHTML = html;
+    }
+
+    // ==================== 日期选择器函数 ====================
+
+    /**
+     * 打开日期选择器
+     */
+    function openDatePicker() {
+      // 初始化选择器状态
+      if (profileData.birthday) {
+        datePickerState = { ...profileData.birthday };
+      } else {
+        datePickerState = { year: 1995, month: 1, day: 1 };
+      }
+
+      renderDatePickerLists();
+      document.getElementById('date-picker-modal').classList.remove('hidden');
+    }
+
+    /**
+     * 关闭日期选择器
+     */
+    function closeDatePicker() {
+      document.getElementById('date-picker-modal').classList.add('hidden');
+    }
+
+    /**
+     * 确认日期选择
+     */
+    function confirmDatePicker() {
+      profileData.birthday = { ...datePickerState };
+      profileData.constellation = getConstellation(
+        datePickerState.year,
+        datePickerState.month,
+        datePickerState.day
+      );
+      closeDatePicker();
+      renderCurrentStep();
+    }
+
+    /**
+     * 渲染日期选择器列表
+     */
+    function renderDatePickerLists() {
+      const currentYear = new Date().getFullYear();
+      const years = Array.from({ length: currentYear - 1900 + 1 }, (_, i) => currentYear - i);
+      const months = Array.from({ length: 12 }, (_, i) => i + 1);
+      const daysInMonth = getDaysInMonth(datePickerState.year, datePickerState.month);
+      const days = Array.from({ length: daysInMonth }, (_, i) => i + 1);
+
+      // 确保日期有效
+      if (datePickerState.day > daysInMonth) {
+        datePickerState.day = daysInMonth;
+      }
+
+      // 渲染年份
+      const yearList = document.getElementById('year-list');
+      yearList.innerHTML = years.map(year => `
+        <button
+          onclick="selectYear(${year})"
+          class="date-picker-item w-full py-2 text-center text-sm ${datePickerState.year === year ? 'selected' : 'text-gray-600'}"
+        >
+          ${year}
+        </button>
+      `).join('');
+
+      // 渲染月份
+      const monthList = document.getElementById('month-list');
+      monthList.innerHTML = months.map(month => `
+        <button
+          onclick="selectMonth(${month})"
+          class="date-picker-item w-full py-2 text-center text-sm ${datePickerState.month === month ? 'selected' : 'text-gray-600'}"
+        >
+          ${month}月
+        </button>
+      `).join('');
+
+      // 渲染日期
+      const dayList = document.getElementById('day-list');
+      dayList.innerHTML = days.map(day => `
+        <button
+          onclick="selectDay(${day})"
+          class="date-picker-item w-full py-2 text-center text-sm ${datePickerState.day === day ? 'selected' : 'text-gray-600'}"
+        >
+          ${day}日
+        </button>
+      `).join('');
+
+      // 滚动到选中项
+      scrollToSelected(yearList, datePickerState.year, years);
+      scrollToSelected(monthList, datePickerState.month, months);
+      scrollToSelected(dayList, datePickerState.day, days);
+    }
+
+    /**
+     * 滚动到选中项
+     */
+    function scrollToSelected(container, value, list) {
+      const index = list.indexOf(value);
+      if (index !== -1) {
+        const itemHeight = 32; // 近似高度
+        container.scrollTop = index * itemHeight - container.clientHeight / 2 + itemHeight / 2;
+      }
+    }
+
+    /**
+     * 选择年份
+     */
+    function selectYear(year) {
+      datePickerState.year = year;
+      renderDatePickerLists();
+    }
+
+    /**
+     * 选择月份
+     */
+    function selectMonth(month) {
+      datePickerState.month = month;
+      renderDatePickerLists();
+    }
+
+    /**
+     * 选择日期
+     */
+    function selectDay(day) {
+      datePickerState.day = day;
+      renderDatePickerLists();
+    }
+
+    /**
+     * 清除生日
+     */
+    function clearBirthday(event) {
+      event.stopPropagation();
+      profileData.birthday = null;
+      profileData.constellation = '';
+      renderCurrentStep();
+    }
+
+    // ==================== 步骤渲染函数 ====================
+
+    /**
+     * 步骤1: 填写昵称
+     */
+    function renderStep1() {
+      const maxLength = 20;
+
+      return `
+        <div class="step-content-${slideDirection} w-full">
+          <h2 class="text-2xl font-bold text-gray-800 text-center mb-8">填写昵称</h2>
+
+          <div class="relative mb-8">
+            <input
+              type="text"
+              id="nickname-input"
+              value="${profileData.nickname}"
+              placeholder="请输入您的昵称"
+              maxlength="${maxLength}"
+              class="w-full px-4 py-4 text-lg border-2 border-gray-200 rounded-xl focus:border-blue-500 focus:outline-none transition-colors"
+              oninput="handleNicknameChange(this.value)"
+            />
+            <div class="absolute right-4 bottom-4 text-sm text-gray-400">
+              <span id="nickname-count">${profileData.nickname.length}</span>/${maxLength}
+            </div>
+          </div>
+
+          <button
+            onclick="handleNext()"
+            id="step1-next-btn"
+            ${!profileData.nickname.trim() ? 'disabled' : ''}
+            class="w-full py-4 rounded-xl font-semibold text-lg transition-all duration-200 ${
+              profileData.nickname.trim()
+                ? 'bg-blue-500 text-white hover:bg-blue-600 active:scale-95'
+                : 'bg-gray-200 text-gray-400 cursor-not-allowed'
+            }"
+          >
+            下一步
+          </button>
+        </div>
+      `;
+    }
+
+    /**
+     * 步骤2: 选择头像
+     */
+    function renderStep2() {
+      const avatarPreview = profileData.avatar
+        ? `<img src="${profileData.avatar}" alt="头像预览" class="w-full h-full object-cover" />`
+        : `<div class="text-gray-300"><i data-lucide="image" class="w-16 h-16"></i></div>`;
+
+      return `
+        <div class="step-content-${slideDirection} w-full">
+          <h2 class="text-2xl font-bold text-gray-800 text-center mb-8">选择头像</h2>
+
+          <!-- 头像预览区域 -->
+          <div class="flex justify-center mb-8">
+            <div class="relative">
+              <div class="w-40 h-40 rounded-full overflow-hidden bg-gray-100 border-4 border-gray-200 flex items-center justify-center">
+                ${avatarPreview}
+              </div>
+            </div>
+          </div>
+
+          <!-- 选择按钮 -->
+          <div class="flex gap-4 mb-8">
+            <button
+              onclick="triggerFileInput()"
+              class="flex-1 py-4 px-6 border-2 border-gray-200 rounded-xl flex items-center justify-center gap-2 hover:border-blue-500 hover:text-blue-500 transition-colors"
+            >
+              <i data-lucide="camera" class="w-5 h-5"></i>
+              <span>拍照</span>
+            </button>
+            <button
+              onclick="triggerFileInput()"
+              class="flex-1 py-4 px-6 border-2 border-gray-200 rounded-xl flex items-center justify-center gap-2 hover:border-blue-500 hover:text-blue-500 transition-colors"
+            >
+              <i data-lucide="image" class="w-5 h-5"></i>
+              <span>相册</span>
+            </button>
+          </div>
+
+          <input
+            type="file"
+            id="avatar-input"
+            accept="image/*"
+            class="hidden"
+            onchange="handleAvatarSelect(this)"
+          />
+
+          <button
+            onclick="handleNext()"
+            class="w-full py-4 rounded-xl font-semibold text-lg bg-blue-500 text-white hover:bg-blue-600 active:scale-95 transition-all duration-200"
+          >
+            下一步
+          </button>
+        </div>
+      `;
+    }
+
+    /**
+     * 步骤3: 兴趣标签
+     */
+    function renderStep3() {
+      const maxTags = 10;
+
+      // 生成标签网格
+      let tagsHtml = '';
+      PRESET_TAGS.forEach((tag, index) => {
+        const isSelected = profileData.tags.includes(tag);
+        tagsHtml += `
+          <button
+            onclick="toggleTag('${tag}', this)"
+            class="py-2 px-3 rounded-lg text-sm font-medium transition-all duration-200 ${
+              isSelected
+                ? 'bg-blue-500 text-white scale-105 tag-bounce'
+                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+            }"
+          >
+            ${tag}
+          </button>
+        `;
+      });
+
+      // 已选标签展示
+      let selectedTagsHtml = '';
+      if (profileData.tags.length > 0) {
+        selectedTagsHtml = `
+          <div class="flex flex-wrap gap-2 mb-6">
+            ${profileData.tags.map(tag => `
+              <span class="inline-flex items-center gap-1 px-3 py-1 bg-blue-100 text-blue-600 rounded-full text-sm">
+                ${tag}
+                <button onclick="removeTag('${tag}')" class="hover:text-blue-800">×</button>
+              </span>
+            `).join('')}
+          </div>
+        `;
+      }
+
+      return `
+        <div class="step-content-${slideDirection} w-full">
+          <h2 class="text-2xl font-bold text-gray-800 text-center mb-6">兴趣标签</h2>
+
+          <!-- 预设标签网格 -->
+          <div class="grid grid-cols-4 gap-3 mb-6">
+            ${tagsHtml}
+          </div>
+
+          <!-- 自定义标签输入 -->
+          <div class="flex gap-2 mb-4">
+            <input
+              type="text"
+              id="custom-tag-input"
+              placeholder="添加自定义标签"
+              maxlength="10"
+              class="flex-1 px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-blue-500 focus:outline-none transition-colors"
+              onkeypress="handleCustomTagKeyPress(event)"
+            />
+            <button
+              onclick="addCustomTag()"
+              id="add-tag-btn"
+              ${profileData.tags.length >= maxTags ? 'disabled' : ''}
+              class="px-6 py-3 rounded-xl font-medium transition-all duration-200 ${
+                profileData.tags.length < maxTags
+                  ? 'bg-blue-500 text-white hover:bg-blue-600'
+                  : 'bg-gray-200 text-gray-400 cursor-not-allowed'
+              }"
+            >
+              添加
+            </button>
+          </div>
+
+          <!-- 已选数量显示 -->
+          <div class="text-center mb-6">
+            <span class="text-sm ${profileData.tags.length >= maxTags ? 'text-red-500' : 'text-gray-500'}">
+              已选 ${profileData.tags.length}/${maxTags} 个标签
+            </span>
+          </div>
+
+          <!-- 已选标签展示 -->
+          ${selectedTagsHtml}
+
+          <button
+            onclick="handleNext()"
+            class="w-full py-4 rounded-xl font-semibold text-lg bg-blue-500 text-white hover:bg-blue-600 active:scale-95 transition-all duration-200"
+          >
+            下一步
+          </button>
+        </div>
+      `;
+    }
+
+    /**
+     * 步骤4: 完善资料
+     */
+    function renderStep4() {
+      const genderOptions = [
+        { value: 'male', label: '男' },
+        { value: 'female', label: '女' },
+        { value: 'secret', label: '保密' }
+      ];
+
+      let genderHtml = '';
+      genderOptions.forEach(option => {
+        const isSelected = profileData.gender === option.value;
+        genderHtml += `
+          <button
+            onclick="selectGender('${option.value}')"
+            class="flex-1 py-3 rounded-xl font-medium transition-all duration-200 ${
+              isSelected
+                ? 'bg-blue-500 text-white'
+                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+            }"
+          >
+            ${option.label}
+          </button>
+        `;
+      });
+
+      // 生日显示
+      const birthdayDisplay = profileData.birthday
+        ? formatBirthdayDisplay(profileData.birthday.year, profileData.birthday.month, profileData.birthday.day)
+        : '请选择生日';
+
+      const birthdayClass = profileData.birthday
+        ? 'border-blue-500 bg-blue-50'
+        : 'border-gray-200 hover:border-blue-300';
+
+      const birthdayTextClass = profileData.birthday
+        ? 'text-gray-800 font-medium'
+        : 'text-gray-400';
+
+      // 清除按钮
+      const clearButton = profileData.birthday
+        ? `
+          <button
+            onclick="clearBirthday(event)"
+            class="p-1 hover:bg-blue-200 rounded-full transition-colors"
+          >
+            <i data-lucide="x" class="w-4 h-4 text-blue-500"></i>
+          </button>
+        `
+        : '';
+
+      // 星座显示
+      const constellationHtml = profileData.constellation
+        ? `
+          <div class="mb-8">
+            <label class="block text-sm font-medium text-gray-600 mb-3">星座</label>
+            <div class="px-4 py-3 bg-gradient-to-r from-blue-50 to-purple-50 rounded-xl text-gray-700 font-medium border border-blue-100">
+              ${profileData.constellation}
+            </div>
+          </div>
+        `
+        : '';
+
+      const canComplete = profileData.gender && profileData.birthday;
+
+      return `
+        <div class="step-content-${slideDirection} w-full">
+          <h2 class="text-2xl font-bold text-gray-800 text-center mb-8">完善资料</h2>
+
+          <!-- 性别选择 -->
+          <div class="mb-6">
+            <label class="block text-sm font-medium text-gray-600 mb-3">性别</label>
+            <div class="flex gap-3">
+              ${genderHtml}
+            </div>
+          </div>
+
+          <!-- 生日选择 -->
+          <div class="mb-6">
+            <label class="block text-sm font-medium text-gray-600 mb-3">生日</label>
+            <div
+              onclick="openDatePicker()"
+              class="w-full px-4 py-3 border-2 rounded-xl flex items-center justify-between cursor-pointer transition-colors ${birthdayClass}"
+            >
+              <span class="${birthdayTextClass}">${birthdayDisplay}</span>
+              <div class="flex items-center gap-2">
+                ${clearButton}
+                <i data-lucide="chevron-right" class="w-5 h-5 text-gray-400"></i>
+              </div>
+            </div>
+          </div>
+
+          <!-- 星座自动计算 -->
+          ${constellationHtml}
+
+          <button
+            onclick="handleComplete()"
+            ${!canComplete ? 'disabled' : ''}
+            class="w-full py-4 rounded-xl font-semibold text-lg transition-all duration-200 flex items-center justify-center gap-2 ${
+              canComplete
+                ? 'bg-green-500 text-white hover:bg-green-600 active:scale-95'
+                : 'bg-gray-200 text-gray-400 cursor-not-allowed'
+            }"
+          >
+            <i data-lucide="check" class="w-5 h-5"></i>
+            完成
+          </button>
+        </div>
+      `;
+    }
+
+    // ==================== 事件处理函数 ====================
+
+    /**
+     * 渲染当前步骤
+     */
+    function renderCurrentStep() {
+      const container = document.getElementById('step-container');
+
+      switch (currentStep) {
+        case 1:
+          container.innerHTML = renderStep1();
+          break;
+        case 2:
+          container.innerHTML = renderStep2();
+          break;
+        case 3:
+          container.innerHTML = renderStep3();
+          break;
+        case 4:
+          container.innerHTML = renderStep4();
+          break;
+      }
+
+      // 重新初始化图标
+      lucide.createIcons();
+    }
+
+    /**
+     * 下一步
+     */
+    function handleNext() {
+      if (currentStep < totalSteps) {
+        slideDirection = 'right';
+        currentStep++;
+        renderProgressIndicator();
+        renderCurrentStep();
+      }
+    }
+
+    /**
+     * 完成
+     */
+    function handleComplete() {
+      console.log('Profile completed:', profileData);
+      alert('资料完善成功！\n\n' + JSON.stringify(profileData, null, 2));
+    }
+
+    /**
+     * 昵称变化处理
+     */
+    function handleNicknameChange(value) {
+      profileData.nickname = value.slice(0, 20);
+      document.getElementById('nickname-count').textContent = profileData.nickname.length;
+
+      const nextBtn = document.getElementById('step1-next-btn');
+      if (profileData.nickname.trim()) {
+        nextBtn.disabled = false;
+        nextBtn.classList.remove('bg-gray-200', 'text-gray-400', 'cursor-not-allowed');
+        nextBtn.classList.add('bg-blue-500', 'text-white', 'hover:bg-blue-600', 'active:scale-95');
+      } else {
+        nextBtn.disabled = true;
+        nextBtn.classList.add('bg-gray-200', 'text-gray-400', 'cursor-not-allowed');
+        nextBtn.classList.remove('bg-blue-500', 'text-white', 'hover:bg-blue-600', 'active:scale-95');
+      }
+    }
+
+    /**
+     * 触发文件选择
+     */
+    function triggerFileInput() {
+      document.getElementById('avatar-input').click();
+    }
+
+    /**
+     * 头像选择处理
+     */
+    function handleAvatarSelect(input) {
+      const file = input.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = function(event) {
+          profileData.avatar = event.target.result;
+          renderCurrentStep();
+        };
+        reader.readAsDataURL(file);
+      }
+    }
+
+    /**
+     * 标签切换
+     */
+    function toggleTag(tag, btnElement) {
+      const maxTags = 10;
+      const index = profileData.tags.indexOf(tag);
+
+      if (index > -1) {
+        // 取消选择
+        profileData.tags.splice(index, 1);
+      } else if (profileData.tags.length < maxTags) {
+        // 添加选择
+        profileData.tags.push(tag);
+      }
+
+      renderCurrentStep();
+    }
+
+    /**
+     * 移除标签
+     */
+    function removeTag(tag) {
+      const index = profileData.tags.indexOf(tag);
+      if (index > -1) {
+        profileData.tags.splice(index, 1);
+        renderCurrentStep();
+      }
+    }
+
+    /**
+     * 添加自定义标签
+     */
+    function addCustomTag() {
+      const input = document.getElementById('custom-tag-input');
+      const value = input.value.trim();
+      const maxTags = 10;
+
+      if (value && !profileData.tags.includes(value) && profileData.tags.length < maxTags) {
+        profileData.tags.push(value);
+        renderCurrentStep();
+      }
+    }
+
+    /**
+     * 自定义标签回车处理
+     */
+    function handleCustomTagKeyPress(event) {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        addCustomTag();
+      }
+    }
+
+    /**
+     * 性别选择
+     */
+    function selectGender(gender) {
+      profileData.gender = gender;
+      renderCurrentStep();
+    }
+
+    // ==================== 初始化 ====================
+    document.addEventListener('DOMContentLoaded', function() {
+      renderProgressIndicator();
+      renderCurrentStep();
+    });
+  </script>
+</body>
+</html>

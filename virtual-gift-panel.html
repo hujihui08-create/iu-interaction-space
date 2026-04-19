@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>虚拟礼物面板 - SoulStar</title>
+<style>
+:root {
+  --purple: #B39EEB; --pink: #F1A7C5; --gradient: linear-gradient(135deg, var(--purple), var(--pink));
+  --bg: #1E1B38; --card-bg: rgba(255,255,255,0.05); --border: rgba(255,255,255,0.1);
+  --text: #fff; --text-secondary: rgba(255,255,255,0.6); --text-hint: rgba(255,255,255,0.4);
+  --radius: 16px;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+.header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 16px; border-bottom: 1px solid var(--border);
+  background: rgba(30,27,56,0.95); backdrop-filter: blur(20px);
+  position: sticky; top: 0; z-index: 100;
+}
+.header-back, .header-close {
+  width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;
+  color: var(--text-secondary); font-size: 18px; border: none; background: none;
+  border-radius: 50%; cursor: pointer;
+}
+.header-back:active, .header-close:active { transform: scale(0.9); }
+.header-title { font-size: 17px; font-weight: 700; }
+
+.tabs { display: flex; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--border); overflow-x: auto; }
+.tab {
+  padding: 8px 16px; border-radius: 20px; font-size: 13px; font-weight: 600;
+  border: none; cursor: pointer; white-space: nowrap; background: transparent;
+  color: var(--text-hint); transition: all 0.2s;
+}
+.tab.active { background: rgba(179,158,235,0.2); color: var(--purple); }
+.tab:active { transform: scale(0.95); }
+
+.grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; padding: 16px; }
+.gift-card {
+  padding: 12px; border-radius: var(--radius); background: var(--card-bg);
+  border: 2px solid var(--border); cursor: pointer; text-align: center;
+  transition: all 0.2s; animation: fadeInUp 0.3s ease forwards;
+}
+.gift-card.selected { border-color: var(--purple); background: rgba(179,158,235,0.1); }
+.gift-card:active { transform: scale(0.95); }
+.gift-icon { font-size: 32px; margin-bottom: 4px; }
+.gift-name { font-size: 12px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gift-price { font-size: 12px; color: var(--purple); font-weight: 700; margin-top: 2px; }
+
+.bottom-bar {
+  position: fixed; bottom: 0; left: 0; right: 0;
+  padding: 16px; border-top: 1px solid var(--border);
+  background: rgba(30,27,56,0.95); backdrop-filter: blur(20px);
+}
+.points-display { font-size: 13px; color: var(--text-hint); margin-bottom: 8px; }
+.points-display span { color: var(--purple); font-weight: 700; }
+.btn-send {
+  width: 100%; padding: 14px; border-radius: 24px; border: none;
+  background: var(--gradient); color: white; font-weight: 700; font-size: 15px;
+  cursor: pointer; transition: all 0.2s;
+}
+.btn-send:disabled { opacity: 0.3; cursor: default; }
+.btn-send:not(:disabled):active { transform: scale(0.97); }
+
+/* 弹窗 */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+  display: none; align-items: center; justify-content: center; z-index: 200;
+}
+.modal-overlay.active { display: flex; }
+.modal {
+  width: 90%; max-width: 340px; padding: 24px; border-radius: 24px;
+  background: var(--bg); border: 1px solid var(--border); text-align: center;
+}
+.modal-icon { font-size: 48px; margin-bottom: 12px; }
+.modal-title { font-size: 18px; font-weight: 700; margin-bottom: 8px; }
+.modal-desc { font-size: 14px; color: var(--text-hint); margin-bottom: 20px; }
+.modal-btns { display: flex; gap: 12px; }
+.modal-btn {
+  flex: 1; padding: 12px; border-radius: 20px; border: none; font-weight: 600; cursor: pointer;
+}
+.modal-btn.cancel { background: rgba(255,255,255,0.1); color: var(--text-secondary); }
+.modal-btn.confirm { background: var(--gradient); color: white; }
+
+/* 礼物类型切换器 */
+.gift-type-bar {
+  display: flex; padding: 12px 16px; gap: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.gift-type-btn {
+  flex: 1; padding: 10px 16px; border-radius: 24px;
+  border: 2px solid var(--border); background: transparent;
+  color: var(--text-secondary); font-size: 14px; font-weight: 600;
+  cursor: pointer; transition: all 0.25s; text-align: center;
+}
+.gift-type-btn.active {
+  border-color: var(--purple); background: rgba(179,158,235,0.15); color: var(--purple);
+  box-shadow: 0 0 16px rgba(179,158,235,0.25);
+}
+.gift-type-btn:active { transform: scale(0.96); }
+
+/* 记录按钮 */
+.header-record {
+  width: 36px; height: 32px; display: flex; align-items: center; justify-content: center;
+  font-size: 18px; border: none; background: rgba(255,255,255,0.08);
+  color: var(--text-secondary); border-radius: 8px; cursor: pointer; gap: 4px;
+  padding: 0 6px; font-size: 13px; font-weight: 600; text-decoration: none;
+}
+.header-record:active { transform: scale(0.9); }
+.header-record:hover { background: rgba(255,255,255,0.14); color: var(--purple); }
+
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+</style>
+</head>
+<body>
+
+<header class="header">
+  <button class="header-back" onclick="goBack()">&#x276E;</button>
+  <div class="header-title">赠送礼物</div>
+  <a href="gift-record.html" class="header-record">📋 记录</a>
+</header>
+
+<div class="gift-type-bar">
+  <button class="gift-type-btn active" onclick="switchGiftType(this, 'virtual')">🎀 虚拟礼物</button>
+  <button class="gift-type-btn" onclick="switchGiftType(this, 'real')">🛍️ 现实礼物</button>
+</div>
+
+<div class="tabs">
+  <button class="tab active" onclick="switchTab(this, 'hot')">热门</button>
+  <button class="tab" onclick="switchTab(this, 'birthday')">生日</button>
+  <button class="tab" onclick="switchTab(this, 'festival')">节日</button>
+  <button class="tab" onclick="switchTab(this, 'special')">特殊</button>
+</div>
+
+<div class="grid" id="giftGrid"></div>
+
+<div class="bottom-bar">
+  <div class="points-display">当前积分: <span id="userPoints">1280</span></div>
+  <button class="btn-send" id="btnSend" disabled>请选择礼物</button>
+</div>
+
+<!-- 惊喜礼物弹窗 -->
+<div class="modal-overlay" id="surpriseModal">
+  <div class="modal">
+    <div class="modal-icon">🎁</div>
+    <div class="modal-title">惊喜礼物</div>
+    <div class="modal-desc">设置预算范围，系统将随机为您挑选礼物</div>
+    <input type="range" min="10" max="500" step="10" value="100" style="width:100%;accent-color:var(--purple);margin-bottom:12px;" id="budgetSlider" oninput="updateBudget(this.value)">
+    <div style="font-size:24px;font-weight:700;color:var(--purple);margin-bottom:8px;">¥<span id="budgetValue">100</span></div>
+    <p style="font-size:12px;color:var(--text-hint);margin-bottom:16px;">今日剩余次数: <span id="surpriseCount">3</span>/3</p>
+    <div class="modal-btns">
+      <button class="modal-btn cancel" onclick="closeSurprise()">取消</button>
+      <button class="modal-btn confirm" onclick="confirmSurprise()">确认</button>
+    </div>
+  </div>
+</div>
+
+<!-- 防诈骗弹窗 -->
+<div class="modal-overlay" id="fraudModal">
+  <div class="modal">
+    <div class="modal-icon">⚠️</div>
+    <div class="modal-title">风险提示</div>
+    <div class="modal-desc">您已向该用户赠送多次礼物，请确认是否认识对方，谨慎操作以防诈骗。</div>
+    <div class="modal-btns">
+      <button class="modal-btn cancel" onclick="closeFraud()">取消</button>
+      <button class="modal-btn confirm" onclick="confirmFraud()">我认识对方</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const gifts = [
+  { id: 'rose', name: '玫瑰花', points: 10, icon: '🌹', category: ['hot', 'birthday', 'special'] },
+  { id: 'star', name: '星星', points: 5, icon: '⭐', category: ['hot'] },
+  { id: 'cake', name: '蛋糕', points: 20, icon: '🎂', category: ['birthday'] },
+  { id: 'bear', name: '玩具熊', points: 30, icon: '🧸', category: ['birthday', 'special'] },
+  { id: 'diamond', name: '钻石', points: 50, icon: '💎', category: ['hot', 'special'] },
+  { id: 'car', name: '跑车', points: 100, icon: '🏎️', category: ['hot', 'special'] },
+  { id: 'castle', name: '城堡', points: 200, icon: '🏰', category: ['special'] },
+  { id: 'rocket', name: '火箭', points: 500, icon: '🚀', category: ['special'] },
+  { id: 'surprise', name: '惊喜礼物', points: 0, icon: '🎁', isSurprise: true },
+];
+
+let selectedGift = null;
+let currentTab = 'hot';
+let giftCount = 3;
+let surpriseCount = 3;
+
+function renderGifts() {
+  var grid = document.getElementById('giftGrid');
+  if (!grid) { console.error('giftGrid not found'); return; }
+  var filtered = currentTab === 'hot'
+    ? gifts.filter(function(g) { return (g.category && g.category.indexOf('hot') !== -1) || g.isSurprise; })
+    : gifts.filter(function(g) { return (g.category && g.category.indexOf(currentTab) !== -1) || g.isSurprise; });
+
+  if (filtered.length === 0) {
+    grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:var(--text-hint);padding:40px;">暂无礼物</div>';
+    return;
+  }
+
+  grid.innerHTML = filtered.map(function(g, i) {
+    var isSelected = selectedGift && selectedGift.id === g.id ? 'selected' : '';
+    var priceText = g.isSurprise ? '???' : g.points + '积分';
+    return '<div class="gift-card ' + isSelected + '" style="animation-delay:' + (i * 0.05) + 's" onclick="selectGift(\'' + g.id + '\')">' +
+      '<div class="gift-icon">' + g.icon + '</div>' +
+      '<div class="gift-name">' + g.name + '</div>' +
+      '<div class="gift-price">' + priceText + '</div>' +
+      '</div>';
+  }).join('');
+}
+
+function switchGiftType(el, type) {
+  document.querySelectorAll('.gift-type-btn').forEach(function(b) { b.classList.remove('active'); });
+  el.classList.add('active');
+  if (type === 'real') {
+    window.location.href = 'real-gift-list.html';
+  }
+}
+
+function switchTab(el, tab) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  currentTab = tab;
+  renderGifts();
+}
+
+function selectGift(id) {
+  var gift = null;
+  for (var i = 0; i < gifts.length; i++) {
+    if (gifts[i].id === id) { gift = gifts[i]; break; }
+  }
+  if (!gift) return;
+  if (gift.isSurprise) {
+    document.getElementById('surpriseModal').classList.add('active');
+    return;
+  }
+  selectedGift = gift;
+  var btn = document.getElementById('btnSend');
+  btn.disabled = false;
+  btn.textContent = '赠送 (' + gift.points + '积分)';
+  renderGifts();
+}
+
+function updateBudget(val) {
+  document.getElementById('budgetValue').textContent = val;
+}
+
+function closeSurprise() {
+  document.getElementById('surpriseModal').classList.remove('active');
+}
+
+function confirmSurprise() {
+  if (surpriseCount <= 0) return;
+  surpriseCount--;
+  document.getElementById('surpriseCount').textContent = surpriseCount;
+  closeSurprise();
+  document.getElementById('btnSend').disabled = false;
+  document.getElementById('btnSend').textContent = '随机匹配中...';
+  setTimeout(function() {
+    var randomGift = gifts[Math.floor(Math.random() * (gifts.length - 1))];
+    document.getElementById('btnSend').textContent = '匹配到: ' + randomGift.name;
+  }, 1000);
+}
+
+document.getElementById('btnSend').onclick = function() {
+  if (giftCount <= 0) return;
+  giftCount--;
+  if (giftCount === 0) {
+    document.getElementById('fraudModal').classList.add('active');
+  } else {
+    alert('礼物赠送成功！');
+  }
+};
+
+function closeFraud() {
+  document.getElementById('fraudModal').classList.remove('active');
+}
+
+function confirmFraud() {
+  document.getElementById('fraudModal').classList.remove('active');
+  alert('礼物赠送成功！');
+}
+
+function goBack() {
+  if (window.history.length > 1) window.history.back();
+  else window.location.href = 'index.html';
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  renderGifts();
+});
+</script>
+</body>
+</html>

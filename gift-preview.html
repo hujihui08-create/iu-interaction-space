@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>礼物赠送 - SoulStar (旧版)</title>
+<style>
+:root { --purple: #B39EEB; --pink: #F1A7C5; --gradient: linear-gradient(135deg, var(--purple), var(--pink)); --bg: #0f0e17; --card-bg: rgba(255,255,255,0.08); --border: rgba(255,255,255,0.12); --text: #fff; --text-secondary: rgba(255,255,255,0.7); --text-hint: rgba(255,255,255,0.5); --radius: 16px; }
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+.header { display: flex; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 100; }
+.header-back { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; color: var(--text); font-size: 20px; border: none; background: none; cursor: pointer; }
+.header-title { flex: 1; text-align: center; font-size: 17px; font-weight: 700; }
+
+.gift-type-tabs { display: flex; padding: 12px 16px; gap: 8px; }
+.gift-tab { flex: 1; padding: 10px; text-align: center; border-radius: 12px; border: 1px solid var(--border); background: transparent; color: var(--text-hint); font-size: 14px; font-weight: 600; cursor: pointer; }
+.gift-tab.active { background: var(--gradient); color: white; border-color: transparent; }
+
+.gift-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 16px; }
+.gift-card { padding: 16px; border-radius: var(--radius); background: var(--card-bg); border: 1px solid var(--border); text-align: center; cursor: pointer; }
+.gift-icon { font-size: 36px; margin-bottom: 6px; }
+.gift-name { font-size: 13px; font-weight: 600; }
+.gift-price { font-size: 12px; color: var(--purple); margin-top: 2px; }
+
+.nav-section { padding: 16px; border-top: 1px solid var(--border); margin-top: 16px; }
+.nav-title { font-size: 14px; font-weight: 600; margin-bottom: 12px; color: var(--text-secondary); }
+.nav-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.nav-card { padding: 12px; border-radius: 12px; background: var(--card-bg); border: 1px solid var(--border); text-decoration: none; color: var(--text); text-align: center; cursor: pointer; transition: all 0.2s; }
+.nav-card:active { transform: scale(0.95); }
+.nav-card-icon { font-size: 24px; margin-bottom: 4px; }
+.nav-card-label { font-size: 12px; font-weight: 600; }
+.nav-card-tag { font-size: 10px; color: var(--text-hint); margin-top: 2px; }
+.nav-card.new { border-color: rgba(179,158,235,0.3); }
+.nav-card.old { border-color: rgba(255,255,255,0.1); }
+
+.nav-card-tag.new-tag { color: #22D59C; }
+.nav-card-tag.old-tag { color: var(--text-hint); }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <button class="header-back" onclick="goBack()">&#x276E;</button>
+  <div class="header-title">礼物赠送 (旧版)</div>
+</header>
+
+<div class="gift-type-tabs">
+  <button class="gift-tab active">🎀 虚拟礼物</button>
+  <button class="gift-tab" onclick="window.location.href='real-gift-list.html'">🛍️ 现实礼物</button>
+</div>
+
+<div class="gift-grid">
+  <div class="gift-card" onclick="window.location.href='virtual-gift-panel.html'"><div class="gift-icon">🌹</div><div class="gift-name">玫瑰花</div><div class="gift-price">10积分</div></div>
+  <div class="gift-card"><div class="gift-icon">⭐</div><div class="gift-name">星星</div><div class="gift-price">5积分</div></div>
+  <div class="gift-card"><div class="gift-icon">🎂</div><div class="gift-name">蛋糕</div><div class="gift-price">20积分</div></div>
+  <div class="gift-card"><div class="gift-icon">🧸</div><div class="gift-name">玩具熊</div><div class="gift-price">30积分</div></div>
+  <div class="gift-card"><div class="gift-icon">💎</div><div class="gift-name">钻石</div><div class="gift-price">50积分</div></div>
+  <div class="gift-card"><div class="gift-icon">🏎️</div><div class="gift-name">跑车</div><div class="gift-price">100积分</div></div>
+</div>
+
+<div class="nav-section">
+  <div class="nav-title">🔄 新版/旧版功能跳转</div>
+  <div class="nav-grid">
+    <a href="virtual-gift-panel.html" class="nav-card new"><div class="nav-card-icon">🎀</div><div class="nav-card-label">虚拟礼物面板</div><div class="nav-card-tag new-tag">新版 React</div></a>
+    <a href="real-gift-list.html" class="nav-card new"><div class="nav-card-icon">🛍️</div><div class="nav-card-label">现实礼物列表</div><div class="nav-card-tag new-tag">新版 React</div></a>
+    <a href="real-gift-detail.html" class="nav-card new"><div class="nav-card-icon">📦</div><div class="nav-card-label">商品详情</div><div class="nav-card-tag new-tag">SKU+配送</div></a>
+    <a href="order-confirm.html" class="nav-card new"><div class="nav-card-icon">📝</div><div class="nav-card-label">订单确认</div><div class="nav-card-tag new-tag">费用明细</div></a>
+    <a href="qr-code.html" class="nav-card new"><div class="nav-card-icon">📱</div><div class="nav-card-label">动态二维码</div><div class="nav-card-tag new-tag">24h有效</div></a>
+    <a href="gift-record.html" class="nav-card new"><div class="nav-card-icon">📋</div><div class="nav-card-label">礼物记录</div><div class="nav-card-tag new-tag">3Tab</div></a>
+    <a href="merchant-register.html" class="nav-card new"><div class="nav-card-icon">📝</div><div class="nav-card-label">商家入驻</div><div class="nav-card-tag new-tag">4步流程</div></a>
+    <a href="merchant-backend.html" class="nav-card new"><div class="nav-card-icon">🖥️</div><div class="nav-card-label">商家后台</div><div class="nav-card-tag new-tag">4Tab管理</div></a>
+  </div>
+</div>
+
+<div class="nav-section">
+  <div class="nav-title">📂 返回导航</div>
+  <div class="nav-grid">
+    <a href="index.html" class="nav-card"><div class="nav-card-icon">🏠</div><div class="nav-card-label">首页</div></a>
+    <a href="gift-record-preview.html" class="nav-card"><div class="nav-card-icon">📋</div><div class="nav-card-label">收赠记录(旧)</div></a>
+    <a href="profile-edit-preview.html" class="nav-card"><div class="nav-card-icon">👤</div><div class="nav-card-label">个人资料</div></a>
+    <a href="personal-center-preview.html" class="nav-card"><div class="nav-card-icon">⚙️</div><div class="nav-card-label">个人中心</div></a>
+  </div>
+</div>
+
+<script>
+function goBack() { if (window.history.length > 1) window.history.back(); else window.location.href = 'index.html'; }
+</script>
+</body>
+</html>

@@ -1,0 +1,1128 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>评论面板 - CommentPanel Preview (React + Framer Motion)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- React 18 CDN -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <!-- Babel for JSX -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <!-- Framer Motion 11 CDN -->
+  <script src="https://unpkg.com/framer-motion@11/dist/framer-motion.js"></script>
+  <style>
+    /* 自定义滚动条 */
+    .comment-scroll::-webkit-scrollbar { width: 3px; }
+    .comment-scroll::-webkit-scrollbar-track { background: transparent; }
+    .comment-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 10px; }
+
+    /* line-clamp */
+    .line-clamp-3 {
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* 阻止页面滚动 */
+    body.panel-open { overflow: hidden; }
+
+    /* 删除滑动样式 */
+    .swipe-delete-container { overflow: hidden; position: relative; }
+    .swipe-delete-content { transition: transform 250ms cubic-bezier(0.32, 0.72, 0, 1); }
+    .swipe-delete-action {
+      position: absolute; right: 0; top: 0; bottom: 0;
+      display: flex; align-items: center; padding-right: 12px;
+    }
+
+    /* 长按提示 */
+    @keyframes longPressHint {
+      0%, 100% { opacity: 0.5; }
+      50% { opacity: 1; }
+    }
+    .long-hint { animation: longPressHint 1.5s ease-in-out infinite; }
+
+    /* 下拉箭头动画 */
+    @keyframes pullArrow {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(4px); }
+    }
+    .pull-arrow { animation: pullArrow 800ms ease-in-out infinite; }
+  </style>
+</head>
+<body class="bg-[#0D0B1A] min-h-screen font-sans antialiased">
+
+  <!-- ============ 触发按钮区域 ============ -->
+  <div id="root"></div>
+
+  <!-- ============ Portal 挂载点 ============ -->
+  <div id="portal-root"></div>
+
+  <script type="text/babel">
+  // ================================================================
+  //  依赖解构
+  // ================================================================
+  const { useState, useRef, useEffect, useCallback, useMemo, createContext, useContext } = React;
+  const { motion, AnimatePresence, LayoutGroup, layout } = window.Motion;
+
+  // ================================================================
+  //  常量 & 配置
+  // ================================================================
+  const COLORS = {
+    bgDark: '#0D0B1A',
+    bgPanel: '#1E1B38',
+    bgCard: '#2A2545',
+    brandPrimary: '#B39EEB',
+    brandSecondary: '#F1A7C5',
+    danger: '#FF3B30',
+    overlay: 'rgba(0,0,0,0.4)',
+  };
+
+  const MAX_CHARS = 200;
+  const PANEL_HEIGHT_PCT = 60;
+  const DRAG_CLOSE_THRESHOLD_RATIO = 0.2;
+
+  // 当前用户ID（用于判断是否为自己的评论）
+  const CURRENT_USER_ID = 'me';
+
+  // ================================================================
+  //  SVG 图标组件
+  // ================================================================
+  const IconX = ({ size = 14 }) => (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M18 6L6 18"/><path d="M6 6l12 12"/>
+    </svg>
+  );
+
+  const IconHeart = ({ size = 14, filled = false, color }) => (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill={filled ? (color || COLORS.brandSecondary) : "none"} stroke={filled ? (color || COLORS.brandSecondary) : "currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
+    </svg>
+  );
+
+  const IconSend = ({ size = 16 }) => (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>
+    </svg>
+  );
+
+  const IconLoader = ({ size = 16 }) => (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="animate-spin" style={{ animation: 'spin 800ms linear infinite' }}>
+      <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
+    </svg>
+  );
+
+  const IconChevronDown = ({ size = 20 }) => (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="m6 9 6 6 6-6"/>
+    </svg>
+  );
+
+  const IconMsgCircle = ({ size = 40 }) => (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+    </svg>
+  );
+
+  const IconTrash = ({ size = 14 }) => (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+    </svg>
+  );
+
+  // ================================================================
+  //  工具函数
+  // ================================================================
+  function hashCode(str) {
+    let hash = 0;
+    for (let i = 0; i < str.length; i++) {
+      const char = str.charCodeAt(i);
+      hash = ((hash << 5) - hash) + char;
+      hash |= 0;
+    }
+    return Math.abs(hash);
+  }
+
+  function avatarUrl(userId) {
+    const imgId = hashCode(userId) % 70 + 1;
+    return `./assets/local-images/pravatar-${imgId}.jpg`;
+  }
+
+  function timeAgo(minutesAgo) {
+    return new Date(Date.now() - minutesAgo * 60 * 1000);
+  }
+
+  function formatRelativeTime(dateStr) {
+    const date = new Date(dateStr);
+    const now = new Date();
+    const diffMs = now.getTime() - date.getTime();
+    const diffSec = Math.floor(diffMs / 1000);
+    const diffMin = Math.floor(diffSec / 60);
+    const diffHour = Math.floor(diffMin / 60);
+    const diffDay = Math.floor(diffHour / 24);
+
+    if (diffSec < 60) return '刚刚';
+    if (diffMin < 60) return `${diffMin}分钟前`;
+    if (diffHour < 24) return `${diffHour}小时前`;
+    if (diffDay === 1) return '昨天';
+    if (diffDay < 30) return `${diffDay}天前`;
+    return `${date.getMonth() + 1}-${date.getDate()}`;
+  }
+
+  function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  function countTotalComments(list) {
+    let total = 0;
+    for (const c of list) {
+      total += 1;
+      if (c.replies && c.replies.length > 0) {
+        total += c.replies.length;
+      }
+    }
+    return total;
+  }
+
+  // ================================================================
+  //  初始数据 (5+ 条主评论, 3条带二级回复, 含@提及)
+  // ================================================================
+  const INITIAL_COMMENTS = [
+    {
+      id: 'c1', authorId: 'user-005', authorName: '许安然', authorAvatar: avatarUrl('user-005'),
+      content: '我也喜欢在书店待着！最近在看《百年孤独》，你呢？@林小鹿 推荐一本好书吧~',
+      likeCount: 12, isLiked: false, createdAt: timeAgo(20),
+      replies: [
+        { id: 'c1r1', authorId: 'user-001', authorName: '林小鹿', authorAvatar: avatarUrl('user-001'),
+          content: '@许安然 《百年孤独》太经典了！我之前看过，马尔克斯的文笔真的很棒',
+          parentId: 'c1', replyToUserName: '许安然', likeCount: 5, isLiked: false, createdAt: timeAgo(18) },
+        { id: 'c1r2', authorId: 'user-007', authorName: '夏浅浅', authorAvatar: avatarUrl('user-007'),
+          content: '推荐《小王子》，每次重读都有新的感悟~',
+          parentId: 'c1', replyToUserName: '许安然', likeCount: 8, isLiked: true, createdAt: timeAgo(15) },
+        { id: 'c1r3', authorId: 'user-009', authorName: '唐糖', authorAvatar: avatarUrl('user-009'),
+          content: '@许安然 我最近在看《挪威的森林》，村上春树的文字很有氛围感',
+          parentId: 'c1', replyToUserName: '许安然', likeCount: 3, isLiked: false, createdAt: timeAgo(12) },
+      ]
+    },
+    {
+      id: 'c2', authorId: 'me', authorName: '我', authorAvatar: avatarUrl('me'),
+      content: '慢下来真的很重要，现在的生活节奏太快了，有时候需要停下来感受一下身边的小美好。',
+      likeCount: 7, isLiked: true, createdAt: timeAgo(10)
+    },
+    {
+      id: 'c3', authorId: 'user-011', authorName: '宋雨桐', authorAvatar: avatarUrl('user-011'),
+      content: '在重读《月亮与六便士》，每次都有不同的感受。毛姆对人性的洞察真的太深刻了',
+      likeCount: 9, isLiked: true, createdAt: timeAgo(5),
+      replies: [
+        { id: 'c3r1', authorId: 'user-001', authorName: '林小鹿', authorAvatar: avatarUrl('user-001'),
+          content: '@宋雨桐 毛姆的书都很耐读！这本我看过两遍了',
+          parentId: 'c3', replyToUserName: '宋雨桐', likeCount: 3, isLiked: false, createdAt: timeAgo(3) },
+        { id: 'c3r2', authorId: 'user-002', authorName: '陈思远', authorAvatar: avatarUrl('user-002'),
+          content: '这本书确实经典！斯特里克兰德的选择让人深思',
+          parentId: 'c3', replyToUserName: '宋雨桐', likeCount: 2, isLiked: false, createdAt: timeAgo(2) },
+      ]
+    },
+    {
+      id: 'c4', authorId: 'user-002', authorName: '陈思远', authorAvatar: avatarUrl('user-002'),
+      content: '刚跑完10公里！虽然累但感觉整个人都通透了，推荐大家都试试运动~ @赵星辰 明天一起？',
+      likeCount: 15, isLiked: false, createdAt: timeAgo(40),
+      replies: [
+        { id: 'c4r1', authorId: 'user-006', authorName: '顾北辰', authorAvatar: avatarUrl('user-006'),
+          content: '@陈思远 大佬！10公里太强了，我才跑到5公里就喘得不行',
+          parentId: 'c4', replyToUserName: '陈思远', likeCount: 6, isLiked: false, createdAt: timeAgo(38) },
+        { id: 'c4r2', authorId: 'user-014', authorName: '赵星辰', authorAvatar: avatarUrl('user-014'),
+          content: '@陈思远 一起！明天早上6点曲江池见',
+          parentId: 'c4', replyToUserName: '陈思远', likeCount: 4, isLiked: false, createdAt: timeAgo(35) },
+      ]
+    },
+    {
+      id: 'c5', authorId: 'fangxiaomeng', authorName: '方小萌', authorAvatar: avatarUrl('fangxiaomeng'),
+      content: '今天的日落也太美了吧！下班路上随手拍了一张，分享给大家~',
+      likeCount: 24, isLiked: true, createdAt: timeAgo(170),
+      replies: [
+        { id: 'c5r1', authorId: 'user-005', authorName: '许安然', authorAvatar: avatarUrl('user-005'),
+          content: '@方小萌 谢谢夸奖！其实只是随手拍的，光线太好啦',
+          parentId: 'c5', replyToUserName: '方小萌', likeCount: 8, isLiked: false, createdAt: timeAgo(165) },
+        { id: 'c5r2', authorId: 'user-001', authorName: '林小鹿', authorAvatar: avatarUrl('user-001'),
+          content: '曲江池的日落确实是一绝，上次去也拍了好多',
+          parentId: 'c5', replyToUserName: '方小萌', likeCount: 5, isLiked: false, createdAt: timeAgo(160) },
+        { id: 'c5r3', authorId: 'user-003', authorName: '苏晴', authorAvatar: avatarUrl('user-003'),
+          content: '@方小萌 太美了！求原图！',
+          parentId: 'c5', replyToUserName: '方小萌', likeCount: 3, isLiked: false, createdAt: timeAgo(155) },
+      ]
+    },
+  ];
+
+  // ================================================================
+  //  评论项组件 (含滑动删除)
+  // ================================================================
+  function CommentItem({ comment, onLike, onReply, onDelete, isNew, isMyComment }) {
+    const [swipeX, setSwipeX] = useState(0);
+    const [showDelete, setShowDelete] = useState(false);
+    const touchStartX = useRef(0);
+    const touchStartY = useRef(0);
+    const longPressTimer = useRef(null);
+
+    const handleTouchStart = (e) => {
+      touchStartX.current = e.touches[0].clientX;
+      touchStartY.current = e.touches[0].clientY;
+
+      // 长按检测 (仅自己的评论)
+      if (isMyComment) {
+        longPressTimer.current = setTimeout(() => {
+          setShowDelete(true);
+        }, 500);
+      }
+    };
+
+    const handleTouchMove = (e) => {
+      // 清除长按计时器
+      if (longPressTimer.current) {
+        clearTimeout(longPressTimer.current);
+        longPressTimer.current = null;
+      }
+
+      const deltaX = e.touches[0].clientX - touchStartX.current;
+      const deltaY = Math.abs(e.touches[0].clientY - touchStartY.current);
+
+      // 仅水平滑动且是左滑
+      if (deltaY < 30 && deltaX < -10 && isMyComment) {
+        setSwipeX(Math.max(deltaX, -80));
+      }
+    };
+
+    const handleTouchEnd = () => {
+      if (longPressTimer.current) {
+        clearTimeout(longPressTimer.current);
+        longPressTimer.current = null;
+      }
+
+      if (swipeX < -50) {
+        setSwipeX(-80);
+        setShowDelete(true);
+      } else {
+        setSwipeX(0);
+        setShowDelete(false);
+      }
+    };
+
+    const handleDelete = () => {
+      onDelete(comment.id);
+      setSwipeX(0);
+      setShowDelete(false);
+    };
+
+    const handleCancelDelete = () => {
+      setSwipeX(0);
+      setShowDelete(false);
+    };
+
+    return (
+      <motion.div
+        initial={isNew ? { opacity: 0, y: -12 } : false}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+        className="space-y-2.5"
+      >
+        {/* 主评论 */}
+        <div
+          className={`swipe-delete-container ${isMyComment ? '' : ''}`}
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={handleTouchEnd}
+        >
+          <div
+            className="swipe-delete-content"
+            style={{ transform: `translateX(${swipeX}px)` }}
+          >
+            <div className="flex gap-2.5">
+              <img
+                src={comment.authorAvatar}
+                alt={comment.authorName}
+                className="w-8 h-8 rounded-full shrink-0 object-cover bg-[#2A2545]"
+              />
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 mb-0.5">
+                  <span className="font-medium text-sm text-white truncate">{comment.authorName}</span>
+                  {isMyComment && (
+                    <span className="text-[10px] text-white/30 border border-white/10 px-1.5 py-0.5 rounded">我的</span>
+                  )}
+                  <span className="text-xs text-white/40 shrink-0">{formatRelativeTime(comment.createdAt)}</span>
+                </div>
+
+                {/* 评论内容 - line-clamp:3 */}
+                <p className="text-sm text-white/70 leading-relaxed line-clamp-3 break-words">
+                  {renderContentWithMention(comment.content)}
+                </p>
+
+                {/* 操作栏 */}
+                <div className="flex items-center gap-3 mt-1.5">
+                  {/* 点赞按钮 */}
+                  <LikeButton
+                    isLiked={comment.isLiked}
+                    count={comment.likeCount}
+                    onClick={() => onLike(comment.id)}
+                  />
+
+                  {/* 回复按钮 */}
+                  <button
+                    onClick={() => onReply(comment.id, comment.authorName)}
+                    className="text-xs text-white/40 hover:text-white/60 transition-colors cursor-pointer"
+                  >
+                    回复
+                  </button>
+
+                  {/* 长按提示 */}
+                  {isMyComment && !showDelete && (
+                    <span className="text-[10px] text-white/20 long-hint">长按可删除</span>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* 删除按钮区域 */}
+          <AnimatePresence>
+            {(showDelete || swipeX < -50) && isMyComment && (
+              <motion.div
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: 20 }}
+                className="swipe-delete-action"
+              >
+                <button
+                  onClick={handleCancelDelete}
+                  className="px-3 py-2 text-xs text-white/50 hover:text-white cursor-pointer mr-1"
+                >
+                  取消
+                </button>
+                <button
+                  onClick={handleDelete}
+                  className="flex items-center gap-1 px-3 py-2 bg-[#FF3B30] text-white rounded-lg text-xs cursor-pointer hover:bg-[#FF3B30]/90 transition-colors"
+                >
+                  <IconTrash size={12} />
+                  删除
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+
+        {/* 二级回复列表 - 缩进8px */}
+        {comment.replies && comment.replies.length > 0 && (
+          <div className="pl-6 ml-10 border-l-2 border-white/10 space-y-2.5">
+            {comment.replies.map(reply => (
+              <SubReplyItem
+                key={reply.id}
+                reply={reply}
+                onLike={onLike}
+                onReply={onReply}
+                isMyComment={reply.authorId === CURRENT_USER_ID}
+                onDelete={onDelete}
+              />
+            ))}
+          </div>
+        )}
+      </motion.div>
+    );
+  }
+
+  // ================================================================
+  //  二级回复组件
+  // ================================================================
+  function SubReplyItem({ reply, onLike, onReply, isMyComment, onDelete }) {
+    const atPrefix = reply.replyToUserName ? (
+      <span className="text-[#B39EEB] text-xs mr-1">@{escapeHtml(reply.replyToUserName)}</span>
+    ) : null;
+
+    return (
+      <div className="flex gap-2 pl-2">
+        <img
+          src={reply.authorAvatar}
+          alt={reply.authorName}
+          className="w-7 h-7 rounded-full shrink-0 object-cover bg-[#2A2545]"
+        />
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 mb-0.5">
+            <span className="font-medium text-sm text-white truncate">{reply.authorName}</span>
+            {isMyComment && (
+              <span className="text-[10px] text-white/30 border border-white/10 px-1 py-0.5 rounded">我的</span>
+            )}
+            <span className="text-xs text-white/40 shrink-0">{formatRelativeTime(reply.createdAt)}</span>
+          </div>
+          <p className="text-sm text-white/70 leading-relaxed line-clamp-2 break-words">
+            {atPrefix}{renderContentWithMention(reply.content)}
+          </p>
+          <div className="flex items-center gap-3 mt-1">
+            <LikeButton
+              isLiked={reply.isLiked}
+              count={reply.likeCount}
+              onClick={() => onLike(reply.id)}
+            />
+            <button
+              onClick={() => onReply(reply.parentId || reply.id, reply.authorName)}
+              className="text-xs text-white/40 hover:text-white/60 transition-colors cursor-pointer"
+            >
+              回复
+            </button>
+            {isMyComment && (
+              <button
+                onClick={() => onDelete(reply.id)}
+                className="text-xs text-[#FF3B30]/60 hover:text-[#FF3B30] transition-colors cursor-pointer"
+              >
+                删除
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ================================================================
+  //  点赞按钮组件 (带心形缩放动画)
+  // ================================================================
+  function LikeButton({ isLiked, count, onClick }) {
+    const [scale, setScale] = useState(1);
+
+    const handleClick = () => {
+      // 缩放动画
+      setScale(1.25);
+      setTimeout(() => setScale(1), 200);
+      onClick();
+    };
+
+    return (
+      <button
+        onClick={handleClick}
+        className="flex items-center gap-1 cursor-pointer group"
+      >
+        <motion.span
+          animate={{ scale }}
+          transition={{ duration: 0.2, ease: "easeOut" }}
+          className={isLiked ? 'text-[#F1A7C5]' : 'text-white/40 group-hover:text-white/60'}
+        >
+          <IconHeart size={14} filled={isLiked} />
+        </motion.span>
+        <span className={`text-xs ${isLiked ? 'text-[#F1A7C5]' : 'text-white/40'}`}>
+          {count}
+        </span>
+      </button>
+    );
+  }
+
+  // ================================================================
+  //  内容渲染 (@提及高亮)
+  // ================================================================
+  function renderContentWithMention(content) {
+    // 简单的@提及解析
+    const parts = content.split(/(@\S+)/g);
+    return parts.map((part, i) =>
+      part.startsWith('@') ? (
+        <span key={i} className="text-[#B39EEB]">{part}</span>
+      ) : (
+        <span key={i}>{escapeHtml(part)}</span>
+      )
+    );
+  }
+
+  // ================================================================
+  //  输入框状态机组件
+  // ================================================================
+  const INPUT_STATES = {
+    DEFAULT: 'default',       // placeholder "写评论…"
+    FOCUSED: 'focused',       // border高亮 #B39EEB + 键盘弹出面板上移
+    REPLYING: 'replying',     // 前缀"回复 @用户名:" + 可删×
+    TYPING: 'typing',         // 右侧字数统计 current/200
+    EXCEEDED: 'exceeded',    // 字数标红 #FF3B30 + 发送置灰
+    SENDING: 'sending',       // loading旋转 + input disabled
+    SUCCESS: 'success',       // 评论animate插入top + 清空
+  };
+
+  function CommentInput({
+    inputText,
+    setInputText,
+    replyTarget,
+    cancelReply,
+    onSend,
+    isSending,
+  }) {
+    const textareaRef = useRef(null);
+    const [isFocused, setIsFocused] = useState(false);
+
+    // 计算当前状态
+    const currentState = useMemo(() => {
+      if (isSending) return INPUT_STATES.SENDING;
+      if (inputText.length > MAX_CHARS) return INPUT_STATES.EXCEEDED;
+      if (inputText.length > 0 && replyTarget) return INPUT_STATES.REPLYING;
+      if (inputText.length > 0) return INPUT_STATES.TYPING;
+      if (replyTarget) return INPUT_STATES.REPLYING;
+      if (isFocused) return INPUT_STATES.FOCUSED;
+      return INPUT_STATES.DEFAULT;
+    }, [inputText, replyTarget, isSending, isFocused]);
+
+    const canSend = inputText.trim().length > 0 && inputText.length <= MAX_CHARS;
+    const showCharCount = [INPUT_STATES.TYPING, INPUT_STATES.REPLYING, INPUT_STATES.EXCEEDED].includes(currentState);
+
+    // 聚焦时自动调整
+    useEffect(() => {
+      if (replyTarget && textareaRef.current) {
+        textareaRef.current.focus();
+      }
+    }, [replyTarget]);
+
+    const handleInput = (e) => {
+      setInputText(e.target.value);
+    };
+
+    const handleKeyDown = (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        if (canSend && !isSending) onSend();
+      }
+    };
+
+    // 边框颜色
+    const borderColor = (() => {
+      switch (currentState) {
+        case INPUT_STATES.FOCUSED:
+        case INPUT_STATES.TYPING:
+        case INPUT_STATES.REPLYING:
+          return 'border-[#B39EEB]/50';
+        case INPUT_STATES.EXCEEDED:
+          return 'border-[#FF3B30]/50';
+        default:
+          return 'border-white/10';
+      }
+    })();
+
+    return (
+      <div className="shrink-0 border-t border-white/5 px-4 py-3 bg-[#1E1B38]">
+        {/* 回复前缀标签 */}
+        <AnimatePresence>
+          {replyTarget && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              className="flex items-center gap-2 mb-2 px-1 overflow-hidden"
+            >
+              <span className="text-xs text-[#B39EEB] bg-[#B39EEB]/10 px-2 py-1 rounded-md flex items-center gap-1.5 max-w-[80%]">
+                回复 @{escapeHtml(replyTarget.userName)}：
+                <button
+                  onClick={cancelReply}
+                  className="ml-0.5 text-[#B39EEB]/60 hover:text-[#B39EEB] transition-colors cursor-pointer"
+                >
+                  <IconX size={12} />
+                </button>
+              </span>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* 输入框行 */}
+        <div className="flex items-end gap-2">
+          <div className={`flex-1 relative rounded-xl border ${borderColor} transition-colors duration-200`}>
+            <textarea
+              ref={textareaRef}
+              value={inputText}
+              onChange={handleInput}
+              onKeyDown={handleKeyDown}
+              onFocus={() => setIsFocused(true)}
+              onBlur={() => setIsFocused(false)}
+              disabled={isSending}
+              rows={Math.min(3, Math.max(1, Math.ceil(inputText.length / 20)))}
+              maxLength={MAX_CHARS + 1}
+              placeholder={
+                replyTarget
+                  ? `回复 @${replyTarget.userName}...`
+                  : '写评论...'
+              }
+              className={`w-full bg-transparent text-sm text-white placeholder:text-white/30 px-3 py-2.5 resize-none outline-none rounded-xl disabled:opacity-50 ${
+                currentState === INPUT_STATES.EXCEEDED ? 'pr-16' : ''
+              }`}
+            />
+
+            {/* 字数统计 */}
+            <AnimatePresence>
+              {showCharCount && (
+                <motion.span
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  className={`absolute right-2 bottom-1.5 text-[10px] ${
+                    currentState === INPUT_STATES.EXCEEDED
+                      ? 'text-[#FF3B30]'
+                      : 'text-white/30'
+                  }`}
+                >
+                  {inputText.length}/{MAX_CHARS}
+                </motion.span>
+              )}
+            </AnimatePresence>
+          </div>
+
+          {/* 发送按钮 */}
+          <motion.button
+            whileTap={{ scale: 0.92 }}
+            onClick={canSend && !isSending ? onSend : undefined}
+            disabled={!canSend || isSending}
+            className={`shrink-0 w-9 h-9 rounded-xl flex items-center justify-center transition-all cursor-pointer ${
+              canSend && !isSending
+                ? 'bg-gradient-to-r from-[#B39EEB] to-[#F1A7C5] text-white shadow-lg shadow-[#B39EEB]/20'
+                : 'bg-white/5 text-white/20 cursor-not-allowed'
+            }`}
+          >
+            {isSending ? <IconLoader size={16} /> : <IconSend size={16} />}
+          </motion.button>
+        </div>
+      </div>
+    );
+  }
+
+  // ================================================================
+  //  排序切换组件 (layoutId 动画)
+  // ================================================================
+  function SortSwitch({ sortType, onSortChange }) {
+    return (
+      <LayoutGroup>
+        <div className="flex items-center gap-1 relative bg-white/5 rounded-lg p-0.5">
+          <button
+            layout
+            onClick={() => onSortChange('time')}
+            className={`relative px-3 py-1.5 text-xs rounded-md transition-colors cursor-pointer z-10 ${
+              sortType === 'time'
+                ? 'text-white font-medium'
+                : 'text-white/50 hover:text-white/70'
+            }`}
+          >
+            按时间
+            {sortType === 'time' && (
+              <motion.div
+                layoutId="sort-indicator"
+                className="absolute inset-0 bg-[#B39EEB]/20 rounded-md"
+                transition={{ type: "spring", bounce: 0.2, duration: 0.4 }}
+              />
+            )}
+          </button>
+          <button
+            layout
+            onClick={() => onSortChange('hot')}
+            className={`relative px-3 py-1.5 text-xs rounded-md transition-colors cursor-pointer z-10 ${
+              sortType === 'hot'
+                ? 'text-white font-medium'
+                : 'text-white/50 hover:text-white/70'
+            }`}
+          >
+            按热度
+            {sortType === 'hot' && (
+              <motion.div
+                layoutId="sort-indicator"
+                className="absolute inset-0 bg-[#B39EEB]/20 rounded-md"
+                transition={{ type: "spring", bounce: 0.2, duration: 0.4 }}
+              />
+            )}
+          </button>
+        </div>
+      </LayoutGroup>
+    );
+  }
+
+  // ================================================================
+  //  评论面板主组件 (Portal 渲染)
+  // ================================================================
+  function CommentPanel({ isOpen, onClose, comments, setComments }) {
+    const [sortType, setSortType] = useState('time');
+    const [inputText, setInputText] = useState('');
+    const [replyTarget, setReplyTarget] = useState(null); // { commentId, userName } | null
+    const [isSending, setIsSending] = useState(false);
+    const [newCommentId, setNewCommentId] = useState(null);
+
+    const listRef = useRef(null);
+    const panelRef = useRef(null);
+
+    // 拖拽关闭状态
+    const dragState = useRef({ startY: 0, currentY: 0, isDragging: false });
+    const [dragOffset, setDragOffset] = useState(0);
+    const [listAtTop, setListAtTop] = useState(true);
+
+    // 监听列表滚动位置
+    useEffect(() => {
+      const listEl = listRef.current;
+      if (!listEl) return;
+
+      const handleScroll = () => {
+        setListAtTop(listEl.scrollTop <= 5);
+      };
+      listEl.addEventListener('scroll', handleScroll);
+      return () => listEl.removeEventListener('scroll', handleScroll);
+    }, [isOpen]);
+
+    // 排序后的评论
+    const sortedComments = useMemo(() => {
+      const sorted = [...comments];
+      if (sortType === 'time') {
+        sorted.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      } else {
+        sorted.sort((a, b) => b.likeCount - a.likeCount);
+      }
+      return sorted;
+    }, [comments, sortType]);
+
+    const totalCount = countTotalComments(comments);
+
+    // ---- 操作函数 ----
+
+    const handleLike = useCallback((commentId) => {
+      setComments(prev => prev.map(c => {
+        if (c.id === commentId) {
+          return { ...c, isLiked: !c.isLiked, likeCount: c.isLiked ? c.likeCount - 1 : c.likeCount + 1 };
+        }
+        if (c.replies) {
+          return {
+            ...c,
+            replies: c.replies.map(r => {
+              if (r.id === commentId) {
+                return { ...r, isLiked: !r.isLiked, likeCount: r.isLiked ? r.likeCount - 1 : r.likeCount + 1 };
+              }
+              return r;
+            })
+          };
+        }
+        return c;
+      }));
+    }, [setComments]);
+
+    const handleReply = useCallback((commentId, userName) => {
+      setReplyTarget({ commentId, userName });
+      setInputText('');
+    }, []);
+
+    const cancelReply = useCallback(() => {
+      setReplyTarget(null);
+    }, []);
+
+    const handleDelete = useCallback((commentId) => {
+      setComments(prev => {
+        // 先尝试从主评论中删除
+        const filtered = prev.filter(c => c.id !== commentId);
+        if (filtered.length < prev.length) return filtered;
+
+        // 再尝试从replies中删除
+        return prev.map(c => {
+          if (c.replies) {
+            return { ...c, replies: c.replies.filter(r => r.id !== commentId) };
+          }
+          return c;
+        });
+      });
+    }, [setComments]);
+
+    const handleSend = useCallback(() => {
+      const text = inputText.trim();
+      if (!text || text.length > MAX_CHARS || isSending) return;
+
+      setIsSending(true);
+
+      // 模拟网络延迟
+      setTimeout(() => {
+        const now = new Date();
+        const newId = `comment-${Date.now()}`;
+
+        if (replyTarget) {
+          // 二级回复
+          setComments(prev => prev.map(c => {
+            if (c.id === replyTarget.commentId) {
+              return {
+                ...c,
+                replies: [...(c.replies || []), {
+                  id: `reply-${Date.now()}`,
+                  authorId: CURRENT_USER_ID,
+                  authorName: '我',
+                  authorAvatar: avatarUrl('me'),
+                  content: text,
+                  parentId: c.id,
+                  replyToUserName: replyTarget.userName,
+                  likeCount: 0,
+                  isLiked: false,
+                  createdAt: now
+                }]
+              };
+            }
+            return c;
+          }));
+        } else {
+          // 一级评论插入顶部
+          setComments(prev => [{
+            id: newId,
+            authorId: CURRENT_USER_ID,
+            authorName: '我',
+            authorAvatar: avatarUrl('me'),
+            content: text,
+            likeCount: 0,
+            isLiked: false,
+            createdAt: now
+          }, ...prev]);
+          setNewCommentId(newId);
+        }
+
+        setInputText('');
+        setReplyTarget(null);
+        setIsSending(false);
+
+        // 滚动到顶部显示新评论
+        setTimeout(() => {
+          if (listRef.current) listRef.current.scrollTop = 0;
+          setNewCommentId(null);
+        }, 500);
+      }, 600);
+    }, [inputText, replyTarget, isSending, setComments]);
+
+    // ---- 拖拽关闭事件 ----
+    const handleDragStart = (e) => {
+      // 只有列表在顶部才允许拖拽关闭
+      if (!listAtTop) return;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      dragState.current = { startY: clientY, currentY: clientY, isDragging: true };
+    };
+
+    const handleDragMove = (e) => {
+      if (!dragState.current.isDragging || !listAtTop) return;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      dragState.current.currentY = clientY;
+      const delta = dragState.current.currentY - dragState.current.starty;
+      if (delta > 0) {
+        setDragOffset(delta);
+      }
+    };
+
+    const handleDragEnd = () => {
+      if (!dragState.current.isDragging) return;
+      dragState.current.isDragging = false;
+      const panelHeight = window.innerHeight * (PANEL_HEIGHT_PCT / 100);
+      const threshold = panelHeight * DRAG_CLOSE_THRESHOLD_RATIO;
+
+      if (dragOffset > threshold) {
+        onClose();
+      }
+      setDragOffset(0);
+    };
+
+    // 面板变体
+    const panelVariants = {
+      hidden: { y: "100%" },
+      visible: {
+        y: 0,
+        transition: { duration: 0.35, ease: [0.32, 0.72, 0, 1] }
+      },
+      exit: {
+        y: "100%",
+        transition: { duration: 0.3, ease: [0.55, 0, 1, 0.45] }
+      }
+    };
+
+    const overlayVariants = {
+      hidden: { opacity: 0 },
+      visible: { opacity: 1, transition: { duration: 0.25 } },
+      exit: { opacity: 0, transition: { duration: 0.2 } }
+    };
+
+    return (
+      <AnimatePresence>
+        {isOpen && (
+          <>
+            {/* 背景蒙层 */}
+            <motion.div
+              key="overlay"
+              variants={overlayVariants}
+              initial="hidden"
+              animate="visible"
+              exit="exit"
+              style={{ backgroundColor: COLORS.overlay }}
+              className="fixed inset-0 z-[50]"
+              onClick={onClose}
+            />
+
+            {/* 面板主体 */}
+            <motion.div
+              key="panel"
+              ref={panelRef}
+              variants={panelVariants}
+              initial="hidden"
+              animate="visible"
+              exit="exit"
+              style={{
+                height: `${PANEL_HEIGHT_PCT}vh`,
+                maxHeight: '80vh',
+                transform: dragOffset > 0 ? `translateY(${dragOffset}px)` : undefined,
+              }}
+              className="fixed bottom-0 left-0 right-0 rounded-t-2xl bg-[#1E1B38] z-[50] flex flex-col select-none"
+              onTouchStart={handleDragStart}
+              onMouseDown={handleDragStart}
+              onTouchMove={handleDragMove}
+              onMouseMove={handleDragMove}
+              onTouchEnd={handleDragEnd}
+              onMouseUp={handleDragEnd}
+              onMouseLeave={() => { if (dragState.current.isDragging) { dragState.current.isDragging = false; setDragOffset(0); } }}
+            >
+              {/* ===== 头部区域 ===== */}
+              <div className="flex items-center justify-between px-4 py-3 border-b border-white/5 shrink-0 relative">
+                {/* 拖拽指示条 */}
+                <div className="absolute top-1.5 left-1/2 -translate-x-1/2 w-10 h-1 rounded-full bg-white/20 cursor-grab active:cursor-grabbing" />
+
+                <div className="w-full flex items-center justify-between pt-1">
+                  {/* 标题 */}
+                  <h2 className="font-semibold text-white text-base">
+                    评论 ({totalCount})
+                  </h2>
+
+                  {/* 排序切换 (layoutId 动画) */}
+                  <SortSwitch sortType={sortType} onSortChange={setSortType} />
+                </div>
+
+                {/* 下拉提示 (仅在列表顶部显示) */}
+                {listAtTop && (
+                  <div className="absolute -top-6 left-1/2 -translate-x-1/2 text-white/30">
+                    <IconChevronDown size={16} className="pull-arrow" />
+                  </div>
+                )}
+              </div>
+
+              {/* ===== 评论列表区域 ===== */}
+              <div
+                ref={listRef}
+                className="overflow-y-auto flex-1 px-4 py-3 space-y-4 comment-scroll"
+                style={{ overscrollBehavior: 'contain' }}
+              >
+                {sortedComments.length > 0 ? (
+                  sortedComments.map(c => (
+                    <CommentItem
+                      key={c.id}
+                      comment={c}
+                      isNew={c.id === newCommentId}
+                      isMyComment={c.authorId === CURRENT_USER_ID}
+                      onLike={handleLike}
+                      onReply={handleReply}
+                      onDelete={handleDelete}
+                    />
+                  ))
+                ) : (
+                  <div className="flex flex-col items-center justify-center py-16 text-white/30">
+                    <IconMsgCircle size={40} className="opacity-50" />
+                    <p className="mt-3 text-sm">暂无评论，快来抢沙发吧~</p>
+                  </div>
+                )}
+              </div>
+
+              {/* ===== 底部输入区 (7种状态机) ===== */}
+              <CommentInput
+                inputText={inputText}
+                setInputText={setInputText}
+                replyTarget={replyTarget}
+                cancelReply={cancelReply}
+                onSend={handleSend}
+                isSending={isSending}
+              />
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+    );
+  }
+
+  // ================================================================
+  //  主应用组件
+  // ================================================================
+  function App() {
+    const [panelOpen, setPanelOpen] = useState(false);
+    const [comments, setComments] = useState(INITIAL_COMMENTS);
+
+    useEffect(() => {
+      if (panelOpen) {
+        document.body.classList.add('panel-open');
+      } else {
+        document.body.classList.remove('panel-open');
+      }
+      return () => document.body.classList.remove('panel-open');
+    }, [panelOpen]);
+
+    return (
+      <div className="flex flex-col items-center justify-center min-h-screen px-6">
+        <div className="text-center space-y-8">
+          {/* 模拟动态卡片 */}
+          <div className="bg-[#1E1B38] rounded-2xl p-6 max-w-sm mx-auto shadow-xl shadow-black/20 border border-white/5">
+            <div className="flex items-center gap-3 mb-4">
+              <img
+                src={avatarUrl('linxiaolu')}
+                className="w-11 h-11 rounded-full bg-[#2A2545]"
+                alt=""
+              />
+              <div>
+                <p className="font-semibold text-white text-sm">林小鹿</p>
+                <p className="text-xs text-white/40">25分钟前</p>
+              </div>
+            </div>
+            <p className="text-sm text-white/80 leading-relaxed mb-4">
+              今天在书店待了一整个下午，翻到了一本很久以前就想读的书。有时候觉得，慢下来的时光才是最珍贵的。
+            </p>
+            <div className="flex items-center gap-6 pt-2 border-t border-white/5">
+              <button
+                onClick={() => setPanelOpen(true)}
+                className="flex items-center gap-1.5 text-white/50 hover:text-white transition-colors cursor-pointer group"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="group-hover:text-[#B39EEB] transition-colors">
+                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                </svg>
+                <span className="text-xs font-medium">{countTotalComments(comments)}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* 打开面板按钮 */}
+          <motion.button
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.97 }}
+            onClick={() => setPanelOpen(true)}
+            className="px-8 py-3 bg-gradient-to-r from-[#B39EEB] to-[#F1A7C5] text-white rounded-full font-medium shadow-lg shadow-[#B39EEB]/20 hover:shadow-[#B39EEB]/30 transition-all active:scale-95 cursor-pointer"
+          >
+            打开评论面板
+          </motion.button>
+
+          <p className="text-white/30 text-xs">点击上方按钮或卡片评论图标打开评论面板</p>
+        </div>
+
+        {/* 评论面板 (Portal 渲染) */}
+        {typeof ReactDOM !== 'undefined' && ReactDOM.createPortal ? (
+          ReactDOM.createPortal(
+            <CommentPanel
+              isOpen={panelOpen}
+              onClose={() => setPanelOpen(false)}
+              comments={comments}
+              setComments={setComments}
+            />,
+            document.getElementById('portal-root')
+          )
+        ) : (
+          <CommentPanel
+            isOpen={panelOpen}
+            onClose={() => setPanelOpen(false)}
+            comments={comments}
+            setComments={setComments}
+          />
+        )}
+      </div>
+    );
+  }
+
+  // ================================================================
+  //  渲染入口
+  // ================================================================
+  const root = ReactDOM.createRoot(document.getElementById('root'));
+  root.render(<App />);
+  </script>
+</body>
+</html>

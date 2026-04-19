@@ -1,0 +1,1997 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>他人资料 - IU Social</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+      background: #1E1B38;
+      overflow-x: hidden;
+    }
+    #root { width: 100%; min-height: 100vh; }
+
+    /* ========== Page Entry Animation (350ms from right) ========== */
+    @keyframes pageSlideIn {
+      from { opacity: 0; transform: translateX(100%); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+    .page-enter {
+      animation: pageSlideIn 350ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    }
+
+    /* ========== Spring Fade-In Up ========== */
+    @keyframes springFadeInUp {
+      0%   { opacity: 0; transform: translateY(24px) scale(0.96); }
+      60%  { transform: translateY(-2px) scale(1.01); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .spring-fade-in-up {
+      animation: springFadeInUp 400ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    /* ========== Card Scale-In with Spring ========== */
+    @keyframes cardSpringIn {
+      0%   { opacity: 0; transform: scale(0.92); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    .card-spring-in {
+      animation: cardSpringIn 350ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    /* ========== Button Press Effect (scale to 0.95) ========== */
+    .btn-press {
+      transition: transform 200ms cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .btn-press:active {
+      transform: scale(0.95) !important;
+    }
+
+    /* ========== Card Spring Press ========== */
+    .card-press {
+      transition: transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .card-press:active {
+      transform: scale(0.97) !important;
+    }
+
+    /* ========== Horizontal Scroll for Tags ========== */
+    .scroll-x-no-bar {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .scroll-x-no-bar::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* ========== Truncate 2 lines ========== */
+    .line-clamp-2 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* ========== Safe Area ========== */
+    .pb-safe {
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    /* ========== Gradient Background ========== */
+    .profile-bg-gradient {
+      background: linear-gradient(135deg, #B39EEB 0%, #F1A7C5 50%, #C084FC 100%);
+    }
+
+    /* ========== Online Status Pulse ========== */
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+    .online-pulse {
+      animation: pulseDot 2s ease-in-out infinite;
+    }
+
+    /* ========== State Switcher ========== */
+    .state-switcher {
+      position: fixed;
+      top: 12px;
+      right: 12px;
+      z-index: 9999;
+      background: rgba(0,0,0,0.7);
+      backdrop-filter: blur(8px);
+      border-radius: 12px;
+      padding: 8px;
+      display: flex;
+      gap: 4px;
+    }
+    .state-switcher button {
+      padding: 4px 10px;
+      border: none;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 200ms;
+      background: rgba(255,255,255,0.1);
+      color: #ccc;
+    }
+    .state-switcher button.active {
+      background: linear-gradient(135deg, #B39EEB, #F1A7C5);
+      color: #fff;
+    }
+
+    /* ========== Image placeholder shimmer ========== */
+    @keyframes shimmer {
+      0% { background-position: -200px 0; }
+      100% { background-position: 200px 0; }
+    }
+    .img-placeholder {
+      background: linear-gradient(90deg, #2a2750 25%, #3a3760 50%, #2a2750 75%);
+      background-size: 400px 100%;
+      animation: shimmer 1.5s infinite linear;
+    }
+
+    /* ========== Note Modal Styles ========== */
+    @keyframes modalSlideUp {
+      from { transform: translateY(100%); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    .note-modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 10050;
+      background: rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(4px);
+      animation: fadeIn 200ms ease-out;
+      pointer-events: none;
+    }
+    /* 不用类名 visible，避免与 Tailwind 工具类冲突；!important 确保一定盖住底部栏 */
+    .note-modal-overlay.is-open {
+      display: flex !important;
+      align-items: flex-end;
+      justify-content: center;
+      pointer-events: auto;
+    }
+    .note-modal-container {
+      width: 100%;
+      max-height: 65vh;
+      background: #2A2645;
+      border-radius: 24px 24px 0 0;
+      overflow: hidden;
+      animation: modalSlideUp 350ms cubic-bezier(0.34, 1.56, 0.64, 1);
+      position: relative;
+    }
+    .note-paper-bg {
+      position: relative;
+      background: #FDF8F0;
+      border-radius: 16px;
+      overflow: hidden;
+    }
+    .note-paper-lines {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background-image: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 31px,
+        #E8E0D5 31px,
+        #E8E0D5 32px
+      );
+      background-size: 100% 32px;
+      background-position: 0 16px;
+    }
+    .note-textarea {
+      width: 100%;
+      min-height: 160px;
+      padding: 16px;
+      background: transparent;
+      border: none;
+      outline: none;
+      resize: none;
+      color: #4A4A4A;
+      font-size: 15px;
+      line-height: 32px;
+      font-family: inherit;
+    }
+    .note-textarea::placeholder {
+      color: #B8B0A5;
+    }
+    .send-btn-loading {
+      position: relative;
+      pointer-events: none;
+    }
+    .send-btn-loading::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: inherit;
+      border-radius: inherit;
+      opacity: 0.6;
+      animation: pulse 1s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 0.6; }
+      50% { opacity: 0.3; }
+    }
+
+    /* Toast notification */
+    .toast-notification {
+      position: fixed;
+      top: 80px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-20px);
+      background: rgba(0, 0, 0, 0.85);
+      color: white;
+      padding: 12px 24px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 500;
+      z-index: 10000;
+      opacity: 0;
+      transition: all 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
+      pointer-events: none;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+    }
+    .toast-notification.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ========== 状态栏（装饰） ========== */
+    .status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 16px 4px;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      color: rgba(255,255,255,0.92);
+    }
+    .status-bar-signal {
+      display: flex;
+      align-items: flex-end;
+      gap: 3px;
+      height: 12px;
+    }
+    .status-bar-signal span {
+      width: 3px;
+      background: rgba(255,255,255,0.85);
+      border-radius: 1px;
+    }
+    .status-bar-signal span:nth-child(1) { height: 4px; }
+    .status-bar-signal span:nth-child(2) { height: 7px; }
+    .status-bar-signal span:nth-child(3) { height: 10px; }
+    .status-bar-signal span:nth-child(4) { height: 12px; }
+    .status-bar-battery {
+      width: 24px;
+      height: 12px;
+      border: 1.5px solid rgba(255,255,255,0.7);
+      border-radius: 3px;
+      position: relative;
+    }
+    .status-bar-battery::after {
+      content: '';
+      position: absolute;
+      right: -4px;
+      top: 3px;
+      width: 2px;
+      height: 6px;
+      background: rgba(255,255,255,0.7);
+      border-radius: 0 1px 1px 0;
+    }
+    .status-bar-battery i {
+      display: block;
+      margin: 1px;
+      height: 8px;
+      width: 70%;
+      border-radius: 1px;
+      background: linear-gradient(90deg, #B39EEB, #F1A7C5);
+    }
+
+    /* ========== 顶部导航（返回 / 更多） ========== */
+    .profile-top-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 12px 8px;
+    }
+    .profile-nav-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 9999px;
+      border: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0,0,0,0.22);
+      color: #fff;
+      backdrop-filter: blur(10px);
+      cursor: pointer;
+    }
+    .profile-nav-dots {
+      font-size: 18px;
+      letter-spacing: 2px;
+      color: rgba(255,255,255,0.85);
+      user-select: none;
+    }
+
+    /* ========== 资料主卡片（背景 + 头像） ========== */
+    .profile-hero-card {
+      margin: 0 12px 16px;
+      border-radius: 20px;
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(42, 38, 69, 0.6);
+      box-shadow: 0 12px 40px rgba(0,0,0,0.25);
+    }
+    .profile-cover {
+      position: relative;
+      height: 120px;
+      overflow: hidden;
+      background-size: cover;
+      background-position: center;
+    }
+    .profile-cover > img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .profile-cover::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to bottom, rgba(30,27,56,0) 0%, rgba(30,27,56,0.75) 100%);
+    }
+    .profile-hero-body {
+      padding: 0 16px 18px;
+      text-align: center;
+      margin-top: -48px;
+      position: relative;
+      z-index: 2;
+    }
+    .profile-avatar-btn {
+      width: 96px;
+      height: 96px;
+      border-radius: 9999px;
+      border: 4px solid #1E1B38;
+      overflow: hidden;
+      margin: 0 auto 10px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+      cursor: pointer;
+      background: #2a2750;
+    }
+    .profile-avatar-btn img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .profile-name-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+      margin-bottom: 6px;
+    }
+    .profile-name-row h1 {
+      font-size: 22px;
+      font-weight: 700;
+      color: #fff;
+    }
+    .profile-meta-inline {
+      font-size: 14px;
+      color: rgba(255,255,255,0.65);
+    }
+    .profile-online-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: rgba(255,255,255,0.55);
+      margin-bottom: 8px;
+    }
+    .profile-online-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 9999px;
+    }
+    .profile-bio-text {
+      font-size: 14px;
+      line-height: 1.55;
+      color: rgba(255,255,255,0.72);
+      max-width: 320px;
+      margin: 0 auto 12px;
+    }
+    .profile-tags-row {
+      display: flex;
+      flex-wrap: nowrap;
+      gap: 8px;
+      justify-content: flex-start;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      scrollbar-width: none;
+    }
+    .profile-tags-row::-webkit-scrollbar { display: none; }
+    .profile-tag-chip {
+      flex-shrink: 0;
+      padding: 5px 12px;
+      border-radius: 9999px;
+      font-size: 12px;
+      font-weight: 500;
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.12);
+      color: rgba(255,255,255,0.88);
+    }
+
+    /* ========== 分区标题行 ========== */
+    .section-head-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 0 12px 10px;
+    }
+    .section-head-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .section-head-title i {
+      width: 3px;
+      height: 16px;
+      border-radius: 2px;
+      background: linear-gradient(180deg, #B39EEB, #F1A7C5);
+    }
+    .section-see-all {
+      font-size: 13px;
+      font-weight: 600;
+      color: #C4B5FD;
+      background: none;
+      border: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+    }
+
+    /* ========== 迹遇 / 动态 卡片 ========== */
+    .feed-card {
+      margin: 0 12px 10px;
+      padding: 14px;
+      border-radius: 16px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    .feed-card-meta {
+      font-size: 13px;
+      font-weight: 600;
+      color: rgba(255,255,255,0.88);
+      margin-bottom: 8px;
+    }
+    .feed-card-text {
+      font-size: 14px;
+      line-height: 1.5;
+      color: rgba(255,255,255,0.7);
+      margin-bottom: 8px;
+    }
+    .feed-thumb-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .feed-thumb-row img {
+      width: 72px;
+      height: 72px;
+      border-radius: 10px;
+      object-fit: cover;
+      background: #2a2750;
+    }
+    .post-stats-row {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255,255,255,0.08);
+      font-size: 12px;
+      color: rgba(255,255,255,0.5);
+    }
+    .post-stats-row span.like { color: rgba(241,167,197,0.95); }
+
+    /* ========== 查看更多宽按钮 ========== */
+    .cta-wide {
+      margin: 4px 12px 20px;
+      width: calc(100% - 24px);
+      box-sizing: border-box;
+      padding: 12px 16px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.05);
+      color: rgba(255,255,255,0.85);
+      font-size: 14px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+    .cta-wide .chev {
+      font-size: 16px;
+      opacity: 0.7;
+    }
+
+    /* ========== 底部操作区 ========== */
+    .bottom-actions-fixed {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 9000;
+      padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+      background: rgba(30, 27, 56, 0.94);
+      backdrop-filter: blur(16px);
+      border-top: 1px solid rgba(255,255,255,0.08);
+    }
+    .bottom-actions-inner {
+      position: relative;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+    .follow-floating-tag {
+      position: absolute;
+      left: 50%;
+      top: -26px;
+      transform: translateX(-50%);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 12px;
+      border-radius: 9999px;
+      background: rgba(255,255,255,0.12);
+      border: 1px solid rgba(255,255,255,0.15);
+      color: rgba(255,255,255,0.75);
+      white-space: nowrap;
+    }
+    .bottom-btn-note {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 0;
+      border-radius: 14px;
+      border: none;
+      font-size: 15px;
+      font-weight: 600;
+      color: #fff;
+      cursor: pointer;
+      background: linear-gradient(135deg, #B39EEB, #F1A7C5);
+    }
+    .bottom-btn-gift {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 0;
+      border-radius: 14px;
+      border: none;
+      font-size: 15px;
+      font-weight: 600;
+      color: #fff;
+      cursor: pointer;
+      background: linear-gradient(135deg, #FDE0A6, #F1A7C5);
+      box-shadow: 0 6px 20px rgba(241, 167, 197, 0.25);
+    }
+
+    /* ========== 礼物面板（静态区样式） ========== */
+    .gift-panel-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      background: rgba(0,0,0,0.55);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .gift-panel-overlay.active { display: flex; }
+    .gift-panel-container {
+      width: 100%;
+      max-height: 78vh;
+      background: #2A2645;
+      border-radius: 20px 20px 0 0;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .gift-panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 18px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    .gift-panel-title { font-size: 17px; font-weight: 700; color: #fff; }
+    .gift-panel-close {
+      width: 36px;
+      height: 36px;
+      border-radius: 9999px;
+      border: none;
+      background: rgba(255,255,255,0.08);
+      color: #fff;
+      font-size: 22px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .gift-tabs {
+      display: flex;
+      gap: 8px;
+      padding: 10px 12px;
+      overflow-x: auto;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+    .gift-tab {
+      flex-shrink: 0;
+      padding: 8px 14px;
+      border-radius: 9999px;
+      border: none;
+      font-size: 13px;
+      font-weight: 600;
+      background: rgba(255,255,255,0.08);
+      color: rgba(255,255,255,0.65);
+      cursor: pointer;
+    }
+    .gift-tab.active {
+      background: linear-gradient(135deg, #B39EEB, #F1A7C5);
+      color: #fff;
+    }
+    .gift-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      padding: 12px;
+      overflow-y: auto;
+      flex: 1;
+    }
+    .gift-item {
+      border-radius: 14px;
+      padding: 10px 6px;
+      text-align: center;
+      background: rgba(255,255,255,0.06);
+      border: 2px solid transparent;
+      cursor: pointer;
+    }
+    .gift-item.selected {
+      border-color: #F1A7C5;
+      background: rgba(241, 167, 197, 0.12);
+    }
+    .gift-icon { font-size: 28px; display: block; margin-bottom: 4px; }
+    .gift-name { font-size: 12px; color: rgba(255,255,255,0.9); }
+    .gift-price { font-size: 11px; color: rgba(255,255,255,0.45); margin-top: 2px; }
+    .gift-footer {
+      padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+      border-top: 1px solid rgba(255,255,255,0.08);
+    }
+    .gift-points-info { font-size: 13px; color: rgba(255,255,255,0.65); margin-bottom: 10px; }
+    .gift-send-btn {
+      width: 100%;
+      padding: 14px;
+      border-radius: 14px;
+      border: none;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .gift-send-btn.enabled {
+      background: linear-gradient(135deg, #B39EEB, #F1A7C5);
+      color: #fff;
+    }
+    .gift-send-btn.disabled {
+      background: rgba(255,255,255,0.08);
+      color: rgba(255,255,255,0.35);
+      cursor: not-allowed;
+    }
+
+    .confirm-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 210;
+      background: rgba(0,0,0,0.5);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .confirm-overlay.active { display: flex; }
+    .confirm-dialog {
+      width: 100%;
+      max-width: 320px;
+      background: #2a2750;
+      border-radius: 20px;
+      padding: 20px;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    .confirm-gift-display { text-align: center; margin-bottom: 16px; }
+    .confirm-gift-icon { font-size: 48px; }
+    .confirm-gift-name { color: #fff; font-weight: 700; margin-top: 8px; }
+    .confirm-gift-price { color: #FDE0A6; font-size: 14px; margin-top: 4px; }
+    .confirm-recipient { text-align: center; margin-bottom: 18px; color: rgba(255,255,255,0.6); font-size: 13px; }
+    .confirm-recipient-name { color: #fff; font-weight: 600; font-size: 16px; margin-top: 4px; }
+    .confirm-buttons { display: flex; gap: 10px; }
+    .confirm-btn {
+      flex: 1;
+      padding: 12px;
+      border-radius: 12px;
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .confirm-btn-cancel { background: rgba(255,255,255,0.1); color: #fff; }
+    .confirm-btn-confirm {
+      background: linear-gradient(135deg, #B39EEB, #F1A7C5);
+      color: #fff;
+    }
+
+    .success-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 220;
+      background: rgba(0,0,0,0.65);
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+    .success-overlay.active { display: flex; }
+    .success-content { text-align: center; color: #fff; padding: 24px; }
+    .success-gift-icon { font-size: 56px; }
+    .success-message { font-size: 20px; font-weight: 700; margin-top: 12px; }
+    .success-submessage { font-size: 14px; opacity: 0.85; margin-top: 8px; }
+
+    .confetti-particle {
+      position: fixed;
+      z-index: 221;
+      pointer-events: none;
+      animation: confettiFall linear forwards;
+    }
+    @keyframes confettiFall {
+      to {
+        transform: translateY(100vh) rotate(720deg);
+        opacity: 0.3;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- 他人个人资料页 | 全局统一页面：各模块点击他人头像/卡片跳转至此 -->
+  <div id="root"></div>
+
+  <!-- 传纸条弹层放在 #root 外：render() 只重写 #root.innerHTML，避免弹层被销毁导致「点了没反应」 -->
+  <div id="noteModal" class="note-modal-overlay" onclick="if(event.target===this) closeNoteModal()">
+    <div class="note-modal-container">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-white/[0.06]">
+        <div class="flex items-center gap-2">
+          <span class="text-xl">✉️</span>
+          <h3 class="text-white font-semibold text-base">给<span id="noteReceiverName">TA</span>传纸条</h3>
+        </div>
+        <button type="button" onclick="closeNoteModal()" class="w-8 h-8 rounded-full bg-white/[0.06] flex items-center justify-center text-white/70 text-lg leading-none btn-press" aria-label="关闭">×</button>
+      </div>
+      <div class="px-5 py-4">
+        <div class="note-paper-bg">
+          <div class="note-paper-lines"></div>
+          <textarea id="noteContent" class="note-textarea" placeholder="写下你想说的话..." maxlength="200" oninput="updateNoteCharCount()"></textarea>
+        </div>
+        <div class="flex justify-end mt-2"><span id="noteCharCount" class="text-xs text-white/40">已输入 0/200字</span></div>
+        <label class="flex items-center gap-3 mt-4 cursor-pointer select-none">
+          <input type="checkbox" id="noteAnonymous" class="w-5 h-5 rounded bg-white/10 border-white/20 text-[#B39EEB] focus:ring-[#B39EEB] focus:ring-offset-0">
+          <span class="text-sm text-white/70">匿名发送</span>
+        </label>
+      </div>
+      <div class="px-5 pb-8 pt-2">
+        <button type="button" id="noteSendBtn" onclick="sendNote()" disabled class="w-full py-4 rounded-full flex items-center justify-center gap-2 text-base font-semibold transition-all duration-300 bg-white/10 text-white/40 cursor-not-allowed btn-press">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          <span>发送纸条</span>
+        </button>
+      </div>
+    </div>
+  </div>
+  <div id="toastNotification" class="toast-notification"></div>
+
+  <script>
+    // ============================================================
+    //  URL Parameter Parser
+    // ============================================================
+    function getURLParams() {
+      const params = new URLSearchParams(window.location.search);
+      return {
+        userId:   params.get('userId')   || 'u001',
+        relation: params.get('relation') || 'stranger',
+        source:   params.get('source')   || 'default',
+      };
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function getProfileUser() {
+      let u = MOCK_USERS[currentUserId];
+      if (!u) u = generateUserById(currentUserId);
+      return u;
+    }
+
+    function goEncounterList() {
+      window.location.href = 'encounter-feed-preview.html?userId=' + encodeURIComponent(currentUserId);
+    }
+
+    function goSocialPostsList() {
+      window.location.href = 'social-circle-main-preview.html?userId=' + encodeURIComponent(currentUserId);
+    }
+
+    /**
+     * 跳转聊天预览页。chat-detail-preview 依赖 React/Babel/CDN，在 file:// 或离线环境常为白屏，故本地预览仅提示不跳转。
+     */
+    function goNoteChatAfter(targetUserId) {
+      var cid = 'note_' + encodeURIComponent(String(targetUserId));
+      var url = 'chat-detail-preview.html?conversationId=' + encodeURIComponent(cid) + '&type=private';
+      try {
+        if (window.location.protocol === 'file:') {
+          showToastNotification('预览：本地打开时不跳转聊天页（避免白屏）');
+          return;
+        }
+      } catch (e) { /* ignore */ }
+      window.location.href = url;
+    }
+
+    // ============================================================
+    //  Mock Data
+    // ============================================================
+    var ASSET_BUST = '20260419b';
+
+    /** 头像：本地 4 张备用图 + v= 防缓存；封面/主图 onerror 也会走这里 */
+    function pickAvatarFallbackByKey(key) {
+      var s = String(key == null ? '' : key);
+      var h = 0;
+      for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+      var n = (h % 4) + 1;
+      var rel = './assets/local-images/avatar-fallback-' + n + '.png?v=' + ASSET_BUST;
+      try {
+        return new URL(rel, document.baseURI || window.location.href).href;
+      } catch (e) {
+        return rel;
+      }
+    }
+
+    function getAvatarUrl(name, index) {
+      return pickAvatarFallbackByKey(String(name) + '_' + String(index));
+    }
+
+    function getAvatarById(id) {
+      return pickAvatarFallbackByKey(String(id));
+    }
+
+    // 基础用户名列表
+    const USER_NAMES = [
+      '林小萌', '陈思远', '韩宇轩', '阿杰', '苏晴',
+      '小明', '小红', '阿强', '小美', '大鹏',
+      '雨萱', '子涵', '梓豪', '诗涵', '浩然',
+      '欣怡', '明辉', '雅琪', '俊杰', '思瑶'
+    ];
+
+    // 根据ID获取用户名
+    function getUserNameById(id) {
+      let hash = 0;
+      for (let i = 0; i < String(id).length; i++) {
+        hash = ((hash << 5) - hash) + String(id).charCodeAt(i);
+        hash = hash & hash;
+      }
+      return USER_NAMES[Math.abs(hash) % USER_NAMES.length];
+    }
+
+    // 动态生成用户数据的函数（用于未预定义的用户ID）
+    function generateUserById(userId) {
+      const idStr = String(userId);
+      let hash = 0;
+      for (let i = 0; i < idStr.length; i++) {
+        hash = ((hash << 5) - hash) + idStr.charCodeAt(i);
+        hash = hash & hash;
+      }
+
+      const absHash = Math.abs(hash);
+      return {
+        id: idStr,
+        nickname: getUserNameById(userId),
+        avatar: getAvatarById(userId),
+        age: 20 + (absHash % 15),
+        gender: absHash % 2 === 0 ? 'female' : 'male',
+        online: absHash % 3 !== 0,
+        bio: '热爱生活 | 喜欢探索 | 愿意结识有趣的人\n每一个相遇都是命中注定',
+        tags: ['旅行', '美食', '音乐', '摄影', '阅读'].filter((_, i) => (absHash >> i) % 2 === 0).slice(0, 4),
+        checkInCount: 10 + (absHash % 200),
+        followerCount: 50 + (absHash % 2000),
+        followingCount: 20 + (absHash % 500),
+        encounterCount: absHash % 100,
+      };
+    }
+
+    const MOCK_USERS = {
+      u001: {
+        id: 'u001',
+        nickname: '星野樱',
+        avatar: pickAvatarFallbackByKey('u001'),
+        age: 25,
+        gender: 'female',
+        online: true,
+        bio: '热爱生活，喜欢交朋友~',
+        tags: ['音乐', '美食', '运动', '旅行', '摄影'],
+        checkInCount: 48,
+        followerCount: 326,
+        followingCount: 185,
+        encounterCount: 12,
+      },
+      u002: {
+        id: 'u002',
+        nickname: '闄堟€濊繙',
+        avatar: pickAvatarFallbackByKey('u002'),
+        age: 27,
+        gender: 'male',
+        online: false,
+        bio: '热爱生活，喜欢交朋友~',
+        tags: ['杩愬姩', '鍋ヨ韩', '璺戞', '绡悆'],
+        checkInCount: 128,
+        followerCount: 892,
+        followingCount: 234,
+        encounterCount: 56,
+      },
+      u003: {
+        id: 'u003',
+        nickname: '鑻忔櫞',
+        avatar: pickAvatarFallbackByKey('u003'),
+        age: 22,
+        gender: 'female',
+        online: true,
+        bio: '缇庨鎺㈠簵 | 鏃呰杈句汉 | 瀵绘壘鍩庡競閲岀殑缇庡懗涓庨鏅',
+        tags: ['缇庨', '鏃呰', '鎺㈠簵', '鎽勫奖', '钀屽疇'],
+        checkInCount: 256,
+        followerCount: 1523,
+        followingCount: 412,
+        encounterCount: 89,
+      },
+      u004: {
+        id: 'u004',
+        nickname: '鍛ㄥ瓙澧',
+        avatar: pickAvatarFallbackByKey('u004'),
+        age: 26,
+        gender: 'male',
+        online: false,
+        bio: '绋嬪簭鍛?| 鍚変粬鎵?| 浠ｇ爜涓庨煶涔愮殑瀹岀編缁撳悎',
+        tags: ['缂栫▼', '闊充箰', '鍚変粬', '娓告垙'],
+        checkInCount: 37,
+        followerCount: 145,
+        followingCount: 98,
+        encounterCount: 8,
+      },
+      u005: {
+        id: 'u005',
+        nickname: '璁稿畨鐒',
+        avatar: pickAvatarFallbackByKey('u005'),
+        age: 25,
+        gender: 'female',
+        online: true,
+        bio: '鑷敱鎻掔敾甯?| 鍜栧暋鎴愮樉 | 鐢ㄧ敾绗旇褰曠敓娲讳腑鐨勫皬纭垢',
+        tags: ['缁樼敾', '鍜栧暋', '鎽勫奖', '鐚挭', '鎵嬪伐'],
+        checkInCount: 189,
+        followerCount: 2156,
+        followingCount: 567,
+        encounterCount: 43,
+      },
+    };
+
+    // 杩归亣 check-in posts
+    const MOCK_CHECKINS = {
+      u001: [
+        {
+          id: 'ci-001',
+          locationName: '鏇叉睙姹犻仐鍧€鍏洯',
+          content: '鍌嶆櫄鐨勬洸姹熸睜锛屽井椋庢媯闈紝鏅氶湠濡傜敾銆傛瘡娆℃潵杩欓噷閮借寰楀唴蹇冪壒鍒钩闈欍€',
+          image: './assets/local-images/cover-default.jpg',
+          checkInTime: '2灏忔椂鍓',
+          checkInDate: '浠婂ぉ 18:32',
+        },
+        {
+          id: 'ci-002',
+          locationName: '瑷€鍑犲張涔﹀簵',
+          content: '鍙戠幇浜嗕竴鏈緢妫掔殑涔︼紒鍦ㄤ功搴楀緟浜嗘暣涓笅鍗堬紝鏃堕棿杩囧緱濂藉揩銆',
+          image: './assets/local-images/cover-default.jpg',
+          checkInTime: '鏄ㄥぉ',
+          checkInDate: '鏄ㄥぉ 15:20',
+        },
+        {
+          id: 'ci-003',
+          locationName: '澶ч泚濉斿寳骞垮満',
+          content: '闊充箰鍠锋硥澶渿鎾间簡锛侀厤涓婄伅鍏夌绠€鐩村畬缇庯紝寮虹儓鎺ㄨ崘鏅氫笂鏉ャ€',
+          image: './assets/local-images/cover-default.jpg',
+          checkInTime: '3澶╁墠',
+          checkInDate: '4鏈?6鏃?20:15',
+        },
+      ],
+      u002: [
+        {
+          id: 'ci-004',
+          locationName: '瑗垮畨濂ヤ綋涓績',
+          content: '浠婂ぉ瀹屾垚浜嗕汉鐢熺涓€涓崐椹紒21鍏噷锛岀敤鏃?灏忔椂58鍒嗐€傚潥鎸佸氨鏄儨鍒╋紒',
+          image: './assets/local-images/cover-default.jpg',
+          checkInTime: '1灏忔椂鍓',
+          checkInDate: '浠婂ぉ 10:45',
+        },
+        {
+          id: 'ci-005',
+          locationName: '閾佷汉鍋ヨ韩鎴',
+          content: '鍗ф帹绐佺牬100kg浜嗭紒涓変釜鏈堢殑鍔姏缁堜簬鏈変簡鍥炴姤锛岀户缁姞娌癸紒',
+          image: './assets/local-images/cover-default.jpg',
+          checkInTime: '2澶╁墠',
+          checkInDate: '4鏈?7鏃?19:30',
+        },
+      ],
+      u003: [
+        {
+          id: 'ci-006',
+          locationName: '鍥炴皯琛',
+          content: '鍙戠幇浜嗕竴瀹惰秴濂藉悆鐨勭緤鑲夋场棣嶏紒姹ゆ眮娴撻儊锛岃倝璐ㄩ矞瀚╋紝缁濅簡锛',
+          image: './assets/local-images/cover-default.jpg',
+          checkInTime: '30鍒嗛挓鍓',
+          checkInDate: '浠婂ぉ 12:15',
+        },
+        {
+          id: 'ci-007',
+          locationName: '鍗庢竻瀹',
+          content: '鏄ュぉ鐨勫崕娓呭澶編浜嗭紝娴锋鑺卞紑寰楁濂姐€傛帹鑽愬ぇ瀹跺懆鏈潵閫涢€泘',
+          image: './assets/local-images/cover-default.jpg',
+          checkInTime: '5灏忔椂鍓',
+          checkInDate: '浠婂ぉ 08:20',
+        },
+        {
+          id: 'ci-008',
+          locationName: '澶у攼鑺欒搲鍥',
+          content: '澶滄櫄鐨勮姍钃夊洯鐏伀杈夌厡锛屼豢浣涚┛瓒婂洖浜嗗ぇ鍞愮洓涓栥€傚お闇囨捈浜嗭紒',
+          image: './assets/local-images/cover-default.jpg',
+          checkInTime: '鏄ㄥぉ',
+          checkInDate: '鏄ㄥぉ 21:00',
+        },
+      ],
+      u004: [
+        {
+          id: 'ci-009',
+          locationName: '楂樻柊鍒涗笟鍜栧暋琛楀尯',
+          content: '浠婂ぉ鍦ㄨ繖閲屽弬鍔犱簡涓€涓妧鏈垎浜細锛屾敹鑾锋弧婊°€傝璇嗕簡寰堝蹇楀悓閬撳悎鐨勬湅鍙嬨€',
+          image: './assets/local-images/cover-default.jpg',
+          checkInTime: '4灏忔椂鍓',
+          checkInDate: '浠婂ぉ 14:00',
+        },
+      ],
+      u005: [
+        {
+          id: 'ci-010',
+          locationName: '鍩庡鏍瑰挅鍟￠',
+          content: '鐢讳簡涓€骞呭煄澧欑殑姘村僵锛屽潗鍦ㄨ繖閲屼竴涓嬪崍锛屾椂鍏夐潤濂姐€',
+          image: './assets/local-images/cover-default.jpg',
+          checkInTime: '1灏忔椂鍓',
+          checkInDate: '浠婂ぉ 16:30',
+        },
+        {
+          id: 'ci-011',
+          locationName: '灏忛泚濉',
+          content: '鏄ュぉ鐨勬ū鑺卞お缇庝簡锛佺敾浜嗕竴涓嬪崍鐨勬按褰╋紝鎵嬮兘閰镐簡浣嗘槸寰堝紑蹇冦€',
+          image: './assets/local-images/cover-default.jpg',
+          checkInTime: '2澶╁墠',
+          checkInDate: '4鏈?7鏃?14:45',
+        },
+        {
+          id: 'ci-012',
+          locationName: '娲掗噾妗',
+          content: '鎺㈠簵鍙戠幇浜嗕竴瀹惰秴妫掔殑鐙珛鍜栧暋棣嗭紒鑰佹澘浜哄緢濂斤紝鍜栧暋涔熷緢璧炪€',
+          image: './assets/local-images/cover-default.jpg',
+          checkInTime: '4澶╁墠',
+          checkInDate: '4鏈?5鏃?11:20',
+        },
+      ],
+    };
+
+    // 绀惧弸鍦?posts
+    const MOCK_POSTS = {
+      u001: [
+        {
+          id: 'post-001',
+          content: '浠婂ぉ鍦ㄤ功搴楀緟浜嗕竴鏁翠釜涓嬪崍锛岀炕鍒颁簡涓€鏈緢涔呬互鍓嶅氨鎯宠鐨勪功銆傛湁鏃跺€欒寰楋紝鎱笅鏉ョ殑鏃跺厜鎵嶆槸鏈€鐝嶈吹鐨勩€傚ぇ瀹舵渶杩戝湪璇讳粈涔堜功鍛€锛',
+          images: ['./assets/local-images/img_9b741afdc4ddd5650b76.jpg'],
+          likeCount: 128,
+          commentCount: 23,
+          publishTime: '25鍒嗛挓鍓',
+          isLiked: false,
+        },
+        {
+          id: 'post-002',
+          content: '鍛ㄦ湯鍜屾湅鍙嬪幓浜嗗崕灞辩湅鏃ュ嚭锛佸噷鏅ㄥ洓鐐瑰紑濮嬬埇锛岃櫧鐒惰吙閮借鏂簡锛屼絾鐪嬪埌鏃ュ嚭鐨勯偅涓€鍒讳竴鍒囬兘鍊间簡銆',
+          images: [
+            './assets/local-images/cover-default.jpg',
+            './assets/local-images/cover-default.jpg',
+            './assets/local-images/cover-default.jpg',
+          ],
+          likeCount: 356,
+          commentCount: 45,
+          publishTime: '3澶╁墠',
+          isLiked: true,
+        },
+        {
+          id: 'post-003',
+          content: '鏂板叆鎵嬬殑鑳剁墖鐩告満锛岀涓€寮犵収鐗囧氨鎷嶅埌浜嗚秴缇庣殑澶曢槼锛佽兌鐗囩殑鍛抽亾鐪熺殑澶嫭鐗逛簡锛屾瘡涓€寮犻兘鍍忔槸鏃堕棿鐨勭ぜ鐗┿€',
+          images: ['./assets/local-images/cover-default.jpg'],
+          likeCount: 234,
+          commentCount: 31,
+          publishTime: '1鍛ㄥ墠',
+          isLiked: false,
+        },
+      ],
+      u002: [
+        {
+          id: 'post-004',
+          content: '鍒氳窇瀹?0鍏噷锛佽櫧鐒剁疮浣嗘劅瑙夋暣涓汉閮介€氶€忎簡銆傚潥鎸佽繍鍔ㄧ湡鐨勪細璁╀汉蹇冩儏鍙樺ソ锛屾帹鑽愬ぇ瀹堕兘璇曡瘯~',
+          images: [],
+          likeCount: 86,
+          commentCount: 14,
+          publishTime: '45鍒嗛挓鍓',
+          isLiked: true,
+        },
+        {
+          id: 'post-005',
+          content: '鍋ヨ韩鎴挎柊鏉ョ殑灏忎紮浼村お鍘夊浜嗭紝娣辫共200kg锛佹垜涔熻鏇村姞鍔姏浜嗭紝鐩爣浠婂勾绐佺牬150kg锛',
+          images: ['./assets/local-images/cover-default.jpg'],
+          likeCount: 167,
+          commentCount: 35,
+          publishTime: '2澶╁墠',
+          isLiked: false,
+        },
+      ],
+      u003: [
+        {
+          id: 'post-006',
+          content: '娣卞鏀炬瘨锛佷粖澶╁皾璇曞仛浜嗙孩鐑ф帓楠紝铏界劧鍗栫浉涓€鑸紝浣嗗懗閬撶湡鐨勭粷浜嗭紒闄勪笂鏁欑▼锛屽ぇ瀹惰瘯璇曠湅~',
+          images: [
+            './assets/local-images/cover-default.jpg',
+            './assets/local-images/cover-default.jpg',
+          ],
+          likeCount: 294,
+          commentCount: 47,
+          publishTime: '2灏忔椂鍓',
+          isLiked: false,
+        },
+        {
+          id: 'post-007',
+          content: '浠婂ぉ鐨勬棩钀戒篃澶編浜嗗惂锛佷笅鐝矾涓婇殢鎵嬫媿浜嗕竴寮狅紝鍒嗕韩缁欏ぇ瀹秪',
+          images: ['./assets/local-images/cover-default.jpg'],
+          likeCount: 512,
+          commentCount: 68,
+          publishTime: '6灏忔椂鍓',
+          isLiked: true,
+        },
+        {
+          id: 'post-008',
+          content: '鍙戠幇浜嗕竴瀹惰秴妫掔殑鏃ユ枡搴楋紒鐜濂姐€佸懗閬撹禐銆佹€т环姣旇繕楂橈紝宸茬粡鍔犲叆鎴戠殑绉佽棌娓呭崟浜嗐€',
+          images: [
+            './assets/local-images/cover-default.jpg',
+            './assets/local-images/cover-default.jpg',
+            './assets/local-images/cover-default.jpg',
+          ],
+          likeCount: 423,
+          commentCount: 55,
+          publishTime: '3澶╁墠',
+          isLiked: false,
+        },
+      ],
+      u004: [
+        {
+          id: 'post-009',
+          content: '浠婂ぉ缁堜簬鎶婇偅涓洶鎵颁簡鎴戜笁澶╃殑bug淇帀浜嗭紒浠ｇ爜杩欎笢瑗匡紝鐪熺殑鏄張鐖卞張鎭ㄣ€備笉杩囪В鍐抽棶棰樼殑閭ｄ竴鍒绘垚灏辨劅鐖嗘锛',
+          images: [],
+          likeCount: 203,
+          commentCount: 42,
+          publishTime: '2灏忔椂鍓',
+          isLiked: false,
+        },
+        {
+          id: 'post-010',
+          content: '寮逛簡涓€棣栨柊鐨勬寚寮规洸鐩紝褰曚簡涓棰戝垎浜粰澶у銆傜粌涔犱簡涓€涓槦鏈燂紝缁堜簬鑳芥祦鐣呭脊涓嬫潵浜唦',
+          images: ['./assets/local-images/cover-default.jpg'],
+          likeCount: 445,
+          commentCount: 62,
+          publishTime: '1澶╁墠',
+          isLiked: true,
+        },
+      ],
+      u005: [
+        {
+          id: 'post-011',
+          content: '鐢讳簡涓€骞呮柊鐨勬按褰╀綔鍝侊紝鐏垫劅鏉ヨ嚜浠婂ぉ鐨勬櫄闇炪€傛按褰╃殑榄呭姏灏卞湪浜庨偅绉嶄笉鍙鐭ョ殑鏅曟煋鏁堟灉锛屾瘡涓€骞呴兘鏄嫭涓€鏃犱簩鐨勩€',
+          images: [
+            './assets/local-images/cover-default.jpg',
+            './assets/local-images/cover-default.jpg',
+          ],
+          likeCount: 678,
+          commentCount: 89,
+          publishTime: '1灏忔椂鍓',
+          isLiked: false,
+        },
+        {
+          id: 'post-012',
+          content: '鎴戝鐚挭浠婂ぉ鍙堥湼鍗犱簡鐢绘澘...鐪嬫潵瀹冩槸鎯冲綋鎴戠殑妯＄壒浜嗐€傚お鍙埍浜嗗繊涓嶄綇鍒嗕韩锛',
+          images: ['./assets/local-images/cover-default.jpg'],
+          likeCount: 891,
+          commentCount: 76,
+          publishTime: '5灏忔椂鍓',
+          isLiked: true,
+        },
+        {
+          id: 'post-013',
+          content: '浠婃棩OOTD锛佹槬澶╃殑棰滆壊鎬庝箞鑳藉皯浜嗙矇鑹插憿锛熻繖濂楁惌閰嶆垜鑷繁瓒呮弧鎰弤',
+          images: [
+            './assets/local-images/cover-default.jpg',
+            './assets/local-images/cover-default.jpg',
+            './assets/local-images/cover-default.jpg',
+          ],
+          likeCount: 567,
+          commentCount: 84,
+          publishTime: '2澶╁墠',
+          isLiked: false,
+        },
+      ],
+    };
+
+    // 访客记录数据
+    const visitorData = [
+      { name: 'StarWalker', time: '刚刚', avatar: getAvatarUrl('StarWalker', 1) },
+      { name: 'MoonLight', time: '5分钟前', avatar: getAvatarUrl('MoonLight', 2) },
+      { name: 'Sunny_Day', time: '30分钟前', avatar: getAvatarUrl('Sunny_Day', 3) },
+      { name: 'Cloudy', time: '1小时前', avatar: getAvatarUrl('Cloudy', 4) },
+    ];
+
+    // 关注/粉丝数据
+    const followData = {
+      following: [
+        { name: 'RainDrops', bio: '文艺青年 | 写作爱好者', avatar: getAvatarUrl('RainDrops', 5), isFollowing: true },
+        { name: 'SnowFlake', bio: '冰雪女王 | 滑雪选手', avatar: getAvatarUrl('SnowFlake', 6), isFollowing: true },
+        { name: 'WindSong', bio: '自由灵魂 | 音乐人', avatar: getAvatarUrl('WindSong', 7), isFollowing: false },
+      ],
+      followers: [
+        { name: 'FireFly', bio: '梦想家 | 创业者', avatar: getAvatarUrl('FireFly', 8), isFollowing: true },
+        { name: 'Dreamer', bio: '追梦人 | 旅行家', avatar: getAvatarUrl('Dreamer', 9), isFollowing: false },
+        { name: 'StarDust', bio: '宇宙迷 | 天文爱好者', avatar: getAvatarUrl('StarDust', 10), isFollowing: true },
+      ],
+    };
+
+    // ============================================================
+    //  Virtual Gifts Data (Task 10)
+    // ============================================================
+    const VIRTUAL_GIFTS = [
+      { id: 'rose', name: '玫瑰花', points: 10, icon: '🌹', category: ['hot', 'birthday', 'special'] },
+      { id: 'chocolate', name: '巧克力', points: 20, icon: '🍫', category: ['birthday', 'festival'] },
+      { id: 'heart', name: '爱心', points: 30, icon: '❤️', category: ['hot', 'special'] },
+      { id: 'diamond', name: '钻石', points: 50, icon: '💎', category: ['hot', 'special'] },
+      { id: 'giftbox', name: '豪华礼盒', points: 100, icon: '🎁', category: ['special'] },
+      { id: 'star', name: '星星', points: 5, icon: '⭐', category: ['hot'] },
+      { id: 'cake', name: '蛋糕', points: 20, icon: '🎂', category: ['birthday', 'festival'] },
+      { id: 'bear', name: '玩具熊', points: 30, icon: '🧸', category: ['birthday', 'special'] },
+      { id: 'car', name: '跑车', points: 100, icon: '🏎️', category: ['hot', 'special'], size: 'large' },
+      { id: 'castle', name: '城堡', points: 200, icon: '🏰', category: ['special'], size: 'large' },
+      { id: 'rocket', name: '火箭', points: 500, icon: '🚀', category: ['special'], size: 'large' },
+      { id: 'crown', name: '皇冠', points: 80, icon: '👑', category: ['special'] },
+    ];
+
+    const GIFT_CATEGORIES = [
+      { id: 'hot', label: '热门' },
+      { id: 'birthday', label: '生日' },
+      { id: 'festival', label: '节日' },
+      { id: 'special', label: '特殊' },
+    ];
+
+    // Gift state variables
+    let selectedGift = null;
+    let activeGiftTab = 'hot';
+    let userPoints = 128; // Demo user points
+
+    // ============================================================
+    //  Gift Functions (Task 10)
+    // ============================================================
+
+    /**
+     * Open the gift selection panel
+     */
+    function openGiftPanel() {
+      const panel = document.getElementById('giftPanelOverlay');
+      if (panel) {
+        panel.classList.add('active');
+        renderGiftPanel();
+      }
+    }
+
+    /**
+     * Close the gift panel
+     */
+    function closeGiftPanel() {
+      const panel = document.getElementById('giftPanelOverlay');
+      if (panel) {
+        panel.classList.remove('active');
+      }
+      selectedGift = null;
+    }
+
+    /**
+     * Render gift items in the grid based on active tab
+     */
+    function renderGiftPanel() {
+      const grid = document.getElementById('giftGrid');
+      if (!grid) return;
+
+      const filteredGifts = activeGiftTab === 'hot'
+        ? VIRTUAL_GIFTS.filter(g => g.category.includes('hot'))
+        : VIRTUAL_GIFTS.filter(g => g.category.includes(activeGiftTab));
+
+      grid.innerHTML = filteredGifts.map(gift => `
+        <div class="gift-item ${selectedGift?.id === gift.id ? 'selected' : ''}"
+             onclick="selectGift('${gift.id}')"
+             role="button"
+             tabindex="0">
+          <span class="gift-icon">${gift.icon}</span>
+          <div class="gift-name">${gift.name}</div>
+          <div class="gift-price">${gift.points}金币</div>
+        </div>
+      `).join('');
+
+      updateSendButton();
+    }
+
+    /**
+     * Select a gift item
+     */
+    function selectGift(giftId) {
+      selectedGift = VIRTUAL_GIFTS.find(g => g.id === giftId) || null;
+      renderGiftPanel();
+    }
+
+    /**
+     * Switch gift category tab
+     */
+    function switchGiftTab(tabId) {
+      activeGiftTab = tabId;
+      selectedGift = null;
+
+      // Update tab UI
+      document.querySelectorAll('.gift-tab').forEach(tab => {
+        tab.classList.toggle('active', tab.dataset.tab === tabId);
+      });
+
+      renderGiftPanel();
+    }
+
+    /**
+     * Update send button state
+     */
+    function updateSendButton() {
+      const btn = document.getElementById('giftSendBtn');
+      if (!btn) return;
+
+      const canSend = selectedGift && userPoints >= selectedGift.points;
+
+      btn.className = `gift-send-btn ${canSend ? 'enabled' : 'disabled'}`;
+      btn.disabled = !canSend;
+
+      if (!selectedGift) {
+        btn.textContent = '请选择礼物';
+      } else if (userPoints < selectedGift.points) {
+        btn.textContent = `积分不足 (需要${selectedGift.points})`;
+      } else {
+        btn.textContent = `赠送 (${selectedGift.points}金币)`;
+      }
+
+      const ptsEl = document.getElementById('giftUserPointsDisplay');
+      if (ptsEl) ptsEl.textContent = String(userPoints);
+    }
+
+    /**
+     * Show confirmation dialog before sending
+     */
+    function showConfirmDialog() {
+      if (!selectedGift || !currentUserId) return;
+
+      const user = getProfileUser();
+      if (!user) return;
+
+      const overlay = document.getElementById('confirmOverlay');
+      const dialog = document.getElementById('confirmDialog');
+
+      if (overlay && dialog) {
+        dialog.innerHTML = `
+          <div class="confirm-gift-display">
+            <div class="confirm-gift-icon">${selectedGift.icon}</div>
+            <div class="confirm-gift-name">${selectedGift.name}</div>
+            <div class="confirm-gift-price">${selectedGift.points} 金币</div>
+          </div>
+          <div class="confirm-recipient">
+            <div class="confirm-recipient-label">接收者</div>
+            <div class="confirm-recipient-name">${user.nickname}</div>
+          </div>
+          <div class="confirm-buttons">
+            <button class="confirm-btn confirm-btn-cancel" onclick="closeConfirmDialog()">取消</button>
+            <button class="confirm-btn confirm-btn-confirm" onclick="confirmSendGift()">确认赠送</button>
+          </div>
+        `;
+        overlay.classList.add('active');
+      }
+    }
+
+    /**
+     * Close confirmation dialog
+     */
+    function closeConfirmDialog() {
+      const overlay = document.getElementById('confirmOverlay');
+      if (overlay) {
+        overlay.classList.remove('active');
+      }
+    }
+
+    /**
+     * Execute gift sending with animation and save record
+     */
+    function confirmSendGift() {
+      closeConfirmDialog();
+      closeGiftPanel();
+
+      if (!selectedGift || !currentUserId) return;
+
+      const user = getProfileUser();
+
+      // Show success animation
+      showSuccessAnimation(selectedGift, user);
+
+      // Save gift record to localStorage
+      saveGiftRecord({
+        giftId: selectedGift.id,
+        giftName: selectedGift.name,
+        giftIcon: selectedGift.icon,
+        points: selectedGift.points,
+        recipientId: user.id,
+        recipientName: user.nickname,
+        recipientAvatar: user.avatar,
+        timestamp: new Date().toISOString(),
+        type: 'sent'
+      });
+    }
+
+    /**
+     * Display success animation with confetti effect
+     */
+    function showSuccessAnimation(gift, recipient) {
+      const overlay = document.getElementById('successOverlay');
+      if (!overlay) return;
+
+      overlay.innerHTML = `
+        <div class="success-content">
+          <div class="success-gift-icon">${gift.icon}</div>
+          <div class="success-message">礼物已送达！</div>
+          <div class="success-submessage">您向 ${recipient.nickname} 赠送了 ${gift.name}</div>
+        </div>
+      `;
+      overlay.classList.add('active');
+
+      // Create confetti particles
+      createConfetti();
+
+      // Auto-close after 2.5 seconds，并跳转聊天（预览）
+      setTimeout(() => {
+        overlay.classList.remove('active');
+        document.querySelectorAll('.confetti-particle').forEach(p => p.remove());
+        if (recipient && recipient.id) {
+          goNoteChatAfter(recipient.id);
+        }
+      }, 2500);
+    }
+
+    /**
+     * Create colorful confetti particles for celebration effect
+     */
+    function createConfetti() {
+      const colors = ['#B39EEB', '#F1A7C5', '#FDE0A6', '#22C55E', '#5B9EF9', '#FF6B6B'];
+      const shapes = ['circle', 'square'];
+
+      for (let i = 0; i < 40; i++) {
+        setTimeout(() => {
+          const particle = document.createElement('div');
+          particle.className = 'confetti-particle';
+
+          const color = colors[Math.floor(Math.random() * colors.length)];
+          const shape = shapes[Math.floor(Math.random() * shapes.length)];
+          const left = Math.random() * 100;
+          const delay = Math.random() * 0.5;
+          const duration = 2 + Math.random() * 2;
+          const size = 6 + Math.random() * 8;
+
+          particle.style.cssText = `
+            left: ${left}%;
+            top: -10px;
+            background: ${color};
+            width: ${size}px;
+            height: ${size}px;
+            border-radius: ${shape === 'circle' ? '50%' : '2px'};
+            animation-delay: ${delay}s;
+            animation-duration: ${duration}s;
+          `;
+
+          document.body.appendChild(particle);
+
+          // Remove particle after animation
+          setTimeout(() => particle.remove(), (delay + duration) * 1000);
+        }, i * 30);
+      }
+    }
+
+    /**
+     * Save gift record to localStorage for demo purposes
+     */
+    function saveGiftRecord(record) {
+      try {
+        const records = JSON.parse(localStorage.getItem('giftRecords') || '[]');
+        records.unshift(record); // Add to beginning
+
+        // Keep only last 100 records to prevent storage overflow
+        if (records.length > 100) {
+          records.length = 100;
+        }
+
+        localStorage.setItem('giftRecords', JSON.stringify(records));
+        console.log('Gift record saved:', record);
+
+        // Deduct points
+        userPoints -= record.points;
+        console.log(`Points deducted: ${record.points}, Remaining: ${userPoints}`);
+      } catch (error) {
+        console.error('Failed to save gift record:', error);
+      }
+    }
+
+    // ============================================================
+    //  Utility Functions
+    // ============================================================
+    function formatCount(n) {
+      if (n >= 10000) return (n / 10000).toFixed(1) + 'w';
+      if (n >= 1000) return (n / 1000).toFixed(1) + 'k';
+      return String(n);
+    }
+
+    function generateDistance() {
+      return (Math.random() * 5 + 0.1).toFixed(1) + 'km';
+    }
+
+    // ============================================================
+    //  SVG Icon Components (inline to avoid dependencies)
+    // ============================================================
+    const Icons = {
+      chevronLeft: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>',
+      more: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>',
+      mapPin: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>',
+      clock: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
+      heart: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>',
+      heartFilled: '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>',
+      message: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+      gift: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 12 20 22 4 22 4 12"/><rect width="20" height="5" x="2" y="7" rx="1"/><line x1="12" x2="12" y1="22" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>',
+      paper: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="14" x="3" y="5" rx="2"/><path d="m3 7 9 6 9-6"/></svg>',
+      chevronRight: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>',
+      image: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>',
+      report: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>',
+      fullscreen: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 21-6-6m6 6v-4.5m0 4.5h-4.5"/><path d="M3 16.5V21m0 0h4.5M3 21l6-6M21 7.5V3m0 0h-4.5M21 3l-6 6M3 7.5V3m0 0h4.5M3 3l6 6"/></svg>',
+    };
+
+    // ============================================================
+    //  Render Functions
+    // ============================================================
+    let currentRelation = 'stranger';
+    let currentSource = 'default';
+    let currentUserId = 'u001';
+
+    function render() {
+      const user = getProfileUser();
+      const checkins = MOCK_CHECKINS[currentUserId] || [];
+      const posts = MOCK_POSTS[currentUserId] || [];
+      const isSelf = currentRelation === 'self';
+      const isNearby = currentSource === 'nearby';
+      const distance = isNearby ? generateDistance() : null;
+      const isStranger = currentRelation === 'stranger';
+      const isFollowing = currentRelation === 'following';
+      const isFriend = currentRelation === 'friend';
+
+      const genderSymbol = user.gender === 'male' ? '♂' : user.gender === 'female' ? '♀' : '';
+      const coverImage = (checkins[0] && checkins[0].image)
+        ? checkins[0].image
+        : './assets/local-images/cover-default.jpg';
+      const bioHtmlSafe = escapeHtml(user.bio || '').replace(/\n/g, '<br>');
+      const tagsHtmlSafe = (user.tags || []).map(function (tag) {
+        return '<span class="profile-tag-chip">' + escapeHtml(tag) + '</span>';
+      }).join('');
+
+      const distanceBlock = isNearby && distance
+        ? '<div class="profile-online-row" style="justify-content:center;margin-bottom:6px;color:#C4B5FD;font-weight:600;">距您约 ' + escapeHtml(distance) + '</div>'
+        : '';
+
+      let bottomBarHtml = '';
+      if (!isSelf) {
+        var followTag = '';
+        if (isFollowing) {
+          followTag = '<div class="follow-floating-tag">已关注</div>';
+        }
+        var buttons = '';
+        if (isStranger || isFollowing) {
+          buttons = ''
+            + '<button type="button" class="bottom-btn-note btn-press" data-user-id="' + escapeHtml(user.id) + '" data-user-name="' + escapeHtml(user.nickname) + '" onclick="openNoteFromBtn(this)">'
+            + '<span style="font-size:18px">✉️</span> 传纸条'
+            + '</button>'
+            + '<button type="button" class="bottom-btn-gift btn-press" onclick="openGiftPanel()">'
+            + '<span style="font-size:18px">🎁</span> 送礼物'
+            + '</button>';
+        } else if (isFriend) {
+          buttons = ''
+            + '<button type="button" class="bottom-btn-note btn-press" onclick="alert(\'跳转聊天（预览）\')">'
+            + Icons.message + ' 发消息'
+            + '</button>'
+            + '<button type="button" class="bottom-btn-gift btn-press" onclick="openGiftPanel()">'
+            + '<span style="font-size:18px">🎁</span> 送礼物'
+            + '</button>';
+        }
+        bottomBarHtml = ''
+          + '<div class="bottom-actions-fixed">'
+          + '<div class="bottom-actions-inner">' + followTag + buttons + '</div>'
+          + '</div>';
+      }
+
+      const checkinsHtml = checkins.slice(0, 3).map(function (ci) {
+        var thumbs = [];
+        if (ci.image) { thumbs.push(ci.image); thumbs.push(ci.image); }
+        var imgRow = thumbs.length
+          ? '<div class="feed-thumb-row">' + thumbs.map(function (src) {
+            return '<img src="' + escapeHtml(src) + '" alt="" loading="lazy" onerror="this.onerror=null;this.src=pickAvatarFallbackByKey(\'feed\')">';
+          }).join('') + '</div>'
+          : '';
+        var timeLabel = escapeHtml(ci.checkInTime || ci.checkInDate || '');
+        return ''
+          + '<article class="feed-card card-press spring-fade-in-up">'
+          + '<div class="feed-card-meta">📍 ' + escapeHtml(ci.locationName) + ' · ' + timeLabel + '</div>'
+          + '<div class="feed-card-text">' + escapeHtml(ci.content) + '</div>'
+          + imgRow
+          + '</article>';
+      }).join('');
+
+      const postsHtml = posts.slice(0, 3).map(function (post) {
+        var imgs = (post.images || []).slice(0, 3);
+        var imagesHtml = imgs.length
+          ? '<div class="feed-thumb-row">' + imgs.map(function (img) {
+            return '<img src="' + escapeHtml(img) + '" alt="" loading="lazy" onerror="this.onerror=null;this.src=pickAvatarFallbackByKey(\'post\')">';
+          }).join('') + '</div>'
+          : '';
+        return ''
+          + '<article class="feed-card card-press spring-fade-in-up">'
+          + '<div class="feed-card-text">' + escapeHtml(post.content) + '</div>'
+          + imagesHtml
+          + '<div class="post-stats-row">'
+          + '<span class="like">♡ ' + formatCount(post.likeCount) + '</span>'
+          + '<span>💬 ' + formatCount(post.commentCount) + '</span>'
+          + '<span style="margin-left:auto;opacity:0.75">· ' + escapeHtml(post.publishTime || '') + '</span>'
+          + '</div>'
+          + '</article>';
+      }).join('');
+
+      const seeMoreEncounters = checkins.length > 0
+        ? '<button type="button" class="cta-wide btn-press" onclick="goEncounterList()">查看更多迹遇动态 <span class="chev">›</span></button>'
+        : '';
+      const seeMorePosts = posts.length > 0
+        ? '<button type="button" class="cta-wide btn-press" onclick="goSocialPostsList()">查看更多动态 <span class="chev">›</span></button>'
+        : '';
+
+      const emptyEncounters = checkins.length === 0
+        ? '<div class="feed-card" style="text-align:center;color:rgba(255,255,255,0.35);font-size:13px;">TA还没有迹遇记录</div>'
+        : '';
+      const emptyPosts = posts.length === 0
+        ? '<div class="feed-card" style="text-align:center;color:rgba(255,255,255,0.35);font-size:13px;">TA还没有发布动态</div>'
+        : '';
+
+      const avatarModalHtml = ''
+        + '<div id="avatarModal" class="fixed inset-0 z-[9999] hidden items-center justify-center bg-black/80 backdrop-blur-sm" onclick="this.classList.add(\'hidden\'); this.classList.remove(\'flex\')">'
+        + '<img src="' + escapeHtml(user.avatar) + '" alt="' + escapeHtml(user.nickname) + '" data-ak="' + escapeHtml(String(user.id)) + '" class="w-64 h-64 rounded-full object-cover border-4 border-white/20 shadow-2xl" style="animation: cardSpringIn 350ms cubic-bezier(0.34,1.56,0.64,1) forwards" onerror="this.onerror=null;this.src=pickAvatarFallbackByKey(this.getAttribute(\'data-ak\')||this.alt)">'
+        + '</div>';
+
+      const reportModalHtml = ''
+        + '<div id="reportModal" class="fixed inset-0 z-[9998] hidden items-end bg-black/50" onclick="if(event.target===this) this.classList.add(\'hidden\'), this.classList.remove(\'flex\')">'
+        + '<div class="w-full bg-[#2a2750] rounded-t-3xl p-6" style="animation: slideUp 300ms ease-out">'
+        + '<div class="w-10 h-1 bg-white/20 rounded-full mx-auto mb-6"></div>'
+        + '<h3 class="text-lg font-bold text-white mb-4 text-center">举报</h3>'
+        + '<div class="space-y-3">'
+        + '<button type="button" class="w-full py-3 rounded-xl bg-white/5 text-white/80 text-sm text-left px-4 btn-press" onclick="alert(\'举报已提交\'); document.getElementById(\'reportModal\').classList.add(\'hidden\'); document.getElementById(\'reportModal\').classList.remove(\'flex\')">发布不当内容</button>'
+        + '<button type="button" class="w-full py-3 rounded-xl bg-white/5 text-white/80 text-sm text-left px-4 btn-press" onclick="alert(\'举报已提交\'); document.getElementById(\'reportModal\').classList.add(\'hidden\'); document.getElementById(\'reportModal\').classList.remove(\'flex\')">虚假信息</button>'
+        + '<button type="button" class="w-full py-3 rounded-xl bg-white/5 text-white/80 text-sm text-left px-4 btn-press" onclick="alert(\'举报已提交\'); document.getElementById(\'reportModal\').classList.add(\'hidden\'); document.getElementById(\'reportModal\').classList.remove(\'flex\')">骚扰行为</button>'
+        + '<button type="button" class="w-full py-3 rounded-xl bg-white/5 text-white/80 text-sm text-left px-4 btn-press" onclick="alert(\'举报已提交\'); document.getElementById(\'reportModal\').classList.add(\'hidden\'); document.getElementById(\'reportModal\').classList.remove(\'flex\')">其他原因</button>'
+        + '</div>'
+        + '<button type="button" class="w-full py-3 mt-4 rounded-xl bg-white/10 text-white/60 text-sm btn-press" onclick="document.getElementById(\'reportModal\').classList.add(\'hidden\'); document.getElementById(\'reportModal\').classList.remove(\'flex\')">取消</button>'
+        + '</div></div>'
+        + '<style>@keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }</style>';
+
+      const bottomPadding = isSelf ? 'pb-10' : 'pb-[calc(92px+env(safe-area-inset-bottom,0px))]';
+
+      const onlineDotHtml = user.online
+        ? '<span class="profile-online-dot online-pulse" style="background:#22C55E"></span>'
+        : '<span class="profile-online-dot" style="background:#6b7280"></span>';
+      const onlineText = user.online ? '在线' : '离线';
+      const coverImgTag = '<img src="' + escapeHtml(coverImage) + '" alt="" class="absolute inset-0 w-full h-full object-cover" onerror="this.onerror=null;this.src=pickAvatarFallbackByKey(\'cover\')">';
+
+      document.getElementById('root').innerHTML = ''
+        + avatarModalHtml
+        + reportModalHtml
+        + '<div class="page-enter min-h-screen bg-[#1E1B38] text-white ' + bottomPadding + ' relative" style="padding-top:max(4px, env(safe-area-inset-top, 0px))">'
+        + '<div class="status-bar">'
+        + '<span>9:41</span>'
+        + '<div class="status-bar-signal"><span></span><span></span><span></span><span></span></div>'
+        + '<div class="status-bar-battery"><i></i></div>'
+        + '</div>'
+        + '<div class="profile-top-nav">'
+        + '<button type="button" class="profile-nav-btn btn-press" onclick="window.history.back()" aria-label="返回">' + Icons.chevronLeft + '</button>'
+        + '<span class="profile-nav-dots" aria-hidden="true">···</span>'
+        + '<div style="display:flex;gap:8px;align-items:center">'
+        + (!isSelf ? '<button type="button" class="profile-nav-btn btn-press" onclick="document.getElementById(\'reportModal\').classList.remove(\'hidden\'); document.getElementById(\'reportModal\').classList.add(\'flex\')" aria-label="举报">' + Icons.report + '</button>' : '')
+        + '<button type="button" class="profile-nav-btn btn-press" aria-label="更多">' + Icons.more + '</button>'
+        + '</div></div>'
+        + '<div class="profile-hero-card spring-fade-in-up">'
+        + '<div class="profile-cover">' + coverImgTag + '</div>'
+        + '<div class="profile-hero-body">'
+        + '<button type="button" class="profile-avatar-btn btn-press" onclick="document.getElementById(\'avatarModal\').classList.remove(\'hidden\'); document.getElementById(\'avatarModal\').classList.add(\'flex\')" title="点击查看大图">'
+        + '<img src="' + escapeHtml(user.avatar) + '" alt="' + escapeHtml(user.nickname) + '" data-ak="' + escapeHtml(String(user.id)) + '" onerror="this.onerror=null;this.src=pickAvatarFallbackByKey(this.getAttribute(\'data-ak\')||this.alt)">'
+        + '</button>'
+        + '<div class="profile-name-row">'
+        + '<h1>' + escapeHtml(user.nickname) + '</h1>'
+        + '<span class="profile-meta-inline">' + user.age + '岁 ' + genderSymbol + '</span>'
+        + '</div>'
+        + '<div class="profile-online-row">'
+        + onlineDotHtml
+        + '<span>' + onlineText + '</span>'
+        + '</div>'
+        + distanceBlock
+        + '<p class="profile-bio-text">' + bioHtmlSafe + '</p>'
+        + '<div class="profile-tags-row">' + tagsHtmlSafe + '</div>'
+        + '</div></div>'
+        + '<div class="section-head-row spring-fade-in-up" style="animation-delay:120ms;opacity:0">'
+        + '<div class="section-head-title"><i></i>TA的迹遇</div>'
+        + '<button type="button" class="section-see-all btn-press" onclick="goEncounterList()">查看&gt;</button>'
+        + '</div>'
+        + '<div>' + checkinsHtml + emptyEncounters + '</div>'
+        + seeMoreEncounters
+        + '<div class="section-head-row spring-fade-in-up" style="animation-delay:220ms;opacity:0">'
+        + '<div class="section-head-title"><i></i>TA的动态</div>'
+        + '<button type="button" class="section-see-all btn-press" onclick="goSocialPostsList()">查看&gt;</button>'
+        + '</div>'
+        + '<div>' + postsHtml + emptyPosts + '</div>'
+        + seeMorePosts
+        + (isSelf ? '<section class="px-3 mb-8"><button type="button" class="cta-wide btn-press" onclick="alert(\'进入编辑资料（预览）\')">编辑个人资料</button></section>' : '')
+        + '</div>'
+        + bottomBarHtml;
+    }
+
+    // ============================================================
+    //  Note Modal Functions
+    // ============================================================
+    let noteTargetUserId = '';
+    let noteTargetUserName = '';
+
+    /** 供底部「传纸条」按钮内联 onclick 调用（不依赖冒泡到 #root） */
+    function openNoteFromBtn(btn) {
+      if (!btn) return;
+      var uid = btn.getAttribute('data-user-id');
+      if (!uid) return;
+      var uname = btn.getAttribute('data-user-name');
+      openNoteModal(uid, uname || 'TA');
+    }
+
+    function openNoteModal(userId, userName) {
+      var nameEl = document.getElementById('noteReceiverName');
+      var modal = document.getElementById('noteModal');
+      var ta = document.getElementById('noteContent');
+      if (!nameEl || !modal || !ta) return;
+
+      noteTargetUserId = userId;
+      noteTargetUserName = userName;
+      nameEl.textContent = userName;
+      ta.value = '';
+      var anon = document.getElementById('noteAnonymous');
+      if (anon) anon.checked = false;
+      updateNoteCharCount();
+      updateNoteSendButton();
+      modal.classList.add('is-open');
+      document.body.style.overflow = 'hidden';
+
+      setTimeout(function () {
+        var t = document.getElementById('noteContent');
+        if (t) t.focus();
+      }, 350);
+    }
+
+    function closeNoteModal() {
+      var modal = document.getElementById('noteModal');
+      if (modal) modal.classList.remove('is-open');
+      document.body.style.overflow = '';
+    }
+
+    function updateNoteCharCount() {
+      const content = document.getElementById('noteContent').value;
+      const charCount = content.length;
+      const charCountEl = document.getElementById('noteCharCount');
+      charCountEl.textContent = `已输入 ${charCount}/200字`;
+      charCountEl.className = `text-xs ${charCount >= 200 ? 'text-[#F1A7C5]' : 'text-white/40'}`;
+      updateNoteSendButton();
+    }
+
+    function updateNoteSendButton() {
+      const content = document.getElementById('noteContent').value.trim();
+      const btn = document.getElementById('noteSendBtn');
+      if (content.length > 0) {
+        btn.disabled = false;
+        btn.className = 'w-full py-4 rounded-full flex items-center justify-center gap-2 text-base font-semibold transition-all duration-300 bg-gradient-to-r from-[#B39EEB] to-[#F1A7C5] text-white shadow-[0_8px_32px_rgba(179,158,235,0.4)] btn-press';
+      } else {
+        btn.disabled = true;
+        btn.className = 'w-full py-4 rounded-full flex items-center justify-center gap-2 text-base font-semibold transition-all duration-300 bg-white/10 text-white/40 cursor-not-allowed btn-press';
+      }
+    }
+
+    function showToastNotification(message) {
+      const toast = document.getElementById('toastNotification');
+      toast.textContent = message;
+      toast.classList.add('show');
+      setTimeout(() => {
+        toast.classList.remove('show');
+      }, 2500);
+    }
+
+    function resetNoteSendButton() {
+      var btn = document.getElementById('noteSendBtn');
+      if (!btn) return;
+      btn.classList.remove('send-btn-loading');
+      btn.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg><span>发送纸条</span>';
+      updateNoteSendButton();
+    }
+
+    async function sendNote() {
+      const content = document.getElementById('noteContent').value.trim();
+      if (!content) return;
+
+      const isAnonymous = document.getElementById('noteAnonymous').checked;
+      const btn = document.getElementById('noteSendBtn');
+
+      // Show loading state
+      btn.disabled = true;
+      btn.classList.add('send-btn-loading');
+      btn.innerHTML = `
+        <svg class="animate-spin" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10" stroke-opacity="0.3"/>
+          <path d="M12 2a10 10 0 0 1 10 10"/>
+        </svg>
+        <span>发送中...</span>
+      `;
+
+      // Simulate async send (setTimeout)
+      await new Promise(resolve => setTimeout(resolve, 1500));
+
+      closeNoteModal();
+      var ta = document.getElementById('noteContent');
+      if (ta) ta.value = '';
+      updateNoteCharCount();
+      resetNoteSendButton();
+      // 不跳转 chat-detail：该页为 React+CDN，本地预览易出现白屏；成功反馈用 Toast
+      showToastNotification(isAnonymous ? '纸条已匿名发送' : '纸条已发送');
+    }
+
+    // ============================================================
+    //  State Switcher
+    // ============================================================
+    function renderStateSwitcher() {
+      const switcher = document.createElement('div');
+      switcher.className = 'state-switcher';
+      switcher.innerHTML = `
+        <button class="${currentRelation === 'stranger' ? 'active' : ''}" onclick="setRelation('stranger')">陌生人</button>
+        <button class="${currentRelation === 'following' ? 'active' : ''}" onclick="setRelation('following')">已关注</button>
+        <button class="${currentRelation === 'friend' ? 'active' : ''}" onclick="setRelation('friend')">好友</button>
+        <button class="${currentRelation === 'self' ? 'active' : ''}" onclick="setRelation('self')">自己</button>
+      `;
+      document.body.appendChild(switcher);
+    }
+
+    function setRelation(rel) {
+      currentRelation = rel;
+      // Update URL
+      const url = new URL(window.location);
+      url.searchParams.set('relation', rel);
+      window.history.replaceState({}, '', url);
+      render();
+      // Re-render switcher
+      document.querySelectorAll('.state-switcher button').forEach(btn => btn.remove());
+      renderStateSwitcher();
+    }
+
+    // ============================================================
+    //  Initialize
+    // ============================================================
+    (function init() {
+      const params = getURLParams();
+      currentUserId = params.userId;
+      currentRelation = params.relation;
+      currentSource = params.source;
+
+      render();
+      renderStateSwitcher();
+
+      document.addEventListener('DOMContentLoaded', function () {
+        updateSendButton();
+      });
+    })();
+  </script>
+
+  <!-- ========== Gift Panel (Task 10) ========== -->
+  <div id="giftPanelOverlay" class="gift-panel-overlay" onclick="if(event.target===this) closeGiftPanel()">
+    <div class="gift-panel-container">
+      <!-- Header -->
+      <div class="gift-panel-header">
+        <h2 class="gift-panel-title">赠送礼物</h2>
+        <button class="gift-panel-close" onclick="closeGiftPanel()" aria-label="关闭">&times;</button>
+      </div>
+
+      <!-- Category Tabs（须为静态 HTML：脚本后的 ${} 不会被浏览器执行，会导致页面混乱） -->
+      <div class="gift-tabs">
+        <button type="button" class="gift-tab active" data-tab="hot" onclick="switchGiftTab('hot')">热门</button>
+        <button type="button" class="gift-tab" data-tab="birthday" onclick="switchGiftTab('birthday')">生日</button>
+        <button type="button" class="gift-tab" data-tab="festival" onclick="switchGiftTab('festival')">节日</button>
+        <button type="button" class="gift-tab" data-tab="special" onclick="switchGiftTab('special')">特殊</button>
+      </div>
+
+      <!-- Gift Grid -->
+      <div id="giftGrid" class="gift-grid"></div>
+
+      <!-- Footer with Send Button -->
+      <div class="gift-footer">
+        <div class="gift-points-info">当前积分: <strong id="giftUserPointsDisplay" style="color: #FDE0A6;">128</strong> 金币</div>
+        <button id="giftSendBtn" class="gift-send-btn disabled" disabled onclick="showConfirmDialog()">请选择礼物</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== Confirm Dialog (Task 10) ========== -->
+  <div id="confirmOverlay" class="confirm-overlay" onclick="if(event.target===this) closeConfirmDialog()">
+    <div id="confirmDialog" class="confirm-dialog"></div>
+  </div>
+
+  <!-- ========== Success Animation (Task 10) ========== -->
+  <div id="successOverlay" class="success-overlay"></div>
+</body>
+</html>
+
+

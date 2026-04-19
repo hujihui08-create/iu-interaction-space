@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>IU交互空间 - 绑定手机号</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/framer-motion@10.16.4/dist/framer-motion.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+        
+        * {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        }
+        
+        body {
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+        }
+        
+        /* 自定义滚动条 */
+        ::-webkit-scrollbar {
+            width: 0px;
+            background: transparent;
+        }
+        
+        /* 输入框自动填充样式 */
+        input:-webkit-autofill,
+        input:-webkit-autofill:hover,
+        input:-webkit-autofill:focus {
+            -webkit-text-fill-color: white;
+            -webkit-box-shadow: 0 0 0px 1000px transparent inset;
+            transition: background-color 5000s ease-in-out 0s;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+        const { motion } = window.Motion || {};
+
+        // ============ 动画配置常量 ============
+        const DURATION_SLOW = 0.7;
+        const PAGE_SLIDE_DURATION = 0.35; // 350ms 页面滑入
+
+        // ============ 图标组件 ============
+        const ChevronLeft = ({ size, className }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <path d="M15 18l-6-6 6-6" />
+            </svg>
+        );
+
+        const Smartphone = ({ size, className }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <rect x="5" y="2" width="14" height="20" rx="2" ry="2" />
+                <line x1="12" y1="18" x2="12.01" y2="18" />
+            </svg>
+        );
+
+        const Shield = ({ size, className }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            </svg>
+        );
+
+        // ============ 主组件 ============
+        function PhoneBindPage() {
+            const [phone, setPhone] = useState("");
+            const [code, setCode] = useState("");
+            const [countdown, setCountdown] = useState(0);
+
+            useEffect(() => {
+                if (countdown > 0) {
+                    const timer = setTimeout(() => setCountdown(countdown - 1), 1000);
+                    return () => clearTimeout(timer);
+                }
+            }, [countdown]);
+
+            const handleGetCode = () => {
+                if (countdown > 0 || !phone) return;
+                setCountdown(60);
+            };
+
+            const handleSubmit = () => {
+                if (phone.length !== 11) {
+                    alert("请输入正确的手机号");
+                    return;
+                }
+                if (code.length !== 6) {
+                    alert("请输入6位验证码");
+                    return;
+                }
+                alert("手机号绑定成功！");
+                window.location.href = "login-preview.html";
+            };
+
+            const handleBack = () => {
+                window.location.href = "login-preview.html";
+            };
+
+            const canSubmit = phone && code;
+
+            return (
+                <motion.div
+                    className="relative w-full min-h-screen bg-[#1E1B38] text-white flex overflow-hidden"
+                    initial={{ x: "100%" }}
+                    animate={{ x: 0 }}
+                    transition={{ duration: PAGE_SLIDE_DURATION, ease: "easeOut" }}
+                >
+                    {/* 全局背景 */}
+                    <div className="fixed inset-0 bg-gradient-to-br from-[#1C1936] via-[#2B2455] to-[#16142E] pointer-events-none z-0" />
+
+                    {/* 装饰光晕 */}
+                    <div className="fixed inset-0 overflow-hidden pointer-events-none z-0">
+                        <div className="absolute -top-32 -right-32 w-[500px] h-[500px] bg-[#B39EEB]/10 rounded-full blur-[120px]" />
+                        <div className="absolute bottom-0 -left-32 w-[400px] h-[400px] bg-[#F1A7C5]/10 rounded-full blur-[100px]" />
+                    </div>
+
+                    {/* 主内容 */}
+                    <main className="relative z-10 flex-1 flex flex-col">
+                        {/* 顶部导航 */}
+                        <motion.header
+                            className="flex items-center px-6 pt-12 pb-4"
+                            initial={{ opacity: 0, y: -20 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: DURATION_SLOW }}
+                        >
+                            <motion.button
+                                onClick={handleBack}
+                                className="flex items-center gap-1 text-white/70 hover:text-white transition-colors"
+                                whileTap={{ scale: 0.95 }}
+                            >
+                                <ChevronLeft size={24} />
+                                <span className="text-sm">返回</span>
+                            </motion.button>
+                            <h1 className="flex-1 text-center text-lg font-bold text-white">绑定手机号</h1>
+                            <div className="w-16" />
+                        </motion.header>
+
+                        {/* 提示文字 */}
+                        <motion.div
+                            className="px-6 pt-4 pb-8"
+                            initial={{ opacity: 0, y: 10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: DURATION_SLOW, delay: 0.1 }}
+                        >
+                            <p className="text-white/50 text-sm text-center">
+                                绑定手机号以保障账号安全
+                            </p>
+                        </motion.div>
+
+                        {/* 表单内容 */}
+                        <div className="flex-1 px-6">
+                            {/* 手机号输入 */}
+                            <motion.div
+                                className="mb-6"
+                                initial={{ opacity: 0, y: 20 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                transition={{ duration: DURATION_SLOW, delay: 0.2 }}
+                            >
+                                <div className="flex items-center gap-3 rounded-[24px] px-5 py-4 border border-white/[0.06] bg-white/[0.02] transition-all duration-300 focus-within:border-[#B39EEB]/50 focus-within:bg-white/[0.06] focus-within:shadow-[0_0_24px_rgba(179,158,235,0.15)]">
+                                    <Smartphone size={20} className="text-[#B39EEB]/70 shrink-0" />
+                                    <input
+                                        type="tel"
+                                        placeholder="请输入手机号"
+                                        value={phone}
+                                        onChange={(e) => setPhone(e.target.value)}
+                                        className="flex-1 bg-transparent text-white placeholder-white/25 outline-none font-medium text-base"
+                                        maxLength={11}
+                                    />
+                                </div>
+                            </motion.div>
+
+                            {/* 验证码输入 */}
+                            <motion.div
+                                className="mb-8"
+                                initial={{ opacity: 0, y: 20 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                transition={{ duration: DURATION_SLOW, delay: 0.3 }}
+                            >
+                                <div className="flex items-center gap-3 rounded-[24px] px-5 py-4 border border-white/[0.06] bg-white/[0.02] transition-all duration-300 focus-within:border-[#B39EEB]/50 focus-within:bg-white/[0.06] focus-within:shadow-[0_0_24px_rgba(179,158,235,0.15)]">
+                                    <Shield size={20} className="text-[#B39EEB]/70 shrink-0" />
+                                    <input
+                                        type="text"
+                                        placeholder="请输入验证码"
+                                        value={code}
+                                        onChange={(e) => setCode(e.target.value)}
+                                        className="flex-1 bg-transparent text-white placeholder-white/25 outline-none font-medium text-base"
+                                        maxLength={6}
+                                    />
+                                    <button
+                                        onClick={handleGetCode}
+                                        disabled={countdown > 0 || !phone}
+                                        className={`text-xs font-medium whitespace-nowrap transition-colors duration-200 ${
+                                            countdown > 0 || !phone
+                                                ? "text-white/30"
+                                                : "text-[#B39EEB] hover:text-[#B39EEB]/80"
+                                        }`}
+                                    >
+                                        {countdown > 0 ? `${countdown}s` : "获取验证码"}
+                                    </button>
+                                </div>
+                            </motion.div>
+
+                            {/* 绑定按钮 */}
+                            <motion.button
+                                onClick={handleSubmit}
+                                disabled={!canSubmit}
+                                className={`w-full py-4 rounded-full font-bold text-base transition-all duration-200 ${
+                                    canSubmit
+                                        ? "bg-gradient-to-r from-[#B39EEB] to-[#F1A7C5] text-white"
+                                        : "bg-white/10 text-white/40 cursor-not-allowed"
+                                }`}
+                                style={canSubmit ? { boxShadow: "0 8px 32px rgba(179,158,235,0.4)" } : {}}
+                                whileHover={canSubmit ? { scale: 1.02, y: -2 } : {}}
+                                whileTap={canSubmit ? { scale: 0.98 } : {}}
+                                initial={{ opacity: 0, y: 20 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                transition={{ duration: DURATION_SLOW, delay: 0.4 }}
+                            >
+                                绑定手机号
+                            </motion.button>
+
+                            {/* 底部提示 */}
+                            <motion.div
+                                className="mt-8 text-center"
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                transition={{ duration: DURATION_SLOW, delay: 0.5 }}
+                            >
+                                <p className="text-xs text-white/30">
+                                    绑定即表示您同意我们的服务条款
+                                </p>
+                            </motion.div>
+                        </div>
+                    </main>
+                </motion.div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<PhoneBindPage />);
+    </script>
+</body>
+</html>

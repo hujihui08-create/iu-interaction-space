@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>申请退款 - IU交互空间</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #1E1B38; }
+    /* 自适应布局 */
+    #root { width: 100%; min-height: 100vh; margin: 0 auto; position: relative; overflow-x: hidden; }
+    @keyframes fadeInUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes fadeInDown { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes scaleIn { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }
+    @keyframes bounceIn { 0% { transform: scale(0); } 50% { transform: scale(1.2); } 70% { transform: scale(0.95); } 100% { transform: scale(1); } }
+    @keyframes scanLine { 0% { top: 0; } 100% { top: 100%; } }
+    @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+    @keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+    @keyframes toast-in { from { opacity: 0; transform: translateY(20px) scale(0.95); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    @keyframes toast-out { from { opacity: 1; transform: translateY(0) scale(1); } to { opacity: 0; transform: translateY(20px) scale(0.95); } }
+    .animate-fade-in-up { animation: fadeInUp 0.5s ease-out forwards; }
+    .animate-fade-in-down { animation: fadeInDown 0.5s ease-out forwards; }
+    .gradient-btn { background: linear-gradient(135deg, #B39EEB 0%, #F1A7C5 100%); }
+    .toast-enter { animation: toast-in 0.3s ease-out forwards; }
+    .toast-exit { animation: toast-out 0.3s ease-in forwards; }
+    /* Custom scrollbar for dropdown */
+    .dropdown-scroll::-webkit-scrollbar { width: 4px; }
+    .dropdown-scroll::-webkit-scrollbar-track { background: transparent; }
+    .dropdown-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 2px; }
+  </style>
+</head>
+<body><div id="root"></div><script type="text/babel">
+const { useState, useEffect, useRef, useCallback } = React;
+
+class ErrorBoundary extends React.Component {
+  constructor(props) { super(props); this.state = { err: null }; }
+  static getDerivedStateFromError(err) { return { err }; }
+  render() {
+    if (this.state.err) return (
+      <div className="min-h-screen bg-[#1E1B38] text-white flex items-center justify-center p-6 text-center">
+        <p className="text-sm text-white/80 mb-2">页面渲染出错</p>
+        <button onClick={() => window.location.reload()} className="gradient-btn px-6 py-2 rounded-xl text-sm mt-4">刷新重试</button>
+      </div>
+    );
+    return this.props.children;
+  }
+}
+
+// SVG Icons
+const Icons = {
+  ArrowLeft: ({size=24,cls=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={cls}><path d="M15 18l-6-6 6-6"/></svg>),
+  MapPin: ({size=20,cls=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={cls}><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>),
+  CheckCircle: ({size=48,cls=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className={cls}><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>),
+  AlertTriangle: ({size=20,cls=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={cls}><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>),
+  Navigation: ({size=16,cls=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={cls}><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>),
+  QrCode: ({size=48,cls=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className={cls}><rect x="2" y="2" width="8" height="8" rx="1"/><rect x="14" y="2" width="8" height="8" rx="1"/><rect x="2" y="14" width="8" height="8" rx="1"/><rect x="6" y="6" width="2" height="2"/><rect x="18" y="6" width="2" height="2"/><rect x="6" y="18" width="2" height="2"/></svg>),
+  RefreshCw: ({size=18,cls=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={cls}><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>),
+  Clock: ({size=16,cls=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={cls}><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>),
+  UserPlus: ({size=18,cls=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={cls}><path d="M16 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>),
+  ArrowRight: ({size=16,cls=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={cls}><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>),
+  ChevronDown: ({size=16,cls="",rotated=false}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`${cls} ${rotated ? 'rotate-180' : ''}`} style={{ transition: 'transform 0.3s' }}><polyline points="6 9 12 15 18 9"/></svg>),
+  Calendar: ({size=16,cls=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={cls}><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>),
+  Coins: ({size=16,cls=""}) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={cls}><circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 000 4h4a2 2 0 010 4H8"/><path d="M12 18V6"/></svg>),
+};
+
+// Toast Component
+function Toast({ message, visible, type = 'success' }) {
+  if (!visible) return null;
+  const bgColor = type === 'success' ? 'bg-green-500/90' : 'bg-red-500/90';
+  return (
+    <div className={`fixed bottom-28 left-1/2 -translate-x-1/2 z-[100] px-6 py-3 rounded-xl ${bgColor} backdrop-blur-md shadow-lg toast-enter`}>
+      <p className="text-white text-sm font-medium whitespace-nowrap">{message}</p>
+    </div>
+  );
+}
+
+// Activity Info Card Component
+function ActivityInfoCard() {
+  return (
+    <div className="w-full bg-white/5 backdrop-blur rounded-2xl p-4 mb-6 border border-white/10 animate-fade-in-up">
+      <div className="flex gap-3">
+        {/* Thumbnail */}
+        <div className="w-[60px] h-[60px] rounded-xl bg-gradient-to-br from-emerald-400 via-teal-500 to-cyan-600 shrink-0 flex items-center justify-center shadow-lg shadow-emerald-900/30">
+          <Icons.MapPin size={28} cls="text-white" />
+        </div>
+
+        {/* Info */}
+        <div className="flex-1 min-w-0 flex flex-col justify-between py-0.5">
+          <div className="flex items-center gap-2 mb-1.5">
+            <span className="text-white font-semibold text-sm truncate">周末户外徒步</span>
+            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-purple-500/20 text-purple-300 shrink-0">活动</span>
+          </div>
+
+          {/* Time */}
+          <div className="flex items-center gap-1.5 text-white/50 text-xs mb-1">
+            <Icons.Calendar size={12} cls="shrink-0" />
+            <span className="truncate">2026-04-12 09:00 ~ 17:00</span>
+          </div>
+
+          {/* Location */}
+          <div className="flex items-center gap-1.5 text-white/50 text-xs mb-1">
+            <Icons.MapPin size={12} cls="shrink-0" />
+            <span className="truncate">西安市雁塔区大唐不夜城</span>
+          </div>
+
+          {/* Points */}
+          <div className="flex items-center gap-1.5 text-yellow-400 text-xs font-medium">
+            <Icons.Coins size={12} cls="shrink-0" />
+            <span>支付积分: 50积分</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Reason Dropdown Component
+function ReasonDropdown({ selectedReason, onSelect }) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  const reasons = [
+    '活动时间冲突',
+    '内容与描述不符',
+    '个人原因无法参加',
+    '其他原因'
+  ];
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    if (!isOpen) return;
+    function handleClick(e) {
+      if (!e.target.closest('.reason-dropdown')) {
+        setIsOpen(false);
+      }
+    }
+    document.addEventListener('click', handleClick);
+    return () => document.removeEventListener('click', handleClick);
+  }, [isOpen]);
+
+  return (
+    <div className="mb-5 animate-fade-in-up" style={{ animationDelay: '0.1s' }}>
+      <label className="block text-sm font-medium text-white/80 mb-2">退款原因</label>
+      <div className="relative reason-dropdown">
+        <button
+          onClick={(e) => { e.stopPropagation(); setIsOpen(!isOpen); }}
+          className={`w-full h-12 px-4 rounded-xl text-left flex items-center justify-between transition-all ${
+            isOpen
+              ? 'border-purple-400/50 bg-white/[0.07]'
+              : selectedReason
+                ? 'border-white/20 bg-white/[0.05]'
+                : 'border-white/10 bg-white/[0.03]'
+          } border`}
+        >
+          <span className={`text-sm ${selectedReason ? 'text-white' : 'text-white/40'}`}>
+            {selectedReason || '请选择退款原因'}
+          </span>
+          <Icons.ChevronDown size={16} cls="text-white/40" rotated={isOpen} />
+        </button>
+
+        {/* Dropdown Panel */}
+        {isOpen && (
+          <div className="absolute z-30 w-full mt-2 bg-[#2A2548] border border-white/10 rounded-xl overflow-hidden shadow-xl dropdown-scroll max-h-[220px] overflow-y-auto animate-fade-in-down">
+            {reasons.map((reason) => (
+              <button
+                key={reason}
+                onClick={(e) => { e.stopPropagation(); onSelect(reason); setIsOpen(false); }}
+                className={`w-full px-4 py-3 text-left text-sm transition-colors ${
+                  selectedReason === reason
+                    ? 'bg-gradient-to-r from-purple-500/20 to-pink-500/20 text-white font-medium'
+                    : 'text-white/70 hover:bg-white/5 hover:text-white'
+                }`}
+              >
+                {reason}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// Description Textarea Component
+function DescriptionTextarea({ value, onChange }) {
+  const MAX_LENGTH = 200;
+  const ratio = value.length / MAX_LENGTH;
+  const isWarning = ratio > 0.9;
+
+  const handleChange = (e) => {
+    const val = e.target.value;
+    if (val.length <= MAX_LENGTH) {
+      onChange(val);
+    }
+  };
+
+  return (
+    <div className="mb-32 animate-fade-in-up" style={{ animationDelay: '0.2s' }}>
+      <label className="block text-sm font-medium text-white/80 mb-2">
+        退款说明（选填）
+      </label>
+      <div className="relative">
+        <textarea
+          value={value}
+          onChange={handleChange}
+          placeholder="请详细描述退款原因..."
+          rows={3}
+          maxLength={MAX_LENGTH}
+          style={{
+            minHeight: '88px',
+            maxHeight: '112px',
+            resize: 'none',
+            overflowY: 'auto'
+          }}
+          className="w-full px-4 py-3 rounded-xl bg-white/[0.03] border border-white/10 text-white text-sm placeholder:text-white/25 focus:border-purple-400/50 focus:bg-white/[0.06] focus:outline-none transition-all"
+        />
+        {/* Character Counter */}
+        <div className={`absolute bottom-3 right-3 text-xs transition-colors ${
+          isWarning ? 'text-yellow-400' : 'text-white/30'
+        }`}>
+          {value.length}/{MAX_LENGTH}字
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Main App
+function App() {
+  const [selectedReason, setSelectedReason] = useState('');
+  const [description, setDescription] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [toastVisible, setToastVisible] = useState(false);
+  const [toastMessage, setToastMessage] = useState('');
+
+  const canSubmit = !!selectedReason && !submitting;
+
+  const handleSubmit = () => {
+    if (!canSubmit) return;
+    setSubmitting(true);
+    // Simulate API call
+    setTimeout(() => {
+      setSubmitting(false);
+      setToastMessage('提交成功！我们将在1-3个工作日内处理您的退款申请');
+      setToastVisible(true);
+      setTimeout(() => {
+        setToastVisible(false);
+        // Go back after showing success
+        setTimeout(() => {
+          window.location.href = 'social-space-activity-detail-preview.html';
+        }, 1500);
+      }, 2500);
+    }, 1500);
+  };
+
+  return (
+    <div className="min-h-screen bg-[#1E1B38] text-white pb-8 relative">
+      {/* Header */}
+      <header className="sticky top-0 z-50 bg-[#1E1B38]/90 backdrop-blur-md px-4 py-3 flex items-center justify-between border-b border-white/5">
+        <a href="social-space-activity-detail-preview.html" className="p-2 -ml-2 hover:bg-white/5 rounded-xl transition-colors">
+          <Icons.ArrowLeft size={22} cls="text-white" />
+        </a>
+        <h1 className="text-base font-semibold">申请退款</h1>
+        <div className="w-10" /> {/* Spacer */}
+      </header>
+
+      {/* Content */}
+      <main className="px-5 pt-5">
+        {/* Activity Info Card */}
+        <ActivityInfoCard />
+
+        {/* Reason Selection */}
+        <ReasonDropdown
+          selectedReason={selectedReason}
+          onSelect={setSelectedReason}
+        />
+
+        {/* Description Input */}
+        <DescriptionTextarea
+          value={description}
+          onChange={setDescription}
+        />
+      </main>
+
+      {/* Fixed Bottom Submit Button */}
+      <div className="fixed bottom-0 left-0 right-0 z-40">
+        <div className="max-w-[430px] mx-auto px-5 pb-6 pt-3 bg-gradient-to-t from-[#1E1B38] via-[#1E1B38] to-transparent">
+          <button
+            onClick={handleSubmit}
+            disabled={!canSubmit}
+            className={`w-full h-14 rounded-2xl text-base font-semibold flex items-center justify-center gap-2 transition-all active:scale-[0.98] ${
+              canSubmit
+                ? 'gradient-btn hover:shadow-lg hover:shadow-purple-500/25 text-white'
+                : 'bg-white/10 text-white/30 cursor-not-allowed'
+            }`}
+          >
+            {submitting ? (
+              <>
+                <Icons.RefreshCw size={18} cls="animate-spin-slow" />
+                <span>提交中...</span>
+              </>
+            ) : (
+              <span>提交申请</span>
+            )}
+          </button>
+        </div>
+      </div>
+
+      {/* Toast Notification */}
+      <Toast message={toastMessage} visible={toastVisible} type="success" />
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<ErrorBoundary><App /></ErrorBoundary>);
+</script></body></html>

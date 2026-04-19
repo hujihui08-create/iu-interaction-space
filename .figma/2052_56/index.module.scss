@@ -1,0 +1,27 @@
+* {
+  box-sizing: border-box;
+}
+
+.container {
+  opacity: 0.2;
+  width: 192px;
+  height: 127px;
+  background-image: linear-gradient(
+    123.37deg,
+    #f1a7c5 0%,
+    #f2abc3 7.14%,
+    #f3afc1 14.29%,
+    #f4b4c0 21.43%,
+    #f5b8be 28.57%,
+    #f6bcbc 35.71%,
+    #f7c0b9 42.86%,
+    #f7c4b7 50%,
+    #f8c8b5 57.14%,
+    #f9ccb3 64.29%,
+    #fad0b0 71.43%,
+    #fbd4ae 78.57%,
+    #fbd8ab 85.71%,
+    #fcdca9 92.86%,
+    #fde0a6 100%
+  );
+}

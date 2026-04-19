@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>传纸条面板 NotePanel - 预览 (M05 PRD V1.2)</title>
+
+  <!-- Tailwind CSS CDN（失败时下方 body 仍有纯色背景，避免「假白屏」） -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- React 18 + Babel + Framer Motion：优先 jsDelivr，国内/企业网络下通常比 unpkg 更易达 -->
+  <script crossorigin src="https://cdn.jsdelivr.net/npm/react@18/umd/react.development.js"></script>
+  <script crossorigin src="https://cdn.jsdelivr.net/npm/react-dom@18/umd/react-dom.development.js"></script>
+  <script crossorigin src="https://cdn.jsdelivr.net/npm/@babel/standalone/babel.min.js"></script>
+
+  <!-- Framer Motion CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/framer-motion@10.16.4/dist/framer-motion.js"></script>
+  <script>
+    // framer-motion v10.16.4 UMD 暴露的全局变量是 window.Motion
+    console.log('[Debug] Motion 已加载:', typeof window.Motion !== 'undefined');
+    console.log('[Debug] Motion.motion:', typeof window.Motion !== 'undefined' ? typeof window.Motion.motion : 'undefined');
+    console.log('[Debug] Motion.AnimatePresence:', typeof window.Motion !== 'undefined' ? typeof window.Motion.AnimatePresence : 'undefined');
+  </script>
+
+  <style>
+    /* ===== 全局样式 ===== */
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      /* 不依赖 Tailwind：CDN 被拦截时仍保持主题底色的深紫，避免出现「整页白屏」错觉 */
+      background-color: #1E1B38;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+        'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* ===== 滚动条美化 ===== */
+    .preset-scroll::-webkit-scrollbar { width: 3px; }
+    .preset-scroll::-webkit-scrollbar-track { background: transparent; }
+    .preset-scroll::-webkit-scrollbar-thumb {
+      background: rgba(179, 158, 235, 0.25);
+      border-radius: 3px;
+    }
+
+    /* ===== 纸条飞行动画 - 抛物线轨迹 (500ms) ===== */
+    @keyframes paperFlightParabola {
+      0%   {
+        transform: translate(-50%, -50%) scale(0.6) rotate(0deg);
+        opacity: 0;
+      }
+      10%  {
+        opacity: 1;
+        transform: translate(-50%, calc(-50% - 30px)) scale(0.9) rotate(-5deg);
+      }
+      30%  {
+        transform: translate(calc(-50% + 40px), calc(-50% - 120px)) scale(1.15) rotate(8deg);
+        opacity: 1;
+      }
+      55%  {
+        transform: translate(calc(-50% - 30px), calc(-50% - 260px)) scale(1.35) rotate(-12deg);
+        opacity: 0.85;
+      }
+      80%  {
+        transform: translate(calc(-50% + 20px), calc(-50% - 400px)) scale(1.5) rotate(6deg);
+        opacity: 0.4;
+      }
+      100% {
+        transform: translate(calc(-50% - 10px), calc(-50% - 520px)) scale(1.7) rotate(-8deg);
+        opacity: 0;
+      }
+    }
+
+    .paper-flight-parabola {
+      animation: paperFlightParabola 500ms ease-out forwards;
+    }
+
+    /* ===== Toast 动画 ===== */
+    @keyframes toastIn {
+      from { transform: translateY(16px) scale(0.95); opacity: 0; }
+      to   { transform: translateY(0) scale(1); opacity: 1; }
+    }
+    @keyframes toastOut {
+      from { transform: translateY(0) scale(1); opacity: 1; }
+      to   { transform: translateY(-16px) scale(0.95); opacity: 0; }
+    }
+    .toast-in  { animation: toastIn 0.3s cubic-bezier(0.32, 0.72, 0, 1) forwards; }
+    .toast-out { animation: toastOut 0.25s ease-in forwards; }
+
+    /* ===== 输入框焦点样式 ===== */
+    .custom-textarea:focus {
+      outline: none;
+      box-shadow: 0 0 0 2px rgba(179, 158, 235, 0.35);
+    }
+
+    /* ===== 下拉指示器拖拽样式 ===== */
+    .drag-handle { touch-action: none; -webkit-user-select: none; user-select: none; }
+  </style>
+</head>
+<body class="min-h-screen bg-[#1E1B38]">
+  <a
+    href="note-messages-preview.html"
+    id="preview-fallback-note-link"
+    style="position:fixed;top:10px;right:10px;z-index:2147483647;padding:8px 12px;border-radius:999px;background:rgba(42,37,69,0.95);border:1px solid rgba(179,158,235,0.45);color:#B39EEB;font-size:12px;font-weight:600;text-decoration:none;box-shadow:0 2px 12px rgba(0,0,0,0.35);font-family:system-ui,sans-serif"
+  >传纸条消息 →</a>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    // ================================================================
+    //  React & Framer Motion 解构
+    // ================================================================
+    const { useState, useCallback, useRef, useEffect } = React;
+    const { motion, AnimatePresence } = window.Motion;
+
+    // ================================================================
+    //  常量定义 (M05 PRD V1.2)
+    // ================================================================
+    const PRESET_MESSAGES = [
+      '嗨，你好呀~',
+      '你的动态好有趣！',
+      '交个朋友吧！',
+      '你也喜欢这个呀~',
+      '好巧，我也在这里！',
+    ];
+    const MAX_NOTE_LENGTH = 200;
+    const DAILY_SEND_LIMIT = 20;
+
+    // ================================================================
+    //  SVG 图标
+    // ================================================================
+    const Icons = {
+      close: (
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      ),
+      send: (
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
+        </svg>
+      ),
+      check: (
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <polyline points="20 6 9 17 4 12"/>
+        </svg>
+      ),
+      loading: (
+        <svg className="animate-spin" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+          <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+        </svg>
+      ),
+      plane: '\u2708\uFE0F',
+    };
+
+    // ================================================================
+    //  Toast 组件
+    // ================================================================
+    function ToastContainer({ toasts, removeToast }) {
+      return (
+        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[9999] pointer-events-none flex flex-col gap-2">
+          <AnimatePresence>
+            {toasts.map(t => (
+              <motion.div
+                key={t.id}
+                initial={{ y: 20, opacity: 0, scale: 0.95 }}
+                animate={{ y: 0, opacity: 1, scale: 1 }}
+                exit={{ y: -16, opacity: 0, scale: 0.95 }}
+                transition={{ duration: 0.28, ease: [0.32, 0.72, 0, 1] }}
+                className={`pointer-events-auto text-white text-sm px-5 py-2.5 rounded-full shadow-lg backdrop-blur-sm ${
+                  t.type === 'success' ? 'bg-green-500/90' : t.type === 'error' ? 'bg-red-500/90' : 'bg-[#B39EEB]/90'
+                }`}
+              >
+                {t.message}
+              </motion.div>
+            ))}
+          </AnimatePresence>
+        </div>
+      );
+    }
+
+    // ================================================================
+    //  纸条飞行动画组件
+    // ================================================================
+    function PaperFlightAnimation({ trigger, onComplete }) {
+      const [active, setActive] = useState(false);
+
+      useEffect(() => {
+        if (trigger) {
+          setActive(true);
+          const timer = setTimeout(() => {
+            setActive(false);
+            if (onComplete) onComplete();
+          }, 520);
+          return () => clearTimeout(timer);
+        }
+      }, [trigger]);
+
+      if (!active) return null;
+
+      return (
+        <span
+          className="paper-flight-parabola fixed left-1/2 top-[60%] z-[99999] pointer-events-none text-7xl"
+          style={{
+            filter: 'drop-shadow(0 8px 24px rgba(179, 158, 235, 0.45)) drop-shadow(0 4px 12px rgba(0,0,0,0.25))',
+          }}
+        >
+          {Icons.plane}
+        </span>
+      );
+    }
+
+    // ================================================================
+    //  传纸条主面板组件
+    // ================================================================
+    function NotePanel({ isOpen, onClose, sentCount: externalSentCount, showTargetName }) {
+      // ---- 内部状态 ----
+      const [selectedPreset, setSelectedPreset] = useState(null);
+      const [customMessage, setCustomMessage] = useState('');
+      const [isSending, setIsSending] = useState(false);
+      const [sendSuccess, setSendSuccess] = useState(false);
+      const [sentCount, setSentCount] = useState(externalSentCount || 2);
+
+      // ---- 下拉手势状态 ----
+      const dragStartY = useRef(null);
+      const dragOffsetY = useRef(0);
+      const panelRef = useRef(null);
+
+      // ---- 派生状态 ----
+      const remaining = Math.max(0, DAILY_SEND_LIMIT - sentCount);
+      const exhausted = remaining <= 0;
+      const finalMessage = (customMessage.trim()) || selectedPreset || '';
+      const charCount = customMessage.length;
+      const overLimit = charCount > MAX_NOTE_LENGTH;
+
+      const isDisabled = !finalMessage.trim() || isSending || exhausted || overLimit;
+
+      // ---- 同步外部 sentCount 变更 ----
+      useEffect(() => {
+        setSentCount(externalSentCount !== undefined ? externalSentCount : 2);
+      }, [externalSentCount]);
+
+      // ---- 重置面板状态（打开时）----
+      useEffect(() => {
+        if (isOpen) {
+          setSelectedPreset(null);
+          setCustomMessage('');
+          setIsSending(false);
+          setSendSuccess(false);
+        }
+      }, [isOpen]);
+
+      // ---- 预设消息点击：选中 + 填充输入框 ----
+      const handlePresetClick = useCallback((msg) => {
+        if (selectedPreset === msg) {
+          setSelectedPreset(null);
+          setCustomMessage('');
+        } else {
+          setSelectedPreset(msg);
+          setCustomMessage(msg); // 自动填充到输入框
+        }
+      }, [selectedPreset]);
+
+      // ---- 自定义输入变化 ----
+      const handleInputChange = useCallback((e) => {
+        const val = e.target.value;
+        setCustomMessage(val);
+        if (selectedPreset) setSelectedPreset(null); // 清除预设选中
+      }, [selectedPreset]);
+
+      // ---- 发送处理 ----
+      const handleSend = useCallback(async () => {
+        if (isDisabled) return;
+
+        setIsSending(true);
+        setSendSuccess(false);
+
+        // 模拟发送延迟
+        await new Promise(resolve => setTimeout(resolve, 900));
+
+        setSentCount(prev => prev + 1);
+        setIsSending(false);
+        setSendSuccess(true);
+
+        // 关闭面板
+        onClose();
+        
+        // 传纸条消息列表页（相对当前页 URL 解析）
+        setTimeout(() => {
+          window.location.href = new URL('note-messages-preview.html', window.location.href).href;
+        }, 800);
+      }, [isDisabled, onClose]);
+
+      // ---- 下拉关闭手势 ----
+      const handleDragStart = useCallback((e) => {
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        dragStartY.current = clientY;
+        dragOffsetY.current = 0;
+      }, []);
+
+      const handleDragMove = useCallback((e) => {
+        if (dragStartY.current === null) return;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        const delta = clientY - dragStartY.current;
+        if (delta > 0 && panelRef.current) {
+          dragOffsetY.current = delta;
+          panelRef.current.style.transform = `translateY(${delta}px)`;
+        }
+      }, []);
+
+      const handleDragEnd = useCallback(() => {
+        if (dragStartY.current === null) return;
+
+        const panelHeight = panelRef.current?.offsetHeight || window.innerHeight * 0.65;
+        const threshold = panelHeight * 0.2; // 20% 阈值
+
+        if (dragOffsetY.current >= threshold) {
+          onClose();
+        } else if (panelRef.current) {
+          panelRef.current.style.transition = 'transform 250ms ease-out';
+          panelRef.current.style.transform = 'translateY(0)';
+          setTimeout(() => {
+            if (panelRef.current) panelRef.current.style.transition = '';
+          }, 260);
+        }
+
+        dragStartY.current = null;
+        dragOffsetY.current = 0;
+      }, [onClose]);
+
+      // 绑定/解绑拖拽事件
+      useEffect(() => {
+        if (!isOpen) return;
+        document.addEventListener('mousemove', handleDragMove);
+        document.addEventListener('mouseup', handleDragEnd);
+        document.addEventListener('touchmove', handleDragMove, { passive: true });
+        document.addEventListener('touchend', handleDragEnd);
+        return () => {
+          document.removeEventListener('mousemove', handleDragMove);
+          document.removeEventListener('mouseup', handleDragEnd);
+          document.removeEventListener('touchmove', handleDragMove);
+          document.removeEventListener('touchend', handleDragEnd);
+        };
+      }, [isOpen, handleDragMove, handleDragEnd]);
+
+      // ---- 渲染 ----
+      return (
+        <AnimatePresence>
+          {isOpen && (
+            <>
+              {/* 背景蒙层 rgba(0,0,0,0.4) */}
+              <motion.div
+                key="overlay"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.25 }}
+                className="fixed inset-0 z-[60]"
+                style={{ backgroundColor: 'rgba(0, 0, 0, 0.4)' }}
+                onClick={onClose}
+              />
+
+              {/* 主面板 - 底部弹出 350ms ease-out */}
+              <motion.div
+                key="panel"
+                ref={panelRef}
+                initial={{ y: '100%' }}
+                animate={{ y: 0 }}
+                exit={{ y: '100%' }}
+                transition={{ duration: 0.35, ease: [0.32, 0.72, 0, 1] }} // 350ms ease-out (cubic-bezier近似)
+                className="fixed bottom-0 left-0 right-0 z-[70] mx-auto max-w-lg"
+                style={{
+                  backgroundColor: '#2A2545',
+                  borderRadius: '20px 20px 0 0',
+                  maxHeight: '80vh',
+                  boxShadow: '0 -8px 40px rgba(0,0,0,0.35)',
+                }}
+              >
+                {/* ========== 下拉指示器 / 标题区 ========== */}
+                <div
+                  className="drag-handle flex flex-col items-center pt-3 pb-1 cursor-grab active:cursor-grabbing select-none"
+                  onMouseDown={handleDragStart}
+                  onTouchStart={handleDragStart}
+                >
+                  {/* 拖拽指示条 */}
+                  <div className="w-11 h-1 rounded-full bg-white/20 mb-3" />
+
+                  {/* 标题 "打个招呼" */}
+                  <h3 className="text-white text-lg font-semibold tracking-wide">打个招呼</h3>
+                  {showTargetName && (
+                    <p className="text-white/45 text-xs mt-1 mb-1">给 小明 发送传纸条</p>
+                  )}
+                </div>
+
+                {/* 关闭按钮 */}
+                <button
+                  onClick={onClose}
+                  className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full bg-white/10 text-white/60 hover:bg-white/20 hover:text-white transition-colors"
+                >
+                  {Icons.close}
+                </button>
+
+                {/* ========== 内容滚动区 ========== */}
+                <div className="overflow-y-auto preset-scroll px-5 pb-4" style={{ maxHeight: 'calc(80vh - 200px)' }}>
+                  {/* ---- 预设消息列表 ---- */}
+                  <div className="mb-4">
+                    <p className="text-white/35 text-xs mb-2.5 uppercase tracking-wider">快捷问候</p>
+                    <div className="flex flex-col gap-2.5">
+                      {PRESET_MESSAGES.map(msg => {
+                        const isSelected = selectedPreset === msg;
+                        return (
+                          <button
+                            key={msg}
+                            type="button"
+                            onClick={() => handlePresetClick(msg)}
+                            className={`text-left px-4 py-3 rounded-xl text-sm transition-all duration-200 ${
+                              isSelected
+                                ? 'text-white'
+                                : 'text-white/75 bg-white/[0.06] hover:bg-white/[0.1]'
+                            }`}
+                            style={
+                              isSelected
+                                ? {
+                                    background: 'linear-gradient(135deg, rgba(179,158,235,0.22), rgba(241,167,197,0.18))',
+                                    border: '2px solid #B39EEB',
+                                    boxShadow: '0 0 12px rgba(179,158,235,0.15)',
+                                  }
+                                : { border: '2px solid transparent' }
+                            }
+                          >
+                            {msg}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* ---- 自定义输入区 ---- */}
+                  <div className="relative">
+                    <p className="text-white/35 text-xs mb-2 uppercase tracking-wider">自定义消息</p>
+                    <div className="relative rounded-xl overflow-hidden" style={{ backgroundColor: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.08)' }}>
+                      <textarea
+                        value={customMessage}
+                        onChange={handleInputChange}
+                        placeholder="输入自定义消息…"
+                        maxLength={MAX_NOTE_LENGTH + 50}
+                        rows={3}
+                        className="custom-textarea w-full bg-transparent text-white/90 text-sm px-4 py-3 resize-none placeholder:text-white/25"
+                      />
+                      {/* 字数统计 current/200 */}
+                      <div className="absolute bottom-2 right-3">
+                        <span className={`text-xs ${overLimit ? 'text-red-400 font-medium' : 'text-white/30'}`}>
+                          {charCount}/{MAX_NOTE_LENGTH}
+                        </span>
+                      </div>
+                    </div>
+                    {overLimit && (
+                      <p className="text-xs text-red-400 mt-1.5 font-medium">消息过长，请精简后重试</p>
+                    )}
+                  </div>
+                </div>
+
+                {/* ========== 底部操作区 ========== */}
+                <div className="px-5 pb-6 pt-4" style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+                  {/* 频率限制显示 */}
+                  <div className="text-center py-2 mb-3">
+                    {exhausted ? (
+                      <p className="text-red-400/90 text-sm font-medium">
+                        今日发送次数已用完，明天再来吧
+                      </p>
+                    ) : (
+                      <p className="text-white/40 text-xs">
+                        今日剩余可发送 <span className="text-[#B39EEB] font-semibold">{remaining}</span> 条
+                      </p>
+                    )}
+                  </div>
+
+                  {/* 发送按钮 - 状态机：灰 → 品牌色 → loading → 成功✓ */}
+                  <motion.button
+                    whileTap={!isDisabled ? { scale: 0.97 } : {}}
+                    onClick={handleSend}
+                    disabled={isDisabled}
+                    className={`relative w-full py-3.5 rounded-xl text-sm font-semibold transition-all duration-300 ${
+                      isDisabled
+                        ? 'cursor-not-allowed'
+                        : 'cursor-pointer'
+                    }`}
+                    style={
+                      isDisabled
+                        ? {
+                            backgroundColor: '#E0E0E0',
+                            color: '#999999',
+                          }
+                        : sendSuccess
+                        ? {
+                            backgroundColor: '#34D399',
+                            color: '#fff',
+                          }
+                        : {
+                            background: 'linear-gradient(to right, #B39EEB, #F1A7C5)',
+                            color: '#fff',
+                            boxShadow: '0 4px 16px rgba(179,158,235,0.3)',
+                          }
+                    }
+                  >
+                    <span className="flex items-center justify-center gap-2">
+                      {isSending ? (
+                        <>
+                          {Icons.loading}
+                          <span>发送中...</span>
+                        </>
+                      ) : sendSuccess ? (
+                        <>
+                          {Icons.check}
+                          <span>已发送</span>
+                        </>
+                      ) : (
+                        <>
+                          {Icons.send}
+                          <span>发送传纸条</span>
+                        </>
+                      )}
+                    </span>
+                  </motion.button>
+                </div>
+              </motion.div>
+            </>
+          )}
+        </AnimatePresence>
+      );
+    }
+
+    // ================================================================
+    //  主应用组件
+    // ================================================================
+    function App() {
+      const [panelOpen, setPanelOpen] = useState(false);
+      const [limitExhausted, setLimitExhausted] = useState(false);
+      const [showTargetName, setShowTargetName] = useState(true);
+      const [toasts, setToasts] = useState([]);
+      const [flightTrigger, setFlightTrigger] = useState(0);
+
+      let toastIdCounter = useRef(0);
+
+      const addToast = useCallback((message, type = 'success') => {
+        const id = ++toastIdCounter.current;
+        setToasts(prev => [...prev, { id, message, type }]);
+        setTimeout(() => {
+          setToasts(prev => prev.filter(t => t.id !== id));
+        }, 2500);
+      }, []);
+
+      const handleClosePanel = useCallback(() => {
+        setPanelOpen(false);
+        // 发送成功后触发飞行动画 + toast
+        setTimeout(() => {
+          setFlightTrigger(prev => prev + 1);
+        }, 100);
+      }, []);
+
+      const handleFlightComplete = useCallback(() => {
+        addToast('传纸条发送成功');
+      }, [addToast]);
+
+      const sentCount = limitExhausted ? DAILY_SEND_LIMIT : 2;
+
+      return (
+        <div className="flex flex-col items-center justify-center min-h-screen px-6">
+          {/* 页面标题 */}
+          <div className="text-center mb-10">
+            <h1 className="text-2xl font-bold text-white mb-2 tracking-wide">NotePanel 传纸条面板</h1>
+            <p className="text-white/35 text-sm">M05 PRD V1.2 完整功能预览 | React 18 + Framer Motion + Tailwind CSS</p>
+          </div>
+
+          {/* 触发按钮组 */}
+          <div className="flex flex-col gap-4 items-center">
+            {/* 打开面板按钮 */}
+            <button
+              onClick={() => setPanelOpen(true)}
+              className="px-8 py-3.5 rounded-xl text-white font-medium shadow-lg transition-all duration-300 hover:shadow-xl active:scale-[0.97]"
+              style={{
+                background: 'linear-gradient(to right, #B39EEB, #F1A7C5)',
+                boxShadow: '0 6px 24px rgba(179,158,235,0.3)',
+              }}
+            >
+              打开传纸条面板
+            </button>
+
+            {/* 控制项 */}
+            <label className="flex items-center gap-2 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={limitExhausted}
+                onChange={e => setLimitExhausted(e.target.checked)}
+                className="w-4 h-4 rounded accent-[#B39EEB]"
+              />
+              <span className="text-white/50 text-sm">模拟超限状态（发送次数已用完）</span>
+            </label>
+
+            <label className="flex items-center gap-2 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={showTargetName}
+                onChange={e => setShowTargetName(e.target.checked)}
+                className="w-4 h-4 rounded accent-[#B39EEB]"
+              />
+              <span className="text-white/50 text-sm">显示目标用户名副标题</span>
+            </label>
+          </div>
+
+          {/* 功能说明卡片 */}
+          <div className="mt-12 max-w-md w-full p-5 rounded-2xl" style={{ backgroundColor: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)' }}>
+            <h3 className="text-white/70 text-sm font-semibold mb-3">功能清单 (M05 PRD V1.2)</h3>
+            <ul className="space-y-2 text-white/40 text-xs leading-relaxed">
+              <li className="flex items-start gap-2"><span className="text-[#B39EEB] mt-0.5">&#10003;</span>底部弹出面板 (350ms ease-out)</li>
+              <li className="flex items-start gap-2"><span className="text-[#B39EEB] mt-0.5">&#10003;</span>5 条预设消息可上下滚动 + 点击选中高亮边框品牌色 2px</li>
+              <li className="flex items-start gap-2"><span className="text-[#B39EEB] mt-0.5">&#10003;</span>自定义输入框 (placeholder / 最大 200 字限制)</li>
+              <li className="flex items-start gap-2"><span className="text-[#B39EEB] mt-0.5">&#10003;</span>发送按钮状态机: 灰 &rarr; 品牌色 &rarr; loading &rarr; &#10003;</li>
+              <li className="flex items-start gap-2"><span className="text-[#B39EEB] mt-0.5">&#10003;</span>频率限制显示 + 超限置灰提示</li>
+              <li className="flex items-start gap-2"><span className="text-[#B39EEB] mt-0.5">&#10003;</span>发送成功后面板关闭 + 纸条飞行动画 + Toast 提示</li>
+              <li className="flex items-start gap-2"><span className="text-[#B39EEB] mt-0.5">&#10003;</span>下拉手势关闭 (&gt; 20% 阈值)</li>
+              <li className="flex items-start gap-2"><span className="text-[#B39EEB] mt-0.5">&#10003;</span>背景蒙层 rgba(0,0,0,0.4)</li>
+              <li className="flex items-start gap-2"><span className="text-[#B39EEB] mt-0.5">&#10003;</span>深紫色宇宙主题 (#1E1B38 / #2A2545)</li>
+            </ul>
+          </div>
+
+          {/* ========== NotePanel Portal ========== */}
+          <NotePanel
+            isOpen={panelOpen}
+            onClose={handleClosePanel}
+            sentCount={sentCount}
+            showTargetName={showTargetName}
+          />
+
+          {/* ========== Toast 容器 ========== */}
+          <ToastContainer toasts={toasts} />
+
+          {/* ========== 纸条飞行动画 ========== */}
+          <PaperFlightAnimation trigger={flightTrigger} onComplete={handleFlightComplete} />
+        </div>
+      );
+    }
+
+    // ================================================================
+    //  挂载 React 应用
+    // ================================================================
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+
+  <script>
+    window.addEventListener('load', function () {
+      var el = document.getElementById('root');
+      var len = el ? String(el.innerHTML || '').length : 0;
+      var libsOk = typeof React !== 'undefined' && typeof ReactDOM !== 'undefined';
+      if (!libsOk && el) {
+        el.innerHTML = '<div style="padding:24px;color:#fff;font-family:system-ui,sans-serif;max-width:28rem;margin:2rem auto;line-height:1.6">无法加载页面依赖（React 等脚本未就绪）。请检查网络能否访问 <code style="color:#B39EEB">cdn.jsdelivr.net</code>、<code style="color:#B39EEB">cdn.tailwindcss.com</code>，或关闭广告/脚本拦截后强制刷新。</div>';
+      } else if (libsOk && len === 0 && el) {
+        el.innerHTML = '<div style="padding:24px;color:#fff;font-family:system-ui,sans-serif;max-width:28rem;margin:2rem auto;line-height:1.6">页面未渲染。请打开开发者工具 (F12) 查看 Console 是否报错（可能与 Babel 编译或浏览器扩展有关）。</div>';
+      }
+    });
+  </script>
+</body>
+</html>

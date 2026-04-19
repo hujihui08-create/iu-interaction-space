@@ -1,0 +1,1086 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>好友消息 - M09 Preview</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  background: #1E1B38;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+.app-container {
+  width: 100%;
+  min-height: 100vh;
+  background: #1E1B38;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ========== Top Navigation Bar - 好友消息专用 ========== */
+.nav-bar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: rgba(30, 27, 56, 0.95);
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.nav-bar .back-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255,255,255,0.05);
+  color: rgba(255,255,255,0.85);
+  font-size: 18px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 200ms;
+  flex-shrink: 0;
+}
+.nav-bar .back-btn:hover { background: rgba(255,255,255,0.1); }
+.nav-title {
+  flex: 1;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 600;
+  color: #fff;
+  letter-spacing: 0.5px;
+}
+.nav-bar .add-friend-btn {
+  padding: 6px 14px;
+  border-radius: 16px;
+  border: none;
+  background: linear-gradient(135deg, #B39EEB 0%, #F1A7C5 100%);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 200ms;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.nav-bar .add-friend-btn:hover { opacity: 0.85; }
+
+/* Search Box */
+.nav-search-box {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+}
+.nav-search-box.active { display: flex; }
+.nav-search-box .search-input-wrapper {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  background: rgba(255,255,255,0.9);
+  border-radius: 20px;
+  padding: 0 12px;
+  height: 36px;
+}
+.nav-search-box .search-input-wrapper input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 14px;
+  color: #333;
+  font-family: inherit;
+}
+.nav-search-box .search-input-wrapper .clear-btn {
+  display: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ccc;
+  color: #fff;
+  border: none;
+  font-size: 11px;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  line-height: 18px;
+}
+.nav-search-box .search-input-wrapper .clear-btn.visible { display: flex; }
+.nav-search-box .cancel-btn {
+  white-space: nowrap;
+  border: none;
+  background: transparent;
+  color: #fff;
+  font-size: 14px;
+  cursor: pointer;
+  font-weight: 500;
+}
+
+/* Search toggle button */
+.search-toggle-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255,255,255,0.05);
+  color: rgba(255,255,255,0.7);
+  font-size: 17px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 200ms;
+  flex-shrink: 0;
+}
+.search-toggle-btn:hover { background: rgba(255,255,255,0.1); }
+.search-toggle-btn.hidden { display: none; }
+.nav-title.hidden { display: none; }
+.add-friend-btn.hidden { display: none; }
+
+/* ========== Friend Message List ========== */
+.message-list {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  position: relative;
+  z-index: 10;
+}
+.message-list::-webkit-scrollbar { display: none; }
+
+/* Message Item Base */
+.msg-item {
+  display: flex;
+  align-items: center;
+  padding: 14px 16px;
+  margin: 8px 12px;
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+  transition: background-color 150ms;
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 14px;
+  touch-action: pan-y;
+  animation: fadeInUp 0.3s ease-out both;
+}
+.msg-item.pinned-bg {
+  background: rgba(179, 158, 235, 0.08);
+}
+.msg-item.swiped { transform: translateX(-160px); }
+
+@keyframes fadeInUp {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.msg-item-inner {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 2;
+}
+
+/* Avatar with online status indicator */
+.avatar-container {
+  position: relative;
+  flex-shrink: 0;
+  margin-right: 12px;
+}
+.msg-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  object-fit: cover;
+  display: block;
+}
+.online-indicator {
+  position: absolute;
+  bottom: 1px;
+  right: 1px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 2px solid #1E1B38;
+}
+.online-indicator.online {
+  background: #34C759;
+}
+.online-indicator.offline {
+  background: #8E8E93;
+}
+.pin-icon-left {
+  position: absolute;
+  left: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 14px;
+  z-index: 2;
+}
+
+.msg-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.msg-header {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.msg-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.friend-remark {
+  font-size: 11px;
+  color: rgba(179, 158, 235, 0.8);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 120px;
+}
+.mute-icon {
+  font-size: 13px;
+  opacity: 0.6;
+  flex-shrink: 0;
+}
+.msg-preview {
+  font-size: 13px;
+  color: rgba(255,255,255,0.45);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.msg-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex-shrink: 0;
+  margin-left: 8px;
+}
+.msg-time {
+  font-size: 11px;
+  color: rgba(255,255,255,0.35);
+  white-space: nowrap;
+}
+.unread-badge {
+  min-width: 18px;
+  height: 18px;
+  border-radius: 9px;
+  background: #FF3B30;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 5px;
+  line-height: 1;
+}
+.unread-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #FF3B30;
+}
+
+/* Swipe Action Buttons */
+.swipe-actions {
+  position: absolute;
+  right: -160px;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  width: 160px;
+  z-index: 1;
+  pointer-events: none;
+}
+.msg-item.swiped .swipe-actions {
+  pointer-events: auto;
+}
+.swipe-actions .action-btn {
+  width: 80px;
+  border: none;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 200ms;
+}
+.swipe-actions .btn-delete { background: #FF3B30; }
+.swipe-actions .btn-pin { background: #4A90E9; }
+
+/* ========== Empty State ========== */
+.empty-state {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 80px 40px;
+  text-align: center;
+  position: relative;
+  z-index: 10;
+}
+.empty-state.visible { display: flex; }
+.empty-icon {
+  font-size: 64px;
+  margin-bottom: 16px;
+  opacity: 0.6;
+}
+.empty-text {
+  font-size: 15px;
+  color: rgba(255,255,255,0.5);
+  line-height: 1.6;
+}
+.empty-subtext {
+  font-size: 13px;
+  color: rgba(255,255,255,0.35);
+  margin-top: 8px;
+}
+.empty-action-btn {
+  margin-top: 24px;
+  padding: 10px 28px;
+  border: none;
+  border-radius: 20px;
+  background: linear-gradient(135deg, #B39EEB 0%, #F1A7C5 100%);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 200ms;
+}
+.empty-action-btn:hover { opacity: 0.85; }
+
+/* ========== Delete Confirm Modal ========== */
+.modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.5);
+  z-index: 999;
+  align-items: center;
+  justify-content: center;
+  animation: fadeIn 200ms ease-out;
+}
+.modal-overlay.visible { display: flex; }
+.modal-overlay.fade-out { animation: fadeOut 200ms ease-out forwards; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fadeOut { from { opacity: 1; } to { opacity: 0; } }
+.modal-dialog {
+  background: #fff;
+  border-radius: 12pt;
+  padding: 28px 24px 20px;
+  width: 280px;
+  text-align: center;
+  animation: modalIn 200ms ease-out;
+}
+@keyframes modalIn { from { transform: scale(0.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.modal-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #333;
+  margin-bottom: 8px;
+}
+.modal-desc {
+  font-size: 13px;
+  color: #888;
+  margin-bottom: 24px;
+}
+.modal-buttons {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+}
+.modal-btn {
+  padding: 8px 24px;
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  border: none;
+  transition: opacity 200ms;
+}
+.modal-btn-cancel {
+  background: #f0f0f0;
+  color: #666;
+}
+.modal-btn-confirm {
+  background: #FF3B30;
+  color: #fff;
+}
+.modal-btn:hover { opacity: 0.8; }
+
+/* ========== Search Highlight ========== */
+.highlight-keyword {
+  background: rgba(255, 241, 118, 0.35);
+  color: #fff;
+  border-radius: 2px;
+  padding: 0 2px;
+}
+
+/* ========== Toast ========== */
+.toast {
+  position: fixed;
+  top: 80px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-20px);
+  background: rgba(0,0,0,0.75);
+  color: #fff;
+  padding: 10px 20px;
+  border-radius: 8px;
+  font-size: 13px;
+  z-index: 1100;
+  opacity: 0;
+  transition: all 300ms ease;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+</style>
+</head>
+<body>
+<div class="app-container">
+
+  <!-- 顶部导航栏：返回 + 标题 + 添加好友 -->
+  <header class="nav-bar" id="topNavBar">
+    <button type="button" class="back-btn" id="backBtn" aria-label="返回"><i data-lucide="arrow-left" style="width:20px;height:20px;color:rgba(255,255,255,0.85)"></i></button>
+    <div class="nav-title" id="navTitle"><i data-lucide="users" style="width:20px;height:20px;vertical-align:middle;margin-right:6px;color:#B39EEB"></i>好友消息</div>
+    <button type="button" class="add-friend-btn" id="addFriendBtn">+ 添加好友</button>
+
+    <!-- 搜索模式（隐藏） -->
+    <button type="button" class="search-toggle-btn hidden" id="searchToggleBtn" aria-label="搜索">&#128269;</button>
+    <div class="nav-search-box" id="searchBox">
+      <div class="search-input-wrapper">
+        <input type="text" id="searchInput" placeholder="搜索好友昵称/备注名/消息内容..." autocomplete="off">
+        <button type="button" class="clear-btn" id="clearBtn">&#10005;</button>
+      </div>
+      <button type="button" class="cancel-btn" id="cancelSearchBtn">取消</button>
+    </div>
+  </header>
+
+  <!-- 好友消息列表 -->
+  <div class="message-list" id="messageList"></div>
+
+  <!-- Empty State -->
+  <div class="empty-state" id="emptyState">
+    <div class="empty-icon" id="emptyIcon">&#128101;</div>
+    <div class="empty-text" id="emptyText">暂无好友消息</div>
+    <div class="empty-subtext" id="emptySubtext">去添加好友开始聊天吧~</div>
+    <button class="empty-action-btn" id="emptyActionBtn">添加好友</button>
+  </div>
+
+  <!-- Delete Confirmation Modal -->
+  <div class="modal-overlay" id="deleteModal">
+    <div class="modal-dialog">
+      <div class="modal-title">确定删除该聊天记录？</div>
+      <div class="modal-desc">删除后不可恢复</div>
+      <div class="modal-buttons">
+        <button class="modal-btn modal-btn-cancel" id="modalCancel">取消</button>
+        <button class="modal-btn modal-btn-confirm" id="modalConfirm">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+</div>
+
+<script>
+// ==================== Data ====================
+function getAvatarUrl(name, index) {
+  return `./assets/local-images/pravatar-${(index % 70) + 1}.jpg`;
+}
+function timeAgo(minutesAgo) { return new Date(Date.now() - minutesAgo * 60 * 1000); }
+
+// 模拟好友私聊数据 (6-8条)
+const friendMessagesData = [
+  {
+    id: 'conv-friend-001',
+    type: 'friend',
+    name: '韩宇轩',
+    avatar: avatar('hanyuxuan'),
+    remark: '', // 无备注名
+    lastMessage: '新歌练得怎么样了？',
+    lastMessageTime: timeAgo(2),
+    unreadCount: 1,
+    isPinned: true,
+    pinnedTime: timeAgo(1440),
+    isOnline: true,
+    isMuted: false
+  },
+  {
+    id: 'conv-friend-002',
+    type: 'friend',
+    name: '顾北辰',
+    avatar: avatar('gubeichen'),
+    remark: '北北', // 有备注名
+    lastMessage: '[礼物] 🎁',
+    lastMessageTime: timeAgo(15),
+    unreadCount: 0,
+    isPinned: false,
+    isOnline: true,
+    isMuted: false
+  },
+  {
+    id: 'conv-friend-003',
+    type: 'friend',
+    name: '夏浅浅',
+    avatar: avatar('xiaqianqian'),
+    remark: '',
+    lastMessage: '蛋糕配方发你了，记得看哦~',
+    lastMessageTime: timeAgo(45),
+    unreadCount: 5,
+    isPinned: false,
+    isOnline: false,
+    isMuted: true
+  },
+  {
+    id: 'conv-friend-004',
+    type: 'friend',
+    name: '赵星辰',
+    avatar: avatar('zhaoxingchen'),
+    remark: '星星学长',
+    lastMessage: '[位置] 大雁塔北广场',
+    lastMessageTime: timeAgo(120),
+    unreadCount: 3,
+    isPinned: false,
+    isOnline: true,
+    isMuted: false
+  },
+  {
+    id: 'conv-friend-005',
+    type: 'friend',
+    name: '林小鹿',
+    avatar: avatar('linxiaolu'),
+    remark: '',
+    lastMessage: '好的，那我们周六下午三点见！',
+    lastMessageTime: timeAgo(300),
+    unreadCount: 0,
+    isPinned: true,
+    pinnedTime: timeAgo(2880),
+    isOnline: false,
+    isMuted: false
+  },
+  {
+    id: 'conv-friend-006',
+    type: 'friend',
+    name: '苏晴',
+    avatar: avatar('suqing'),
+    remark: '晴晴姐',
+    lastMessage: '[图片]',
+    lastMessageTime: timeAgo(480),
+    unreadCount: 0,
+    isPinned: false,
+    isOnline: true,
+    isMuted: false
+  },
+  {
+    id: 'conv-friend-007',
+    type: 'friend',
+    name: '周子墨',
+    avatar: avatar('zhouzimo'),
+    remark: '',
+    lastMessage: '那个bug终于修好了！',
+    lastMessageTime: timeAgo(720),
+    unreadCount: 1,
+    isPinned: false,
+    isOnline: false,
+    isMuted: false
+  },
+  {
+    id: 'conv-friend-008',
+    type: 'friend',
+    name: '许安然',
+    avatar: avatar('xuanran'),
+    remark: '安然',
+    lastMessage: '周末一起去爬山吗？',
+    lastMessageTime: timeAgo(1440),
+    unreadCount: 0,
+    isPinned: false,
+    isOnline: true,
+    isMuted: true
+  }
+];
+
+// 工作数据副本
+let allMessages = JSON.parse(JSON.stringify(friendMessagesData));
+
+// ==================== State ====================
+let searchActive = false;
+let searchKeyword = '';
+let deleteTargetId = null;
+let swipeState = {};
+let debounceTimer = null;
+
+// ==================== Time Format ====================
+function formatTime(dateStr) {
+  const date = new Date(dateStr);
+  if (isNaN(date.getTime())) return '';
+  const now = new Date();
+  const diff = now - date;
+  const minutes = Math.floor(diff / 60000);
+
+  if (minutes < 1) return '刚刚';
+  if (minutes < 60) return `${minutes}分钟前`;
+  if (minutes < 1440) {
+    if (date.toDateString() === now.toDateString()) {
+      return date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+    }
+  }
+  const yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (date.toDateString() === yesterday.toDateString()) {
+    return `昨天 ${date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}`;
+  }
+  if (date.getFullYear() === now.getFullYear()) {
+    return `${date.getMonth() + 1}-${String(date.getDate()).padStart(2,'0')}`;
+  }
+  return `${date.getFullYear()}-${date.getMonth() + 1}-${String(date.getDate()).padStart(2,'0')}`;
+}
+
+// ==================== Sort Logic ====================
+function sortMessages(list) {
+  return [...list].sort((a, b) => {
+    // 置顶优先
+    if (a.isPinned && !b.isPinned) return -1;
+    if (!a.isPinned && b.isPinned) return 1;
+    if (a.isPinned && b.isPinned) {
+      return new Date(b.pinnedTime || 0) - new Date(a.pinnedTime || 0);
+    }
+    // 未读优先
+    if (a.unreadCount > 0 && !(b.unreadCount > 0)) return -1;
+    if (!(a.unreadCount > 0) && b.unreadCount > 0) return 1;
+    // 时间排序
+    const timeA = new Date(a.lastMessageTime || 0);
+    const timeB = new Date(b.lastMessageTime || 0);
+    return timeB - timeA;
+  });
+}
+
+// ==================== Search Highlight ====================
+function highlightKeyword(text, keyword) {
+  if (!keyword) return escapeHtml(text);
+  const escaped = escapeHtml(text);
+  const kw = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const regex = new RegExp(`(${kw})`, 'gi');
+  return escaped.replace(regex, '<span class="highlight-keyword">$1</span>');
+}
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+// ==================== Render Functions ====================
+function renderFriendItem(item, keyword, index) {
+  const hasPin = item.isPinned ? '<span class="pin-icon-left"><i data-lucide="pin" style="width:14px;height:14px;color:#B39EEB"></i></span>' : '';
+  const hasMute = item.isMuted ? '<span class="mute-icon"><i data-lucide="volume-x" style="width:13px;height:13px;color:rgba(255,255,255,0.4)"></i></span>' : '';
+
+  // 在线状态指示器
+  const onlineClass = item.isOnline ? 'online' : 'offline';
+
+  // 未读角标
+  let unreadEl = '';
+  if (item.unreadCount > 0) {
+    const num = item.unreadCount > 99 ? '99+' : item.unreadCount;
+    unreadEl = `<span class="unread-badge">${num}</span>`;
+  }
+
+  // 备注名（如果有）
+  let remarkEl = '';
+  if (item.remark && item.remark.trim()) {
+    remarkEl = `<span class="friend-remark">${highlightKeyword(item.remark, keyword)}</span>`;
+  }
+
+  const bgClass = item.isPinned ? ' pinned-bg' : '';
+  const animationDelay = index * 50;
+
+  return `
+    <div class="msg-item${bgClass}" data-id="${item.id}" data-type="${item.type}"
+         style="animation-delay: ${animationDelay}ms;">
+      ${hasPin}
+      <div class="swipe-actions">
+        <button class="action-btn btn-delete" onclick="event.stopPropagation(); handleDelete('${item.id}')">删除</button>
+        <button class="action-btn btn-pin" onclick="event.stopPropagation(); handlePin('${item.id}')">置顶</button>
+      </div>
+      <div class="msg-item-inner">
+        <div class="avatar-container" onclick="handleAvatarClick('${item.name}', event)" style="cursor: pointer;">
+          <img class="msg-avatar" src="${getAvatarUrl(item.name, index)}" alt="${item.name}" style="width: 100%; height: 100%; object-fit: cover; border-radius: 12px;">
+          <span class="online-indicator ${onlineClass}"></span>
+        </div>
+        <div class="msg-body">
+          <div class="msg-header">
+            <span class="msg-name">${highlightKeyword(item.name, keyword)}</span>
+            ${remarkEl}
+            ${hasMute}
+          </div>
+          <div class="msg-preview">${highlightKeyword(item.lastMessage, keyword)}</div>
+        </div>
+        <div class="msg-right">
+          <span class="msg-time">${formatTime(item.lastMessageTime)}</span>
+          ${unreadEl}
+        </div>
+      </div>
+    </div>`;
+}
+
+// ==================== Main Render ====================
+function renderList(keyword) {
+  const listEl = document.getElementById('messageList');
+  const emptyEl = document.getElementById('emptyState');
+  const kw = (keyword || '').trim();
+
+  // 过滤数据
+  let data = [...allMessages];
+
+  // 搜索过滤：按好友昵称/备注名/消息内容搜索
+  if (kw) {
+    data = data.filter(function (item) {
+      const nameMatch = (item.name || '').toLowerCase().includes(kw.toLowerCase());
+      const remarkMatch = (item.remark || '').toLowerCase().includes(kw.toLowerCase());
+      const msgMatch = (item.lastMessage || '').includes(kw);
+      return nameMatch || remarkMatch || msgMatch;
+    });
+  }
+
+  const sorted = sortMessages(data);
+
+  // 空状态处理
+  if (sorted.length === 0) {
+    listEl.innerHTML = '';
+    emptyEl.classList.add('visible');
+
+    if (kw) {
+      document.getElementById('emptyIcon').innerHTML = '&#128269;';
+      document.getElementById('emptyText').textContent = '未找到相关好友消息';
+      document.getElementById('emptySubtext').textContent = '试试其他关键词';
+      document.getElementById('emptyActionBtn').style.display = 'none';
+    } else {
+      document.getElementById('emptyIcon').innerHTML = '&#128101;';
+      document.getElementById('emptyText').textContent = '暂无好友消息';
+      document.getElementById('emptySubtext').textContent = '去添加好友开始聊天吧~';
+      document.getElementById('emptyActionBtn').style.display = 'inline-block';
+    }
+    return;
+  }
+
+  emptyEl.classList.remove('visible');
+
+  let html = '';
+  sorted.forEach(function (item, idx) {
+    html += renderFriendItem(item, kw, idx);
+  });
+
+  listEl.innerHTML = html;
+  bindSwipeEvents();
+  updateNavBadge();
+}
+
+// ==================== Message Click Handler ====================
+let lastNavigateAt = 0;
+function handleMessageClick(conversation) {
+  if (!conversation) return;
+  var now = Date.now();
+  if (now - lastNavigateAt < 450) {
+    return;
+  }
+  lastNavigateAt = now;
+
+  // 跳转到聊天详情页（私聊模式）
+  var targetPage = 'chat-detail-preview.html';
+  var params = '?conversationId=' + encodeURIComponent(conversation.id) + '&type=private';
+
+  window.location.href = targetPage + params;
+}
+
+// ==================== Search ====================
+function openSearch() {
+  searchActive = true;
+  document.getElementById('searchBox').classList.add('active');
+  document.getElementById('navTitle').classList.add('hidden');
+  document.getElementById('addFriendBtn').classList.add('hidden');
+  document.getElementById('searchToggleBtn').classList.add('hidden');
+  document.getElementById('searchInput').focus();
+}
+function closeSearch() {
+  searchActive = false;
+  document.getElementById('searchBox').classList.remove('active');
+  document.getElementById('navTitle').classList.remove('hidden');
+  document.getElementById('addFriendBtn').classList.remove('hidden');
+  document.getElementById('searchToggleBtn').classList.remove('hidden');
+  document.getElementById('searchInput').value = '';
+  document.getElementById('clearBtn').classList.remove('visible');
+  searchKeyword = '';
+  renderList('');
+}
+function onSearchInput(e) {
+  const val = e.target.value;
+  document.getElementById('clearBtn').classList.toggle('visible', val.length > 0);
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(() => {
+    searchKeyword = val;
+    renderList(val);
+  }, 300);
+}
+
+// ==================== Left Swipe ====================
+function bindSwipeEvents() {
+  const items = document.querySelectorAll('.msg-item[data-id]');
+  items.forEach(item => {
+    const id = item.dataset.id;
+    item.addEventListener('touchstart', handleTouchStart, { passive: true });
+    item.addEventListener('touchmove', handleTouchMove, { passive: false });
+    item.addEventListener('touchend', handleTouchEnd, { passive: true });
+    item.addEventListener('mousedown', handleMouseDown);
+  });
+}
+
+function getTouchX(e) {
+  return e.touches ? e.touches[0].clientX : e.clientX;
+}
+function getTouchY(e) {
+  if (e.changedTouches && e.changedTouches.length) return e.changedTouches[0].clientY;
+  return e.touches ? e.touches[0].clientY : e.clientY;
+}
+
+function handleTouchStart(e) {
+  const item = e.currentTarget;
+  const id = item.dataset.id;
+  const x = getTouchX(e);
+  const y = e.touches ? e.touches[0].clientY : e.clientY;
+  swipeState[id] = { startX: x, startY: y, currentX: x, swiping: false };
+  closeOtherSwipes(id);
+}
+function handleTouchMove(e) {
+  const item = e.currentTarget;
+  const id = item.dataset.id;
+  const state = swipeState[id];
+  if (!state) return;
+  state.currentX = getTouchX(e);
+  const diff = state.startX - state.currentX;
+  if (diff > 12) {
+    state.swiping = true;
+  }
+  if (state.swiping && diff > 28) {
+    e.preventDefault();
+  }
+  if (state.swiping && diff >= 0) {
+    const translateX = Math.min(diff, 160);
+    item.style.transform = `translateX(${-translateX}px)`;
+    item.style.transition = 'none';
+  } else if (state.swiping) {
+    item.style.transform = 'translateX(0)';
+  }
+}
+function handleTouchEnd(e) {
+  const item = e.currentTarget;
+  const id = item.dataset.id;
+  const state = swipeState[id];
+  if (!state) return;
+  const diff = state.startX - state.currentX;
+  item.style.transition = 'transform 200ms ease-out';
+  if (diff > 60) {
+    item.classList.add('swiped');
+    item.style.transform = 'translateX(-160px)';
+  } else {
+    item.classList.remove('swiped');
+    item.style.transform = 'translateX(0)';
+  }
+  delete swipeState[id];
+  // 触摸轻点进入会话
+  const endY = getTouchY(e);
+  const dy = Math.abs(endY - state.startY);
+  if (Math.abs(diff) < 18 && dy < 22 && !e.target.closest('.swipe-actions')) {
+    const conversation = allMessages.find(function (m) { return m.id === id; });
+    handleMessageClick(conversation);
+  }
+}
+
+// Mouse fallback
+function handleMouseDown(e) {
+  const item = e.currentTarget;
+  const id = item.dataset.id;
+  closeOtherSwipes(id);
+  const startX = e.clientX;
+  function onMouseMove(ev) {
+    const diff = startX - ev.clientX;
+    if (diff > 0) {
+      const translateX = Math.min(diff, 160);
+      item.style.transform = `translateX(${-translateX}px)`;
+      item.style.transition = 'none';
+    }
+  }
+  function onMouseUp(ev) {
+    const diff = startX - ev.clientX;
+    item.style.transition = 'transform 200ms ease-out';
+    if (diff > 60) {
+      item.classList.add('swiped');
+      item.style.transform = 'translateX(-160px)';
+    } else {
+      item.classList.remove('swiped');
+      item.style.transform = 'translateX(0)';
+    }
+    document.removeEventListener('mousemove', onMouseMove);
+    document.removeEventListener('mouseup', onMouseUp);
+  }
+  document.addEventListener('mousemove', onMouseMove);
+  document.addEventListener('mouseup', onMouseUp);
+}
+
+function closeOtherSwipes(exceptId) {
+  document.querySelectorAll('.msg-item.swiped').forEach(el => {
+    if (el.dataset.id !== exceptId) {
+      el.classList.remove('swiped');
+      el.style.transform = 'translateX(0)';
+    }
+  });
+}
+
+// ==================== Actions ====================
+function handleDelete(id) {
+  deleteTargetId = id;
+  document.getElementById('deleteModal').classList.add('visible');
+  document.getElementById('deleteModal').classList.remove('fade-out');
+}
+function confirmDelete() {
+  if (deleteTargetId) {
+    allMessages = allMessages.filter(function (item) { return item.id !== deleteTargetId; });
+    showToast('已删除');
+    renderList(searchKeyword);
+  }
+  closeModal();
+}
+function closeModal() {
+  const modal = document.getElementById('deleteModal');
+  modal.classList.add('fade-out');
+  setTimeout(() => {
+    modal.classList.remove('visible', 'fade-out');
+    deleteTargetId = null;
+  }, 200);
+}
+function handlePin(id) {
+  const idx = allMessages.findIndex(function (i) { return i.id === id; });
+  if (idx !== -1) {
+    const item = allMessages[idx];
+    item.isPinned = !item.isPinned;
+    item.pinnedTime = item.isPinned ? new Date().toISOString() : null;
+    showToast(item.isPinned ? '已置顶' : '已取消置顶');
+    renderList(searchKeyword);
+    const el = document.querySelector('.msg-item[data-id="' + id + '"]');
+    if (el) {
+      el.classList.remove('swiped');
+      el.style.transform = 'translateX(0)';
+    }
+  }
+}
+
+// ==================== Toast ====================
+function showToast(msg) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.classList.add('show');
+  clearTimeout(toast._timer);
+  toast._timer = setTimeout(() => toast.classList.remove('show'), 1800);
+}
+
+// ==================== Update Nav Badge ====================
+function updateNavBadge() {
+  let total = 0;
+  allMessages.forEach(function (item) {
+    total += (item.unreadCount || 0);
+  });
+
+  const navEl = document.getElementById('messageNavBadge');
+  if (!navEl) return;
+  if (total <= 0) {
+    navEl.textContent = '';
+    navEl.setAttribute('hidden', '');
+    return;
+  }
+  navEl.removeAttribute('hidden');
+  navEl.textContent = total > 99 ? '99+' : String(total);
+}
+
+// ==================== Event Bindings ====================
+document.getElementById('backBtn').addEventListener('click', function () {
+  window.location.href = 'message-center-preview.html';
+});
+
+document.getElementById('addFriendBtn').addEventListener('click', function () {
+  showToast('请在聊天页面添加好友');
+});
+
+document.getElementById('searchToggleBtn').addEventListener('click', openSearch);
+document.getElementById('cancelSearchBtn').addEventListener('click', closeSearch);
+document.getElementById('searchInput').addEventListener('input', onSearchInput);
+document.getElementById('clearBtn').addEventListener('click', function () {
+  document.getElementById('searchInput').value = '';
+  document.getElementById('clearBtn').classList.remove('visible');
+  searchKeyword = '';
+  renderList('');
+});
+document.getElementById('modalCancel').addEventListener('click', closeModal);
+document.getElementById('modalConfirm').addEventListener('click', confirmDelete);
+document.getElementById('deleteModal').addEventListener('click', function (e) {
+  if (e.target === e.currentTarget) closeModal();
+});
+
+// Empty action button - 点击添加好友
+document.getElementById('emptyActionBtn').addEventListener('click', function () {
+  showToast('请在聊天页面添加好友');
+});
+
+// 列表点击：进入会话
+document.getElementById('messageList').addEventListener('click', function (e) {
+  if (e.target.closest('.swipe-actions')) {
+    return;
+  }
+  const row = e.target.closest('.msg-item[data-id]');
+  if (row) {
+    const id = row.dataset.id;
+    const conversation = allMessages.find(function (m) { return m.id === id; });
+    handleMessageClick(conversation);
+    return;
+  }
+  closeOtherSwipes(null);
+});
+
+// ==================== Init ====================
+window.addEventListener('load', function () {
+  renderList('');
+  if (typeof lucide !== 'undefined') { lucide.createIcons(); }
+});
+window.addEventListener('resize', function () {});
+
+</script>
+</body>
+</html>

@@ -1,0 +1,2112 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>社交空间 - 导航预览</title>
+    <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            background-color: #0f0e1a;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+            color: #ffffff;
+            overflow-x: hidden;
+        }
+
+        #root {
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 430px;
+            /* 固定高度 + 列 flex，子页 flex-1 min-h-0 才能让「中间滚动 + 底部按钮常驻」生效 */
+            height: 100vh;
+            height: 100dvh;
+            min-height: 0;
+            background-color: #1E1B38;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 0 60px rgba(139, 92, 246, 0.15);
+        }
+
+        /* Page Transition Animations */
+        .page-enter {
+            animation: slideInRight 0.3s ease-out forwards;
+        }
+
+        .page-exit {
+            animation: slideOutLeft 0.3s ease-in forwards;
+        }
+
+        .page-enter-back {
+            animation: slideInLeft 0.3s ease-out forwards;
+        }
+
+        .page-exit-back {
+            animation: slideOutRight 0.3s ease-in forwards;
+        }
+
+        @keyframes slideInRight {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        @keyframes slideOutLeft {
+            from { transform: translateX(0); opacity: 1; }
+            to { transform: translateX(-30%); opacity: 0; }
+        }
+
+        @keyframes slideInLeft {
+            from { transform: translateX(-30%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        @keyframes slideOutRight {
+            from { transform: translateX(0); opacity: 1; }
+            to { transform: translateX(100%); opacity: 0; }
+        }
+
+        /* Floating Panel Styles */
+        .floating-panel {
+            position: fixed;
+            bottom: 20px;
+            right: calc(50% - 215px);
+            z-index: 9999;
+            transition: all 0.3s ease;
+            /* 避免整块透明区域挡住页面底部「返回 / 发布」等按钮 */
+            pointer-events: none;
+        }
+
+        .panel-toggle {
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #8B5CF6, #EC4899);
+            border: none;
+            color: white;
+            font-size: 24px;
+            cursor: pointer;
+            box-shadow: 0 4px 20px rgba(139, 92, 246, 0.4);
+            transition: transform 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: auto;
+        }
+
+        .panel-toggle:hover {
+            transform: scale(1.1);
+        }
+
+        .panel-content {
+            position: absolute;
+            bottom: 70px;
+            right: 0;
+            width: 320px;
+            background: #1E1B38;
+            border: 1px solid rgba(139, 92, 246, 0.3);
+            border-radius: 16px;
+            padding: 16px;
+            box-shadow: 0 8px 40px rgba(0, 0, 0, 0.5);
+            max-height: 80vh;
+            overflow-y: auto;
+            pointer-events: auto;
+        }
+
+        .panel-content.hidden {
+            display: none;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 4px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(139, 92, 246, 0.4);
+            border-radius: 2px;
+        }
+
+        /* Map Placeholder */
+        .map-bg {
+            background: linear-gradient(180deg, #2D2850 0%, #1E1B38 100%);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .map-grid {
+            position: absolute;
+            inset: 0;
+            background-image: 
+                linear-gradient(rgba(139, 92, 246, 0.05) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(139, 92, 246, 0.05) 1px, transparent 1px);
+            background-size: 30px 30px;
+        }
+
+        /* Marker pulse animation */
+        @keyframes pulse-ring {
+            0% { transform: scale(0.8); opacity: 1; }
+            100% { transform: scale(2); opacity: 0; }
+        }
+
+        .marker-pulse::before {
+            content: '';
+            position: absolute;
+            inset: -4px;
+            border-radius: 50%;
+            border: 2px solid currentColor;
+            animation: pulse-ring 1.5s infinite;
+        }
+
+        /* Button styles */
+        .btn-primary {
+            background: linear-gradient(135deg, #8B5CF6, #7C3AED);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-size: 14px;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 15px rgba(139, 92, 246, 0.4);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.08);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            padding: 10px 20px;
+            border-radius: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-size: 14px;
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.15);
+        }
+
+        .btn-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border: none;
+            font-size: 18px;
+        }
+
+        /* Card styles */
+        .glass-card {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 16px;
+        }
+
+        /* Status badge */
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .status-tested {
+            background: rgba(34, 197, 94, 0.15);
+            color: #22C55E;
+        }
+
+        .status-pending {
+            background: rgba(234, 179, 8, 0.15);
+            color: #EAB308;
+        }
+
+        /* Breadcrumb */
+        .breadcrumb {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.5);
+            flex-wrap: wrap;
+        }
+
+        .breadcrumb span {
+            color: rgba(255, 255, 255, 0.7);
+        }
+
+        .breadcrumb .current {
+            color: #A78BFA;
+            font-weight: 600;
+        }
+
+        /* Tab styles */
+        .tab-item {
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            color: rgba(255, 255, 255, 0.6);
+        }
+
+        .tab-item.active {
+            background: linear-gradient(135deg, #8B5CF6, #7C3AED);
+            color: white;
+        }
+
+        .tab-item:not(.active):hover {
+            color: white;
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+        /* Input styles */
+        .input-field {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 12px 16px;
+            color: white;
+            font-size: 14px;
+            outline: none;
+            transition: border-color 0.2s ease;
+            width: 100%;
+        }
+
+        .input-field:focus {
+            border-color: #8B5CF6;
+        }
+
+        .input-field::placeholder {
+            color: rgba(255, 255, 255, 0.35);
+        }
+
+        /* History item */
+        .history-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: background 0.2s ease;
+        }
+
+        .history-item:hover {
+            background: rgba(255, 255, 255, 0.06);
+        }
+
+        .history-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #8B5CF6;
+        }
+
+        /* Nav button grid in panel */
+        .nav-btn-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+        }
+
+        .nav-btn-mini {
+            padding: 8px 4px;
+            border-radius: 10px;
+            font-size: 12px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            background: rgba(255, 255, 255, 0.04);
+            color: rgba(255, 255, 255, 0.8);
+        }
+
+        .nav-btn-mini:hover {
+            background: rgba(139, 92, 246, 0.2);
+            border-color: rgba(139, 92, 246, 0.4);
+        }
+
+        .nav-btn-mini.active {
+            background: linear-gradient(135deg, #8B5CF6, #7C3AED);
+            border-color: transparent;
+            color: white;
+            font-weight: 600;
+        }
+
+        /* Preview card styles */
+        .preview-card {
+            background: linear-gradient(145deg, rgba(45, 40, 80, 0.8), rgba(30, 27, 56, 0.9));
+            border: 1px solid rgba(139, 92, 246, 0.2);
+            border-radius: 16px;
+            overflow: hidden;
+        }
+
+        /* Payment styles */
+        .payment-option {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 14px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .payment-option.selected {
+            border-color: #8B5CF6;
+            background: rgba(139, 92, 246, 0.1);
+        }
+
+        /* Checkin animation */
+        @keyframes checkin-pop {
+            0% { transform: scale(0); opacity: 0; }
+            60% { transform: scale(1.2); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .checkin-success {
+        animation: checkin-pop 0.5s ease-out forwards;
+    }
+
+    .note-success-tip {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 9999;
+      padding: 24px 32px;
+      border-radius: 12pt;
+      background: linear-gradient(135deg, #B39EEB, #F1A7C5);
+      box-shadow: 0 8px 32px rgba(179,158,235,0.4);
+      text-align: center;
+      min-width: 260px;
+      animation: tipFadeIn 200ms ease-out forwards;
+    }
+    @keyframes tipFadeIn {
+      from { opacity: 0; transform: translate(-50%, -50%) translateY(10px) scale(0.95); }
+      to { opacity: 1; transform: translate(-50%, -50%) translateY(0) scale(1); }
+    }
+    .note-success-tip p {
+      margin: 0 0 12px;
+      font-size: 16px;
+      font-weight: 600;
+      color: white;
+    }
+    .note-success-tip a {
+      color: white;
+      text-decoration: underline;
+      font-size: 14px;
+      font-weight: 500;
+    }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useCallback, useLayoutEffect, useRef } = React;
+
+        // ============================================
+        // PAGE DEFINITIONS
+        // ============================================
+        const PAGES = {
+            HOME: {
+                id: 'home',
+                title: '首页',
+                icon: '🏠',
+                description: '社交空间主入口，从这里开始探索',
+                breadcrumb: ['首页'],
+                color: '#8B5CF6'
+            },
+            SOCIAL_SPACE: {
+                id: 'social-space',
+                title: '社交空间地图',
+                icon: '🗺️',
+                description: '发现附近的搭搭、活动和迹遇',
+                breadcrumb: ['首页', '社交空间地图'],
+                color: '#06B6D4'
+            },
+            DADA_PUBLISH: {
+                id: 'dada-publish',
+                title: '创建搭搭',
+                icon: '🍽️',
+                description: '创建一个新的搭搭活动，邀请他人参与',
+                breadcrumb: ['首页', '社交空间地图', '创建搭搭'],
+                color: '#F59E0B'
+            },
+            ACTIVITY_PUBLISH: {
+                id: 'activity-publish',
+                title: '发布活动',
+                icon: '🏃',
+                description: '组织一场线下活动，寻找志同道合的伙伴',
+                breadcrumb: ['首页', '社交空间地图', '发布活动'],
+                color: '#10B981'
+            },
+            PREVIEW: {
+                id: 'preview',
+                title: '预览',
+                icon: '👁️',
+                description: '确认发布内容，检查信息无误后提交',
+                breadcrumb: ['首页', '社交空间地图', '发布', '预览'],
+                color: '#EC4899'
+            },
+            PAYMENT: {
+                id: 'payment',
+                title: '支付',
+                icon: '💳',
+                description: '完成支付以发布您的活动/搭搭',
+                breadcrumb: ['首页', '社交空间地图', '发布', '预览', '支付'],
+                color: '#EF4444'
+            },
+            RECOMMEND: {
+                id: 'recommend',
+                title: '推荐成功',
+                icon: '✨',
+                description: '发布成功！查看推荐内容或返回首页',
+                breadcrumb: ['首页', '社交空间地图', '推荐'],
+                color: '#22C55E'
+            },
+            DADA_DETAIL: {
+                id: 'dada-detail',
+                title: '搭搭详情',
+                icon: '🍽️',
+                description: '查看搭搭活动的详细信息并报名参与',
+                breadcrumb: ['首页', '社交空间地图', '搭搭详情'],
+                color: '#F59E0B'
+            },
+            ACTIVITY_DETAIL: {
+                id: 'activity-detail',
+                title: '活动详情',
+                icon: '🏃',
+                description: '查看线下活动的完整信息和报名入口',
+                breadcrumb: ['首页', '社交空间地图', '活动详情'],
+                color: '#10B981'
+            },
+            ENCOUNTER_DETAIL: {
+                id: 'encounter-detail',
+                title: '迹遇详情',
+                icon: '💗',
+                description: '查看迹遇故事和互动信息',
+                breadcrumb: ['首页', '社交空间地图', '迹遇详情'],
+                color: '#EC4899'
+            },
+            MANAGE: {
+                id: 'manage',
+                title: '管理',
+                icon: '⚙️',
+                description: '管理您的发布内容、审核报名者',
+                breadcrumb: ['首页', '社交空间地图', '详情', '管理'],
+                color: '#6366F1'
+            },
+            PARTICIPANTS: {
+                id: 'participants',
+                title: '报名者列表',
+                icon: '👥',
+                description: '查看和管理所有报名参与者',
+                breadcrumb: ['首页', '社交空间地图', '详情', '管理', '报名者列表'],
+                color: '#14B8A6'
+            },
+            CHECKIN: {
+                id: 'checkin',
+                title: '打卡',
+                icon: '📍',
+                description: '在当前位置打卡，记录你的足迹',
+                breadcrumb: ['首页', '社交空间地图', '打卡'],
+                color: '#F97316'
+            },
+            SEARCH: {
+                id: 'search',
+                title: '搜索结果',
+                icon: '🔍',
+                description: '搜索结果列表，点击可进入详情',
+                breadcrumb: ['首页', '社交空间地图', '搜索'],
+                color: '#8B5CF6'
+            },
+            SIGNUP: {
+                id: 'signup',
+                title: '参与报名',
+                icon: '📝',
+                description: '填写报名信息，加入活动',
+                breadcrumb: ['首页', '社交空间地图', '详情', '参与报名'],
+                color: '#A78BFA'
+            }
+        };
+
+        // All navigation paths for verification
+        const NAV_PATHS = [
+            { from: 'HOME', to: 'SOCIAL_SPACE', label: '首页 → 社交空间地图' },
+            { from: 'SOCIAL_SPACE', to: 'DADA_PUBLISH', label: '地图 → 创建搭搭' },
+            { from: 'SOCIAL_SPACE', to: 'ACTIVITY_PUBLISH', label: '地图 → 发布活动' },
+            { from: 'DADA_PUBLISH', to: 'PREVIEW', label: '创建搭搭 → 预览' },
+            { from: 'ACTIVITY_PUBLISH', to: 'PREVIEW', label: '发布活动 → 预览' },
+            { from: 'PREVIEW', to: 'PAYMENT', label: '预览 → 支付' },
+            { from: 'PAYMENT', to: 'RECOMMEND', label: '支付 → 推荐' },
+            { from: 'RECOMMEND', to: 'HOME', label: '推荐 → 返回首页' },
+            { from: 'SOCIAL_SPACE', to: 'DADA_DETAIL', label: '地图 → 搭搭详情' },
+            { from: 'SOCIAL_SPACE', to: 'ACTIVITY_DETAIL', label: '地图 → 活动详情' },
+            { from: 'SOCIAL_SPACE', to: 'ENCOUNTER_DETAIL', label: '地图 → 迹遇详情' },
+            { from: 'DADA_DETAIL', to: 'MANAGE', label: '搭搭详情 → 管理' },
+            { from: 'ACTIVITY_DETAIL', to: 'MANAGE', label: '活动详情 → 管理' },
+            { from: 'MANAGE', to: 'PARTICIPANTS', label: '管理 → 报名者列表' },
+            { from: 'DADA_DETAIL', to: 'SIGNUP', label: '搭搭详情 → 参与报名' },
+            { from: 'ACTIVITY_DETAIL', to: 'SIGNUP', label: '活动详情 → 参与报名' },
+            { from: 'SOCIAL_SPACE', to: 'CHECKIN', label: '地图 → 打卡' },
+            { from: 'SOCIAL_SPACE', to: 'SEARCH', label: '地图 → 搜索结果' },
+            { from: 'SEARCH', to: 'DADA_DETAIL', label: '搜索 → 搭搭详情' },
+            { from: 'SEARCH', to: 'ACTIVITY_DETAIL', label: '搜索 → 活动详情' },
+            { from: 'any', to: 'HOME', label: '任意页面 → 返回首页' },
+        ];
+
+        // ============================================
+        // COMPONENTS
+        // ============================================
+
+        // Home Page Component
+        function HomePage({ navigate }) {
+            return (
+                <div className="flex min-h-0 flex-1 flex-col">
+                    {/* Header */}
+                    <div className="p-6 pb-4">
+                        <div className="flex items-center justify-between mb-6">
+                            <div>
+                                <h1 className="text-2xl font-bold bg-gradient-to-r from-purple-400 to-pink-400 bg-clip-text text-transparent">
+                                    社交空间
+                                </h1>
+                                <p className="text-sm text-white/50 mt-1">发现身边有趣的人和事</p>
+                            </div>
+                            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center text-lg">
+                                👤
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Main Content */}
+                    <div className="flex-1 px-6 space-y-4">
+                        {/* Hero Card */}
+                        <div 
+                            className="preview-card p-6 cursor-pointer hover:border-purple-400/40 transition-all"
+                            onClick={() => navigate('social-space')}
+                        >
+                            <div className="flex items-center gap-4 mb-4">
+                                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center text-2xl">
+                                    🗺️
+                                </div>
+                                <div className="flex-1">
+                                    <h2 className="text-lg font-bold">进入社交空间</h2>
+                                    <p className="text-sm text-white/50">探索地图 · 发现搭搭 · 参与活动</p>
+                                </div>
+                                <div className="text-purple-400 text-xl">→</div>
+                            </div>
+                            
+                            <div className="grid grid-cols-3 gap-3 mt-4">
+                                <div className="text-center p-3 rounded-xl bg-white/5">
+                                    <div className="text-2xl mb-1">🍽️</div>
+                                    <div className="text-xs text-white/60">搭搭</div>
+                                </div>
+                                <div className="text-center p-3 rounded-xl bg-white/5">
+                                    <div className="text-2xl mb-1">🏃</div>
+                                    <div className="text-xs text-white/60">活动</div>
+                                </div>
+                                <div className="text-center p-3 rounded-xl bg-white/5">
+                                    <div className="text-2xl mb-1">💗</div>
+                                    <div className="text-xs text-white/60">迹遇</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Quick Actions */}
+                        <div className="grid grid-cols-3 gap-3">
+                            <div
+                                className="glass-card p-4 cursor-pointer hover:bg-white/10 transition-all"
+                                onClick={() => navigate('social-space')}
+                            >
+                                <div className="text-2xl mb-2">🔥</div>
+                                <div className="font-semibold text-sm">热门推荐</div>
+                                <div className="text-xs text-white/40 mt-1">发现附近热门</div>
+                            </div>
+                            <div
+                                className="glass-card p-4 cursor-pointer hover:bg-white/10 transition-all"
+                                onClick={() => navigate('social-space')}
+                            >
+                                <div className="text-2xl mb-2">⭐</div>
+                                <div className="font-semibold text-sm">我的收藏</div>
+                                <div className="text-xs text-white/40 mt-1">已收藏的内容</div>
+                            </div>
+                            <div
+                                className="glass-card p-4 cursor-pointer hover:bg-white/10 transition-all"
+                                onClick={() => window.location.href = 'activity-list.html'}
+                            >
+                                <div className="text-2xl mb-2">📅</div>
+                                <div className="font-semibold text-sm">B端活动</div>
+                                <div className="text-xs text-white/40 mt-1">发现精彩线下活动</div>
+                            </div>
+                        </div>
+
+                        {/* Recent Activity */}
+                        <div className="glass-card p-4">
+                            <div className="flex items-center justify-between mb-3">
+                                <span className="font-semibold text-sm">最近动态</span>
+                                <span className="text-xs text-purple-400 cursor-pointer">查看全部</span>
+                            </div>
+                            <div className="space-y-3">
+                                {[1, 2, 3].map((i) => (
+                                    <div key={i} className="flex items-center gap-3 p-2 rounded-lg hover:bg-white/5 cursor-pointer"
+                                         onClick={() => navigate('social-space')}>
+                                        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-purple-500/30 to-pink-500/30 flex items-center justify-center text-sm">
+                                            {['🍽️', '🏃', '💗'][i-1]}
+                                        </div>
+                                        <div className="flex-1 min-w-0">
+                                            <div className="text-sm font-medium truncate">{['周末约饭局', '晨跑俱乐部', '咖啡邂逅'][i-1]}</div>
+                                            <div className="text-xs text-white/40">{['3人已报名', '明天 07:00', '刚刚'][i-1]}</div>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Bottom spacing */}
+                    <div className="h-6"></div>
+                </div>
+            );
+        }
+
+        // Social Space Map Page
+        function SocialSpacePage({ navigate, goBack }) {
+            const [activeTab, setActiveTab] = useState('all');
+            
+            return (
+                <div className="flex min-h-0 flex-1 flex-col">
+                    {/* Top Navigation */}
+                    <div className="p-4 pb-2">
+                        <div className="flex items-center justify-between mb-3">
+                            <button onClick={goBack} className="btn-icon bg-white/5 hover:bg-white/10">
+                                ←
+                            </button>
+                            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/8 text-sm">
+                                <span>📍</span>
+                                <span>西安市</span>
+                                <span className="text-xs text-white/40">▼</span>
+                            </div>
+                            <button className="btn-icon bg-white/5 hover:bg-white/10">
+                                🔔
+                            </button>
+                        </div>
+
+                        {/* Tabs */}
+                        <div className="flex gap-2 mt-2 overflow-x-auto pb-1">
+                            {[
+                                { key: 'all', label: '全部' },
+                                { key: 'dada', label: '搭搭' },
+                                { key: 'activity', label: '活动' },
+                                { key: 'encounter', label: '迹遇' }
+                            ].map(tab => (
+                                <div 
+                                    key={tab.key}
+                                    className={`tab-item ${activeTab === tab.key ? 'active' : ''}`}
+                                    onClick={() => setActiveTab(tab.key)}
+                                >
+                                    {tab.label}
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* Map Area */}
+                    <div className="flex-1 map-bg mx-4 rounded-2xl relative overflow-hidden" style={{ minHeight: '320px' }}>
+                        <div className="map-grid"></div>
+                        
+                        {/* Simulated Map Markers */}
+                        <div className="absolute inset-0 p-6">
+                            {/* DADA markers */}
+                            <div 
+                                className="absolute top-[25%] left-[30%] cursor-pointer marker-pulse relative text-yellow-400 text-2xl"
+                                onClick={() => navigate('dada-detail')}
+                                title="点击查看搭搭详情"
+                            >
+                                🍽️
+                            </div>
+                            <div 
+                                className="absolute top-[45%] left-[60%] cursor-pointer marker-pulse relative text-yellow-400 text-xl"
+                                onClick={() => navigate('dada-detail')}
+                            >
+                                🍜
+                            </div>
+                            
+                            {/* Activity markers */}
+                            <div 
+                                className="absolute top-[55%] left-[25%] cursor-pointer marker-pulse relative text-emerald-400 text-2xl"
+                                onClick={() => navigate('activity-detail')}
+                                title="点击查看活动详情"
+                            >
+                                🏃
+                            </div>
+                            <div 
+                                className="absolute top-[30%] left-[70%] cursor-pointer marker-pulse relative text-emerald-400 text-xl"
+                                onClick={() => navigate('activity-detail')}
+                            >
+                                🎮
+                            </div>
+                            
+                            {/* Encounter markers */}
+                            <div 
+                                className="absolute top-[65%] left-[50%] cursor-pointer marker-pulse relative text-pink-400 text-2xl"
+                                onClick={() => navigate('encounter-detail')}
+                                title="点击查看迹遇详情"
+                            >
+                                💗
+                            </div>
+                            
+                            {/* Center indicator */}
+                            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">
+                                <div className="w-4 h-4 rounded-full bg-purple-500/30 border-2 border-purple-400"></div>
+                                <div className="w-12 h-12 rounded-full bg-purple-500/10 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 animate-ping"></div>
+                            </div>
+                        </div>
+
+                        {/* Map Legend */}
+                        <div className="absolute bottom-3 left-3 glass-card px-3 py-2 text-xs space-y-1">
+                            <div className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-yellow-400"></span> 搭搭</div>
+                            <div className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-emerald-400"></span> 活动</div>
+                            <div className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-pink-400"></span> 迹遇</div>
+                        </div>
+                    </div>
+
+                    {/* Bottom Bar */}
+                    <div className="p-4 pt-3">
+                        <div className="flex items-center gap-2">
+                            <input 
+                                type="text" 
+                                placeholder="搜索附近..." 
+                                className="input-field flex-1"
+                                onKeyDown={(e) => e.key === 'Enter' && navigate('search')}
+                            />
+                            <button 
+                                onClick={() => navigate('search')} 
+                                className="btn-icon bg-purple-500/20 hover:bg-purple-500/30"
+                            >
+                                🔍
+                            </button>
+                            <button 
+                                onClick={() => navigate('checkin')} 
+                                className="btn-icon bg-orange-500/20 hover:bg-orange-500/30"
+                            >
+                                📍
+                            </button>
+                        </div>
+
+                        {/* Publish Buttons */}
+                        <div className="grid grid-cols-2 gap-3 mt-3">
+                            <button 
+                                onClick={() => navigate('dada-publish')} 
+                                className="btn-primary py-3 flex items-center justify-center gap-2"
+                            >
+                                <span>+ 创建搭搭</span>
+                            </button>
+                            <button 
+                                onClick={() => navigate('activity-publish')} 
+                                className="btn-secondary py-3 flex items-center justify-center gap-2"
+                            >
+                                <span>+ 发布活动</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // Dada Publish Page
+        function DadaPublishPage({ navigate, goBack }) {
+            return (
+                <div className="flex min-h-0 flex-1 flex-col">
+                    <div className="p-4 flex items-center gap-3 border-b border-white/5">
+                        <button onClick={goBack} className="btn-icon bg-white/5">←</button>
+                        <h1 className="text-lg font-bold flex-1">创建搭搭</h1>
+                        <button className="text-purple-400 font-semibold text-sm">草稿</button>
+                    </div>
+
+                    <div className="flex-1 overflow-y-auto p-4 space-y-4">
+                        {/* Cover Image */}
+                        <div className="preview-card aspect-video flex items-center justify-center cursor-pointer hover:border-purple-400/40">
+                            <div className="text-center text-white/40">
+                                <div className="text-4xl mb-2">📷</div>
+                                <div className="text-sm">添加封面图片</div>
+                            </div>
+                        </div>
+
+                        {/* Form Fields */}
+                        <div className="space-y-3">
+                            <div>
+                                <label className="text-sm text-white/60 mb-1 block">搭搭标题</label>
+                                <input type="text" placeholder="例如：周末一起吃火锅" className="input-field" />
+                            </div>
+                            <div>
+                                <label className="text-sm text-white/60 mb-1 block">活动描述</label>
+                                <textarea placeholder="描述一下你想找什么样的饭搭子..." className="input-field resize-none" rows="3"></textarea>
+                            </div>
+                            <div className="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label className="text-sm text-white/60 mb-1 block">时间</label>
+                                    <input type="text" placeholder="选择时间" className="input-field" value="2024-01-20 18:00" readOnly />
+                                </div>
+                                <div>
+                                    <label className="text-sm text-white/60 mb-1 block">人数上限</label>
+                                    <input type="number" placeholder="人数" className="input-field" defaultValue="4" />
+                                </div>
+                            </div>
+                            <div>
+                                <label className="text-sm text-white/60 mb-1 block">地点</label>
+                                <input type="text" placeholder="选择地点" className="input-field" defaultValue="朝阳区三里屯太古里" readOnly />
+                            </div>
+                            <div>
+                                <label className="text-sm text-white/60 mb-1 block">费用说明</label>
+                                <select className="input-field">
+                                    <option>AA制</option>
+                                    <option>我请客</option>
+                                    <option>其他</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        {/* Tags */}
+                        <div>
+                            <label className="text-sm text-white/60 mb-2 block">标签</label>
+                            <div className="flex flex-wrap gap-2">
+                                {['美食', '聚餐', '火锅', '周末', '交友'].map(tag => (
+                                    <span key={tag} className="px-3 py-1 rounded-full text-xs bg-purple-500/15 text-purple-300 border border-purple-500/20 cursor-pointer hover:bg-purple-500/25">
+                                        + {tag}
+                                    </span>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Bottom Action */}
+                    <div className="p-4 border-t border-white/5">
+                        <button 
+                            onClick={() => navigate('preview')} 
+                            className="btn-primary w-full py-3.5 text-base"
+                        >
+                            下一步
+                        </button>
+                    </div>
+                </div>
+            );
+        }
+
+        // Activity Publish Page
+        function ActivityPublishPage({ navigate, goBack }) {
+            return (
+                <div className="flex min-h-0 flex-1 flex-col">
+                    <div className="p-4 flex items-center gap-3 border-b border-white/5">
+                        <button onClick={goBack} className="btn-icon bg-white/5">←</button>
+                        <h1 className="text-lg font-bold flex-1">发布活动</h1>
+                        <button className="text-purple-400 font-semibold text-sm">草稿</button>
+                    </div>
+
+                    <div className="flex-1 overflow-y-auto p-4 space-y-4">
+                        <div className="preview-card aspect-video flex items-center justify-center cursor-pointer">
+                            <div className="text-center text-white/40">
+                                <div className="text-4xl mb-2">📷</div>
+                                <div className="text-sm">添加活动封面</div>
+                            </div>
+                        </div>
+
+                        <div className="space-y-3">
+                            <div>
+                                <label className="text-sm text-white/60 mb-1 block">活动名称</label>
+                                <input type="text" placeholder="例如：周末公园晨跑" className="input-field" />
+                            </div>
+                            <div>
+                                <label className="text-sm text-white/60 mb-1 block">活动介绍</label>
+                                <textarea placeholder="详细描述活动内容、流程和注意事项..." className="input-field resize-none" rows="4"></textarea>
+                            </div>
+                            <div className="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label className="text-sm text-white/60 mb-1 block">开始时间</label>
+                                    <input type="text" className="input-field" value="2024-01-21 07:00" readOnly />
+                                </div>
+                                <div>
+                                    <label className="text-sm text-white/60 mb-1 block">人数限制</label>
+                                    <input type="number" className="input-field" defaultValue="20" />
+                                </div>
+                            </div>
+                            <div>
+                                <label className="text-sm text-white/60 mb-1 block">集合地点</label>
+                                <input type="text" className="input-field" defaultValue="朝阳公园南门" readOnly />
+                            </div>
+                            <div>
+                                <label className="text-sm text-white/60 mb-1 block">活动费用</label>
+                                <input type="text" placeholder="免费 / 具体金额" className="input-field" defaultValue="免费" />
+                            </div>
+                        </div>
+
+                        <div>
+                            <label className="text-sm text-white/60 mb-2 block">活动类型标签</label>
+                            <div className="flex flex-wrap gap-2">
+                                {['运动', '户外', '健身', '跑步', '团建'].map(tag => (
+                                    <span key={tag} className="px-3 py-1 rounded-full text-xs bg-emerald-500/15 text-emerald-300 border border-emerald-500/20 cursor-pointer">
+                                        + {tag}
+                                    </span>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="p-4 border-t border-white/5">
+                        <button 
+                            onClick={() => navigate('preview')} 
+                            className="btn-primary w-full py-3.5 text-base"
+                        >
+                            下一步
+                        </button>
+                    </div>
+                </div>
+            );
+        }
+
+        // Preview Page
+        function PreviewPage({ navigate, goBack, pageData }) {
+            const isDada = pageData?.type === 'dada';
+            
+            return (
+                <div className="flex min-h-0 flex-1 flex-col">
+                    <div className="p-4 flex items-center gap-3 border-b border-white/5">
+                        <button onClick={goBack} className="btn-icon bg-white/5">←</button>
+                        <h1 className="text-lg font-bold flex-1">内容预览</h1>
+                        <button className="text-white/40 text-sm">编辑</button>
+                    </div>
+
+                    <div className="flex-1 overflow-y-auto">
+                        {/* Cover */}
+                        <div className="aspect-video bg-gradient-to-br from-purple-900/50 to-indigo-900/50 flex items-center justify-center">
+                            <div className="text-6xl">{isDada ? '🍽️' : '🏃'}</div>
+                        </div>
+
+                        <div className="p-4 space-y-4">
+                            {/* Title & Info */}
+                            <div>
+                                <div className={`inline-block px-2 py-0.5 rounded text-xs font-medium mb-2 ${isDada ? 'bg-yellow-500/20 text-yellow-300' : 'bg-emerald-500/20 text-emerald-300'}`}>
+                                    {isDada ? '搭搭' : '活动'}
+                                </div>
+                                <h2 className="text-xl font-bold">{isDada ? '周末一起吃火锅' : '周末公园晨跑'}</h2>
+                                <div className="flex items-center gap-4 mt-2 text-sm text-white/50">
+                                    <span>🕐 2024-01-20 18:00</span>
+                                    <span>👥 已报 2/{isDada ? '4' : '20'}人</span>
+                                </div>
+                            </div>
+
+                            {/* Description */}
+                            <div className="glass-card p-4">
+                                <h3 className="font-semibold text-sm mb-2">活动描述</h3>
+                                <p className="text-sm text-white/60 leading-relaxed">
+                                    {isDada 
+                                        ? '想找个周末一起吃火锅的小伙伴！三里屯附近，AA制，人均大概100左右。希望找到聊得来的饭搭子～' 
+                                        : '每周六早上在朝阳公园集合，一起跑步锻炼身体。路线是绕公园两圈，大约5公里。欢迎所有水平的跑友参加！'}
+                                </p>
+                            </div>
+
+                            {/* Details */}
+                            <div className="space-y-2">
+                                <div className="flex items-center justify-between py-2 border-b border-white/5">
+                                    <span className="text-sm text-white/50">地点</span>
+                                    <span className="text-sm">{isDada ? '三里屯太古里' : '朝阳公园南门'}</span>
+                                </div>
+                                <div className="flex items-center justify-between py-2 border-b border-white/5">
+                                    <span className="text-sm text-white/50">费用</span>
+                                    <span className="text-sm">{isDada ? 'AA制 约¥100/人' : '免费'}</span>
+                                </div>
+                                <div className="flex items-center justify-between py-2 border-b border-white/5">
+                                    <span className="text-sm text-white/50">发起人</span>
+                                    <span className="text-sm">小明同学</span>
+                                </div>
+                            </div>
+
+                            {/* Participants Preview */}
+                            <div>
+                                <h3 className="font-semibold text-sm mb-2">已报名</h3>
+                                <div className="flex -space-x-2">
+                                    {['😊', '🙂', '😄'].map((emoji, i) => (
+                                        <div key={i} className="w-9 h-9 rounded-full bg-gradient-to-br from-purple-500/40 to-pink-500/40 border-2 border-[#1E1B38] flex items-center justify-center text-sm">
+                                            {emoji}
+                                        </div>
+                                    ))}
+                                    {isDada && <div className="w-9 h-9 rounded-full bg-white/10 border-2 border-[#1E1B38] flex items-center justify-center text-xs text-white/50">+2</div>}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="p-4 border-t border-white/5 space-y-2">
+                        <button 
+                            onClick={() => navigate('payment')} 
+                            className="btn-primary w-full py-3.5 text-base"
+                        >
+                            确认发布（需支付 ¥{isDada ? '9.9' : '19.9'}）
+                        </button>
+                        <button onClick={goBack} className="btn-secondary w-full py-2.5">返回修改</button>
+                    </div>
+                </div>
+            );
+        }
+
+        // Payment Page
+        function PaymentPage({ navigate, goBack, onPaymentSuccess }) {
+            const [selectedMethod, setSelectedMethod] = useState('wechat');
+
+            return (
+                <div className="flex min-h-0 flex-1 flex-col">
+                    <div className="p-4 flex items-center gap-3 border-b border-white/5">
+                        <button onClick={goBack} className="btn-icon bg-white/5">←</button>
+                        <h1 className="text-lg font-bold flex-1">支付订单</h1>
+                    </div>
+
+                    <div className="flex-1 overflow-y-auto p-4 space-y-4">
+                        {/* Order Summary */}
+                        <div className="glass-card p-4">
+                            <div className="flex items-center gap-3 mb-3">
+                                <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-purple-500/30 to-pink-500/30 flex items-center justify-center text-xl">
+                                    📢
+                                </div>
+                                <div className="flex-1">
+                                    <div className="font-semibold">发布服务费</div>
+                                    <div className="text-xs text-white/40">搭搭/活动发布</div>
+                                </div>
+                            </div>
+                            <div className="border-t border-white/5 pt-3 space-y-2">
+                                <div className="flex justify-between text-sm">
+                                    <span className="text-white/50">发布类型</span>
+                                    <span>搭搭活动</span>
+                                </div>
+                                <div className="flex justify-between text-sm">
+                                    <span className="text-white/50">有效期</span>
+                                    <span>7天</span>
+                                </div>
+                                <div className="flex justify-between text-sm font-bold pt-2 border-t border-white/5">
+                                    <span>应付金额</span>
+                                    <span className="text-red-400">¥9.90</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Payment Methods */}
+                        <div>
+                            <h3 className="font-semibold text-sm mb-3">选择支付方式</h3>
+                            <div className="space-y-2">
+                                {[
+                                    { id: 'wechat', name: '微信支付', icon: '💚', desc: '推荐使用' },
+                                    { id: 'alipay', name: '支付宝', icon: '💙', desc: '' },
+                                    { id: 'apple', name: 'Apple Pay', icon: '⚪', desc: '' }
+                                ].map(method => (
+                                    <div 
+                                        key={method.id}
+                                        className={`payment-option flex items-center gap-3 ${selectedMethod === method.id ? 'selected' : ''}`}
+                                        onClick={() => setSelectedMethod(method.id)}
+                                    >
+                                        <div className="text-2xl">{method.icon}</div>
+                                        <div className="flex-1">
+                                            <div className="font-medium text-sm">{method.name}</div>
+                                            {method.desc && <div className="text-xs text-white/40">{method.desc}</div>}
+                                        </div>
+                                        <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${selectedMethod === method.id ? 'border-purple-500 bg-purple-500' : 'border-white/20'}`}>
+                                            {selectedMethod === method.id && <div className="w-2 h-2 rounded-full bg-white"></div>}
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* Security Notice */}
+                        <div className="glass-card p-3 flex items-start gap-2">
+                            <span className="text-sm">🔒</span>
+                            <div className="text-xs text-white/40 leading-relaxed">
+                                支付过程采用SSL加密传输，保障您的资金安全。本平台不会存储您的任何支付密码。
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="p-4 border-t border-white/5">
+                        <button 
+                            onClick={() => {
+                                // Simulate payment success
+                                setTimeout(() => navigate('recommend'), 800);
+                            }}
+                            className="btn-primary w-full py-3.5 text-base"
+                        >
+                            确认支付 ¥9.90
+                        </button>
+                    </div>
+                </div>
+            );
+        }
+
+        // Recommend Page
+        function RecommendPage({ navigate }) {
+            return (
+                <div className="flex min-h-0 flex-1 flex-col items-center justify-center p-6">
+                    <div className="checkin-success text-center">
+                        <div className="w-24 h-24 rounded-full bg-gradient-to-br from-green-500/20 to-emerald-500/20 mx-auto mb-6 flex items-center justify-center">
+                            <span className="text-5xl">✅</span>
+                        </div>
+                        <h1 className="text-2xl font-bold mb-2">发布成功！</h1>
+                        <p className="text-white/50 text-sm mb-8 max-w-xs mx-auto leading-relaxed">
+                            您的内容已经成功发布到社交空间，其他用户现在可以看到并参与了。
+                        </p>
+
+                        <div className="w-full space-y-3 mb-8">
+                            <div className="glass-card p-4 text-left">
+                                <div className="flex items-center gap-3 mb-3">
+                                    <div className="w-10 h-10 rounded-lg bg-purple-500/20 flex items-center justify-center">📊</div>
+                                    <div>
+                                        <div className="text-sm font-medium">数据概览</div>
+                                        <div className="text-xs text-white/40">实时追踪您的内容表现</div>
+                                    </div>
+                                </div>
+                                <div className="grid grid-cols-3 gap-2 text-center">
+                                    <div className="p-2 rounded-lg bg-white/5">
+                                        <div className="text-lg font-bold text-purple-400">0</div>
+                                        <div className="text-xs text-white/40">浏览</div>
+                                    </div>
+                                    <div className="p-2 rounded-lg bg-white/5">
+                                        <div className="text-lg font-bold text-pink-400">0</div>
+                                        <div className="text-xs text-white/40">点赞</div>
+                                    </div>
+                                    <div className="p-2 rounded-lg bg-white/5">
+                                        <div className="text-lg font-bold text-cyan-400">0</div>
+                                        <div className="text-xs text-white/40">报名</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="glass-card p-4">
+                                <div className="text-sm font-medium mb-2">💡 推荐操作</div>
+                                <ul className="space-y-2 text-sm text-white/60">
+                                    <li className="flex items-center gap-2">
+                                        <span className="w-1.5 h-1.5 rounded-full bg-purple-400"></span>
+                                        分享到朋友圈增加曝光
+                                    </li>
+                                    <li className="flex items-center gap-2">
+                                        <span className="w-1.5 h-1.5 rounded-full bg-purple-400"></span>
+                                        邀请好友第一时间报名
+                                    </li>
+                                    <li className="flex items-center gap-2">
+                                        <span className="w-1.5 h-1.5 rounded-full bg-purple-400"></span>
+                                        在社群中宣传推广
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+
+                        <button 
+                            onClick={() => navigate('home')} 
+                            className="btn-primary w-full py-3.5 text-base"
+                        >
+                            返回首页
+                        </button>
+                        <button 
+                            onClick={() => navigate('social-space')} 
+                            className="btn-secondary w-full py-2.5 mt-2"
+                        >
+                            继续浏览社交空间
+                        </button>
+                    </div>
+                </div>
+            );
+        }
+
+        // Detail Pages (Dada, Activity, Encounter)
+        function DetailPage({ navigate, goBack, type }) {
+            const configs = {
+                dada: {
+                    icon: '🍽️',
+                    title: '周末一起吃火锅',
+                    subtitle: '搭搭活动',
+                    color: 'yellow',
+                    tags: ['美食', '聚餐', 'AA制'],
+                    time: '2024-01-20 周六 18:00',
+                    location: '朝阳区三里屯太古里 海底捞',
+                    host: '小明同学',
+                    desc: '想找个周末一起吃火锅的小伙伴！三里屯海底捞，AA制，人均大概100左右。希望能找到聊得来的饭搭子，边吃边聊超开心的～',
+                    participants: ['😊 小红', '🙂 大壮', '😄 阿花'],
+                    maxPeople: 4,
+                    currentPeople: 3
+                },
+                activity: {
+                    icon: '🏃',
+                    title: '周末公园晨跑',
+                    subtitle: '线下活动',
+                    color: 'emerald',
+                    tags: ['运动', '户外', '免费'],
+                    time: '2024-01-21 周日 07:00',
+                    location: '朝阳区 朝阳公园南门',
+                    host: '运动达人小王',
+                    desc: '每周六早上在朝阳公园集合，一起跑步锻炼身体！路线是绕公园两圈，大约5公里。欢迎所有水平的跑友参加，我们会根据大家的情况调整配速。',
+                    participants: ['😊 跑友A', '🙂 跑友B', '😄 跑友C', '🤔 跑友D'],
+                    maxPeople: 20,
+                    currentPeople: 8
+                },
+                encounter: {
+                    icon: '💗',
+                    title: '咖啡店的偶遇',
+                    subtitle: '迹遇故事',
+                    color: 'pink',
+                    tags: ['迹遇', '浪漫', '缘分'],
+                    time: '2024-01-19 下午',
+                    location: '星巴克 三里屯店',
+                    host: '匿名用户',
+                    desc: '今天在星巴克遇到了一个很有趣的人，我们在等咖啡的时候聊了起来。不知道能不能再遇到... 如果你也在这里留下了痕迹，也许我们可以认识一下？',
+                    participants: [],
+                    maxPeople: null,
+                    currentPeople: null
+                }
+            };
+
+            const config = configs[type];
+            const isEncounter = type === 'encounter';
+            const bottomBarRef = useRef(null);
+            const [noteSuccessTip, setNoteSuccessTip] = useState(null);
+
+            useEffect(() => {
+                fetch("http://127.0.0.1:7483/ingest/be78fea5-bf5b-48c0-bd8b-c64ec829a13b", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "6dec18" },
+                    body: JSON.stringify({
+                        sessionId: "6dec18",
+                        location: "social-space-nav-preview.html:DetailPage",
+                        message: "detail page mount",
+                        data: { type },
+                        timestamp: Date.now(),
+                        hypothesisId: "H-html-preview",
+                    }),
+                }).catch(() => {});
+            }, [type]);
+
+            useLayoutEffect(() => {
+                if (type !== "activity") return;
+                const el = bottomBarRef.current;
+                if (!el) return;
+                const r = el.getBoundingClientRect();
+                fetch("http://127.0.0.1:7483/ingest/be78fea5-bf5b-48c0-bd8b-c64ec829a13b", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "6dec18" },
+                    body: JSON.stringify({
+                        sessionId: "6dec18",
+                        location: "social-space-nav-preview.html:bottom-bar-geom",
+                        message: "nav-preview activity bottom bar rect",
+                        data: {
+                            top: r.top,
+                            bottom: r.bottom,
+                            innerHeight: window.innerHeight,
+                            visible: r.bottom > 0 && r.top < window.innerHeight && r.height > 0,
+                        },
+                        timestamp: Date.now(),
+                        hypothesisId: "H-html-geom",
+                    }),
+                }).catch(() => {});
+            }, [type]);
+
+            return (
+                <div className="flex min-h-0 flex-1 flex-col">
+                    {/* Header with Cover */}
+                    <div className="relative">
+                        <div className={`aspect-[16/10] bg-gradient-to-br ${
+                            type === 'dada' ? 'from-yellow-900/40 to-orange-900/30' :
+                            type === 'activity' ? 'from-emerald-900/40 to-teal-900/30' :
+                            'from-pink-900/40 to-rose-900/30'
+                        } flex items-end`}>
+                            <button onClick={goBack} className="absolute top-4 left-4 btn-icon bg-black/30 backdrop-blur-sm">←</button>
+                            <button className="absolute top-4 right-4 btn-icon bg-black/30 backdrop-blur-sm">♡</button>
+                            <div className="p-4">
+                                <div className={`inline-block px-2 py-0.5 rounded text-xs font-medium mb-2 ${
+                                    type === 'dada' ? 'bg-yellow-500/20 text-yellow-300' :
+                                    type === 'activity' ? 'bg-emerald-500/20 text-emerald-300' :
+                                    'bg-pink-500/20 text-pink-300'
+                                }`}>
+                                    {config.subtitle}
+                                </div>
+                                <h1 className="text-xl font-bold">{config.title}</h1>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="min-h-0 flex-1 overflow-y-auto p-4 space-y-4">
+                        {/* Quick Info */}
+                        <div className="flex items-center gap-4 text-sm">
+                            <span className="text-white/50">🕐 {config.time}</span>
+                            {!isEncounter && <span className="text-white/50">👥 {config.currentPeople}/{config.maxPeople}人</span>}
+                        </div>
+
+                        {/* Tags */}
+                        <div className="flex flex-wrap gap-2">
+                            {config.tags.map(tag => (
+                                <span key={tag} className="px-3 py-1 rounded-full text-xs bg-white/8 text-white/70">
+                                    {tag}
+                                </span>
+                            ))}
+                        </div>
+
+                        {/* Host */}
+                        <div className="glass-card p-3 flex items-center gap-3">
+                            <div className="w-11 h-11 rounded-full bg-gradient-to-br from-purple-500/40 to-pink-500/40 flex items-center justify-center">
+                                😊
+                            </div>
+                            <div className="flex-1">
+                                <div className="font-medium text-sm">{config.host}</div>
+                                <div className="text-xs text-white/40">活动发起人</div>
+                            </div>
+                            <button className="text-xs text-purple-400 px-3 py-1.5 rounded-full bg-purple-500/10">
+                                关注
+                            </button>
+                        </div>
+
+                        {/* Description */}
+                        <div>
+                            <h3 className="font-semibold text-sm mb-2">详细介绍</h3>
+                            <p className="text-sm text-white/60 leading-relaxed">{config.desc}</p>
+                        </div>
+
+                        {/* Location */}
+                        <div className="glass-card p-3">
+                            <div className="flex items-start gap-3">
+                                <span className="text-lg">📍</span>
+                                <div className="flex-1">
+                                    <div className="font-medium text-sm">{config.location}</div>
+                                    <div className="text-xs text-purple-400 mt-1 cursor-pointer">查看地图导航 →</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Participants */}
+                        {!isEncounter && (
+                            <div>
+                                <div className="flex items-center justify-between mb-2">
+                                    <h3 className="font-semibold text-sm">已报名 ({config.currentPeople})</h3>
+                                    <span className="text-xs text-purple-400 cursor-pointer" onClick={() => navigate('participants')}>查看全部 →</span>
+                                </div>
+                                <div className="flex -space-x-2">
+                                    {config.participants.map((p, i) => (
+                                        <div key={i} className="w-9 h-9 rounded-full bg-gradient-to-br from-purple-500/30 to-pink-500/30 border-2 border-[#1E1B38] flex items-center justify-center text-xs" title={p}>
+                                            {p[0]}
+                                        </div>
+                                    ))}
+                                    {config.currentPeople > 4 && (
+                                        <div className="w-9 h-9 rounded-full bg-white/10 border-2 border-[#1E1B38] flex items-center justify-center text-xs text-white/50">
+                                            +{config.currentPeople - 4}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Bottom Actions：活动详情与 TSX 一致 — 白底「传纸条 | 参与报名」；搭搭保留原入口 */}
+                    {!isEncounter && type === "activity" && (
+                        <div
+                            ref={bottomBarRef}
+                            className="shrink-0 border-t border-gray-200 bg-white px-4 py-3 shadow-[0_-4px_24px_rgba(0,0,0,0.15)]"
+                            style={{ paddingBottom: "max(12px, env(safe-area-inset-bottom, 0px))" }}
+                        >
+                            <div className="flex items-center gap-3">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setNoteSuccessTip(true);
+                                        setTimeout(() => setNoteSuccessTip(null), 3000);
+                                        setTimeout(() => {
+                                            window.location.href = new URL('note-messages-preview.html', window.location.href).href;
+                                        }, 800);
+                                    }}
+                                    className="flex items-center gap-2 rounded-xl border border-gray-300 px-5 py-3 text-base font-semibold text-gray-700"
+                                >
+                                    传纸条
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => navigate("signup")}
+                                    className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#B39EEB] to-[#F1A7C5] px-4 py-3 text-base font-semibold text-white shadow-md shadow-[#B39EEB]/25"
+                                >
+                                    参与报名 免费
+                                </button>
+                            </div>
+                        </div>
+                    )}
+                    {!isEncounter && type === "dada" && (
+                        <div className="shrink-0 border-t border-white/5 p-4">
+                            <div className="flex gap-3">
+                                <button onClick={() => navigate("signup")} className="btn-primary flex-1 py-3">
+                                    立即报名
+                                </button>
+                                <button onClick={() => navigate("manage")} className="btn-secondary px-4">
+                                    管理
+                                </button>
+                            </div>
+                        </div>
+                    )}
+                    {isEncounter && (
+                        <div className="shrink-0 border-t border-white/5 p-4">
+                            <div className="flex gap-3">
+                                <button className="btn-primary flex-1 py-3">回应迹遇</button>
+                                <button className="btn-secondary px-4">分享</button>
+                            </div>
+                        </div>
+                    )}
+
+                    {noteSuccessTip && (
+                        <div className="note-success-tip">
+                            <p>📬 传纸条已发送</p>
+                            <a href="message-center-preview.html">前往消息中心查看对话 →</a>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        // Manage Page
+        function ManagePage({ navigate, goBack }) {
+            return (
+                <div className="flex min-h-0 flex-1 flex-col">
+                    <div className="p-4 flex items-center gap-3 border-b border-white/5">
+                        <button onClick={goBack} className="btn-icon bg-white/5">←</button>
+                        <h1 className="text-lg font-bold flex-1">内容管理</h1>
+                    </div>
+
+                    <div className="flex-1 overflow-y-auto p-4 space-y-4">
+                        {/* Stats */}
+                        <div className="grid grid-cols-3 gap-3">
+                            {[
+                                { label: '浏览量', value: '128', icon: '👁️', color: 'purple' },
+                                { label: '报名数', value: '8', icon: '👥', color: 'pink' },
+                                { label: '状态', value: '进行中', icon: '✅', color: 'green' }
+                            ].map((stat, i) => (
+                                <div key={i} className="glass-card p-3 text-center">
+                                    <div className="text-xl mb-1">{stat.icon}</div>
+                                    <div className="text-lg font-bold">{stat.value}</div>
+                                    <div className="text-xs text-white/40">{stat.label}</div>
+                                </div>
+                            ))}
+                        </div>
+
+                        {/* Management Options */}
+                        <div className="space-y-2">
+                            <h3 className="font-semibold text-sm">管理选项</h3>
+                            {[
+                                { icon: '👥', label: '报名者管理', desc: '查看和审核报名人员', action: () => navigate('participants') },
+                                { icon: '✏️', label: '编辑内容', desc: '修改活动/搭搭信息', action: null },
+                                { icon: '📢', label: '发布公告', desc: '向参与者发送通知', action: null },
+                                { icon: '📊', label: '数据统计', desc: '查看详细数据分析', action: null },
+                                { icon: '🔒', label: '关闭报名', desc: '停止接受新的报名', action: null },
+                                { icon: '🗑️', label: '删除内容', desc: '删除此发布内容', action: null }
+                            ].map((opt, i) => (
+                                <div 
+                                    key={i} 
+                                    className="glass-card p-3 flex items-center gap-3 cursor-pointer hover:bg-white/8"
+                                    onClick={opt.action}
+                                >
+                                    <div className="text-xl">{opt.icon}</div>
+                                    <div className="flex-1">
+                                        <div className="font-medium text-sm">{opt.label}</div>
+                                        <div className="text-xs text-white/40">{opt.desc}</div>
+                                    </div>
+                                    <span className="text-white/30">→</span>
+                                </div>
+                            ))}
+                        </div>
+
+                        {/* Quick Actions */}
+                        <div className="glass-card p-4">
+                            <h3 className="font-semibold text-sm mb-3">快捷操作</h3>
+                            <div className="grid grid-cols-2 gap-2">
+                                <button className="btn-secondary py-2.5 text-sm">一键提醒</button>
+                                <button className="btn-secondary py-2.5 text-sm">导出名单</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // Participants Page
+        function ParticipantsPage({ navigate, goBack }) {
+            const participants = [
+                { name: '小红', avatar: '😊', time: '2小时前', status: 'approved' },
+                { name: '大壮', avatar: '🙂', time: '3小时前', status: 'approved' },
+                { name: '阿花', avatar: '😄', time: '5小时前', status: 'pending' },
+                { name: '小李', avatar: '🤔', time: '昨天', status: 'approved' },
+                { name: '老王', avatar: '😎', time: '昨天', status: 'approved' },
+                { name: '小美', avatar: '🥰', time: '2天前', status: 'pending' },
+                { name: '阿强', avatar: '💪', time: '2天前', status: 'approved' },
+                { name: '小刘', avatar: '🧐', time: '3天前', status: 'rejected' }
+            ];
+
+            return (
+                <div className="flex min-h-0 flex-1 flex-col">
+                    <div className="p-4 flex items-center gap-3 border-b border-white/5">
+                        <button onClick={goBack} className="btn-icon bg-white/5">←</button>
+                        <h1 className="text-lg font-bold flex-1">报名者列表</h1>
+                        <span className="text-sm text-white/50">共8人</span>
+                    </div>
+
+                    {/* Filter tabs */}
+                    <div className="px-4 py-2 flex gap-2 border-b border-white/5">
+                        {['全部', '待审核', '已通过', '已拒绝'].map((tab, i) => (
+                            <div key={tab} className={`tab-item text-xs py-1 px-3 ${i === 0 ? 'active' : ''}`}>
+                                {tab}
+                            </div>
+                        ))}
+                    </div>
+
+                    <div className="flex-1 overflow-y-auto p-4 space-y-2">
+                        {participants.map((p, i) => (
+                            <div key={i} className="glass-card p-3 flex items-center gap-3">
+                                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-purple-500/30 to-pink-500/30 flex items-center justify-center text-lg">
+                                    {p.avatar}
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                    <div className="font-medium text-sm">{p.name}</div>
+                                    <div className="text-xs text-white/40">{p.time} 报名</div>
+                                </div>
+                                <span className={`status-badge text-xs ${
+                                    p.status === 'approved' ? 'status-tested' :
+                                    p.status === 'pending' ? 'status-pending' :
+                                    'bg-red-500/15 text-red-400'
+                                }`}>
+                                    {p.status === 'approved' ? '✓ 已通过' : 
+                                     p.status === 'pending' ? '⏳ 待审核' : '✗ 已拒绝'}
+                                </span>
+                            </div>
+                        ))}
+                    </div>
+
+                    <div className="p-4 border-t border-white/5">
+                        <button className="btn-primary w-full py-3">批量通过待审核</button>
+                    </div>
+                </div>
+            );
+        }
+
+        // Signup Page
+        function SignupPage({ navigate, goBack }) {
+            return (
+                <div className="flex min-h-0 flex-1 flex-col">
+                    <div className="p-4 flex items-center gap-3 border-b border-white/5">
+                        <button onClick={goBack} className="btn-icon bg-white/5">←</button>
+                        <h1 className="text-lg font-bold flex-1">参与报名</h1>
+                    </div>
+
+                    <div className="flex-1 overflow-y-auto p-4 space-y-4">
+                        {/* Event Summary */}
+                        <div className="glass-card p-4">
+                            <div className="flex items-center gap-3 mb-3">
+                                <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-yellow-500/30 to-orange-500/30 flex items-center justify-center text-xl">
+                                    🍽️
+                                </div>
+                                <div>
+                                    <div className="font-semibold">周末一起吃火锅</div>
+                                    <div className="text-xs text-white/40">2024-01-20 周六 18:00</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Form */}
+                        <div className="space-y-3">
+                            <div>
+                                <label className="text-sm text-white/60 mb-1 block">昵称 *</label>
+                                <input type="text" placeholder="你的昵称" className="input-field" defaultValue="我的昵称" />
+                            </div>
+                            <div>
+                                <label className="text-sm text-white/60 mb-1 block">手机号 *</label>
+                                <input type="tel" placeholder="用于联系你" className="input-field" defaultValue="138****8888" />
+                            </div>
+                            <div>
+                                <label className="text-sm text-white/60 mb-1 block">备注信息</label>
+                                <textarea placeholder="有什么想对发起人说的？" className="input-field resize-none" rows="3"></textarea>
+                            </div>
+                            <div>
+                                <label className="text-sm text-white/60 mb-1 block">参与人数</label>
+                                <div className="flex items-center gap-3">
+                                    <button className="btn-icon bg-white/8 w-10 h-10">-</button>
+                                    <span className="text-xl font-bold w-8 text-center">1</span>
+                                    <button className="btn-icon bg-white/8 w-10 h-10">+</button>
+                                    <span className="text-sm text-white/40 ml-2">剩余 3 个名额</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Agreement */}
+                        <label className="flex items-start gap-2 cursor-pointer">
+                            <input type="checkbox" defaultChecked className="mt-1 accent-purple-500" />
+                            <span className="text-xs text-white/40 leading-relaxed">
+                                我已阅读并同意《用户协议》和《隐私政策》，理解报名后需要按时参加活动
+                            </span>
+                        </label>
+                    </div>
+
+                    <div className="p-4 border-t border-white/5">
+                        <button 
+                            onClick={() => {
+                                alert('报名成功！');
+                                goBack();
+                            }}
+                            className="btn-primary w-full py-3.5"
+                        >
+                            确认报名
+                        </button>
+                    </div>
+                </div>
+            );
+        }
+
+        // Checkin Page
+        function CheckinPage({ navigate, goBack }) {
+            const [checkedIn, setCheckedIn] = useState(false);
+
+            return (
+                <div className="flex min-h-0 flex-1 flex-col items-center justify-center p-6">
+                    {!checkedIn ? (
+                        <div className="text-center">
+                            <div className="w-32 h-32 rounded-full bg-gradient-to-br from-orange-500/20 to-amber-500/20 mx-auto mb-6 flex items-center justify-center relative">
+                                <span className="text-6xl">📍</span>
+                                <div className="absolute inset-0 rounded-full border-2 border-dashed border-orange-500/30 animate-spin" style={{ animationDuration: '8s' }}></div>
+                            </div>
+                            <h1 className="text-2xl font-bold mb-2">位置打卡</h1>
+                            <p className="text-white/50 text-sm mb-2">当前定位</p>
+                            <p className="text-purple-400 font-medium mb-8">北京市朝阳区三里屯</p>
+
+                            <div className="glass-card p-4 text-left mb-6 w-full max-w-xs mx-auto">
+                                <div className="flex items-center gap-2 text-sm mb-2">
+                                    <span>📍</span>
+                                    <span className="text-white/60">详细地址</span>
+                                </div>
+                                <div className="text-sm mb-3">三里屯太古里南区 B1层</div>
+                                <div className="flex items-center gap-2 text-sm">
+                                    <span>🕐</span>
+                                    <span className="text-white/60">打卡时间</span>
+                                </div>
+                                <div className="text-sm">{new Date().toLocaleString('zh-CN')}</div>
+                            </div>
+
+                            <button 
+                                onClick={() => setCheckedIn(true)} 
+                                className="btn-primary w-full max-w-xs mx-auto py-3.5 text-base"
+                            >
+                                确认打卡
+                            </button>
+                            <button onClick={goBack} className="btn-secondary w-full max-w-xs mx-auto py-2.5 mt-2">
+                                取消
+                            </button>
+                        </div>
+                    ) : (
+                        <div className="checkin-success text-center">
+                            <div className="w-28 h-28 rounded-full bg-gradient-to-br from-green-500/20 to-emerald-500/20 mx-auto mb-6 flex items-center justify-center">
+                                <span className="text-5xl">✅</span>
+                            </div>
+                            <h1 className="text-2xl font-bold mb-2">打卡成功！</h1>
+                            <p className="text-white/50 text-sm mb-8">你已经成功在此位置留下足迹</p>
+                            
+                            <div className="grid grid-cols-3 gap-3 w-full max-w-xs mx-auto mb-8">
+                                <div className="glass-card p-3 text-center">
+                                    <div className="text-lg font-bold text-orange-400">12</div>
+                                    <div className="text-xs text-white/40">累计打卡</div>
+                                </div>
+                                <div className="glass-card p-3 text-center">
+                                    <div className="text-lg font-bold text-purple-400">3</div>
+                                    <div className="text-xs text-white/40">本周打卡</div>
+                                </div>
+                                <div className="glass-card p-3 text-center">
+                                    <div className="text-lg font-bold text-pink-400">5</div>
+                                    <div className="text-xs text-white/40">连续天数</div>
+                                </div>
+                            </div>
+
+                            <div className="w-full max-w-xs mx-auto space-y-2">
+                                <button onClick={() => navigate('social-space')} className="btn-primary w-full py-3">
+                                    查看周边
+                                </button>
+                                <button onClick={goBack} className="btn-secondary w-full py-2.5">
+                                    再打一次
+                                </button>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        // Search Results Page
+        function SearchPage({ navigate, goBack }) {
+            const results = [
+                { type: 'dada', icon: '🍽️', title: '周末一起吃火锅', loc: '三里屯', dist: '0.8km', people: '3/4人' },
+                { type: 'activity', icon: '🏃', title: '周末公园晨跑', loc: '曲江池遗址公园', dist: '1.2km', people: '8/20人' },
+                { type: 'dada', icon: '☕', title: '下午茶约起', loc: '国贸', dist: '2.1km', people: '2/3人' },
+                { type: 'encounter', icon: '💗', title: '书店偶遇', loc: '西单', dist: '3.5km', people: '' },
+                { type: 'activity', icon: '🎮', title: '桌游之夜', loc: '望京', dist: '4.0km', people: '6/10人' },
+                { type: 'dada', icon: '🍜', title: '深夜食堂', loc: '工体', dist: '1.5km', people: '1/6人' }
+            ];
+
+            return (
+                <div className="flex min-h-0 flex-1 flex-col">
+                    <div className="p-4 border-b border-white/5">
+                        <div className="flex items-center gap-3">
+                            <button onClick={goBack} className="btn-icon bg-white/5">←</button>
+                            <div className="flex-1 relative">
+                                <input 
+                                    type="text" 
+                                    placeholder="搜索搭搭、活动、迹遇..." 
+                                    className="input-field pl-10 pr-4"
+                                    defaultValue="附近"
+                                    autoFocus
+                                />
+                                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-white/30">🔍</span>
+                            </div>
+                        </div>
+
+                        {/* Filter chips */}
+                        <div className="flex gap-2 mt-3 overflow-x-auto pb-1">
+                            {['综合', '最近', '最热', '即将开始'].map(f => (
+                                <span key={f} className={`tab-item text-xs py-1 px-3 ${f === '综合' ? 'active' : ''}`}>
+                                    {f}
+                                </span>
+                            ))}
+                        </div>
+                    </div>
+
+                    <div className="flex-1 overflow-y-auto p-4">
+                        <div className="text-xs text-white/40 mb-3">找到 {results.length} 个结果</div>
+                        <div className="space-y-3">
+                            {results.map((r, i) => (
+                                <div 
+                                    key={i} 
+                                    className="glass-card p-3 flex items-center gap-3 cursor-pointer hover:bg-white/8 transition-all"
+                                    onClick={() => {
+                                        if (r.type === 'dada') navigate('dada-detail');
+                                        else if (r.type === 'activity') navigate('activity-detail');
+                                        else navigate('encounter-detail');
+                                    }}
+                                >
+                                    <div className={`w-12 h-12 rounded-xl flex items-center justify-center text-xl ${
+                                        r.type === 'dada' ? 'bg-yellow-500/15' :
+                                        r.type === 'activity' ? 'bg-emerald-500/15' :
+                                        'bg-pink-500/15'
+                                    }`}>
+                                        {r.icon}
+                                    </div>
+                                    <div className="flex-1 min-w-0">
+                                        <div className="font-medium text-sm truncate">{r.title}</div>
+                                        <div className="flex items-center gap-2 text-xs text-white/40 mt-0.5">
+                                            <span>{r.loc}</span>
+                                            <span>·</span>
+                                            <span>{r.dist}</span>
+                                            {r.people && <><span>·</span><span>{r.people}</span></>}
+                                        </div>
+                                    </div>
+                                    <span className="text-white/30">→</span>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // ============================================
+        // FLOATING NAVIGATION PANEL
+        // ============================================
+        function FloatingPanel({ currentPage, navigate, isOpen, setIsOpen, history, testedPaths }) {
+            const navButtons = [
+                { id: 'home', label: '首页', icon: '🏠' },
+                { id: 'social-space', label: '地图', icon: '🗺️' },
+                { id: 'dada-publish', label: '发搭搭', icon: '🍽️' },
+                { id: 'activity-publish', label: '发活动', icon: '🏃' },
+                { id: 'preview', label: '预览', icon: '👁️' },
+                { id: 'payment', label: '支付', icon: '💳' },
+                { id: 'recommend', label: '推荐', icon: '✨' },
+                { id: 'dada-detail', label: '搭搭详情', icon: '📋' },
+                { id: 'activity-detail', label: '活动详情', icon: '📋' },
+                { id: 'encounter-detail', label: '迹遇详情', icon: '💗' },
+                { id: 'manage', label: '管理', icon: '⚙️' },
+                { id: 'participants', label: '报名者', icon: '👥' },
+                { id: 'checkin', label: '打卡', icon: '📍' },
+                { id: 'search', label: '搜索', icon: '🔍' },
+                { id: 'signup', label: '报名', icon: '📝' },
+            ];
+
+            return (
+                <div className="floating-panel">
+                    <button 
+                        className="panel-toggle" 
+                        onClick={() => setIsOpen(!isOpen)}
+                        title="导航测试面板"
+                    >
+                        🧭
+                    </button>
+                    
+                    <div className={`panel-content ${isOpen ? '' : 'hidden'}`}>
+                        {/* Header */}
+                        <div className="flex items-center justify-between mb-4">
+                            <div className="flex items-center gap-2">
+                                <span className="text-lg">🧭</span>
+                                <span className="font-bold">导航测试面板</span>
+                            </div>
+                            <button 
+                                onClick={() => setIsOpen(false)} 
+                                className="text-white/40 hover:text-white text-lg w-7 h-7 flex items-center justify-center"
+                            >
+                                ✕
+                            </button>
+                        </div>
+
+                        {/* Current Page Indicator */}
+                        <div className="mb-4 p-3 rounded-xl bg-purple-500/10 border border-purple-500/20">
+                            <div className="text-xs text-white/40 mb-1">当前页面</div>
+                            <div className="font-semibold text-purple-300 flex items-center gap-2">
+                                <span>{PAGES[currentPage]?.icon || '📄'}</span>
+                                <span>{PAGES[currentPage]?.title || currentPage}</span>
+                            </div>
+                        </div>
+
+                        {/* Quick Navigation Grid */}
+                        <div className="mb-4">
+                            <div className="text-xs text-white/40 mb-2 font-medium">快速跳转</div>
+                            <div className="nav-btn-grid">
+                                {navButtons.map(btn => (
+                                    <div 
+                                        key={btn.id}
+                                        className={`nav-btn-mini ${currentPage === btn.id ? 'active' : ''}`}
+                                        onClick={() => navigate(btn.id)}
+                                        title={btn.label}
+                                    >
+                                        <div className="text-base">{btn.icon}</div>
+                                        <div className="mt-0.5 truncate">{btn.label}</div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* Navigation History */}
+                        <div className="mb-4">
+                            <div className="text-xs text-white/40 mb-2 font-medium flex items-center justify-between">
+                                <span>导航历史</span>
+                                <span className="text-purple-400">{history.length} 步</span>
+                            </div>
+                            <div className="max-h-32 overflow-y-auto space-y-0.5">
+                                {history.map((pageId, idx) => (
+                                    <div 
+                                        key={`${pageId}-${idx}`} 
+                                        className="history-item"
+                                        onClick={() => navigate(pageId)}
+                                    >
+                                        <span className="history-dot"></span>
+                                        <span className={idx === history.length - 1 ? 'text-purple-400 font-medium' : ''}>
+                                            {PAGES[pageId]?.icon || '📄'} {PAGES[pageId]?.title || pageId}
+                                        </span>
+                                        {idx === history.length - 1 && <span className="ml-auto text-xs text-purple-400">← 当前</span>}
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* Path Verification Status */}
+                        <div>
+                            <div className="text-xs text-white/40 mb-2 font-medium">路径验证状态</div>
+                            <div className="max-h-48 overflow-y-auto space-y-1">
+                                {NAV_PATHS.map((path, idx) => {
+                                    const isTested = testedPaths.has(`${path.from}->${path.to}`);
+                                    return (
+                                        <div key={idx} className="flex items-center justify-between py-1.5 px-2 rounded-lg hover:bg-white/3 text-xs">
+                                            <span className="text-white/70 truncate mr-2">{path.label}</span>
+                                            <span className={`status-badge ${isTested ? 'status-tested' : 'status-pending'}`}>
+                                                {isTested ? '✅ 已测试' : '○ 待测试'}
+                                            </span>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                            <div className="mt-2 pt-2 border-t border-white/5 flex items-center justify-between text-xs">
+                                <span className="text-white/40">
+                                    已测试: {testedPaths.size}/{NAV_PATHS.length}
+                                </span>
+                                <span className="text-purple-400 font-medium">
+                                    {Math.round(testedPaths.size / NAV_PATHS.length * 100)}%
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // ============================================
+        // MAIN APP COMPONENT
+        // ============================================
+        function App() {
+            const [currentPage, setCurrentPage] = useState('home');
+            const [history, setHistory] = useState(['home']);
+            const [transitionDirection, setTransitionDirection] = useState('forward');
+            const [pageKey, setPageKey] = useState(0);
+            const [panelOpen, setPanelOpen] = useState(false);
+            const [testedPaths, setTestedPaths] = useState(new Set());
+
+            // Record navigation path as tested
+            useEffect(() => {
+                if (history.length >= 2) {
+                    const fromPage = history[history.length - 2].toUpperCase().replace(/-/g, '_');
+                    const toPage = currentPage.toUpperCase().replace(/-/g, '_');
+                    
+                    // Try exact match first
+                    let pathKey = `${fromPage}->${toPage}`;
+                    // Also try wildcard match
+                    if (!NAV_PATHS.some(p => `${p.from}->${p.to}` === pathKey)) {
+                        pathKey = `any->${toPage}`;
+                    }
+                    
+                    setTestedPaths(prev => new Set([...prev, pathKey]));
+                }
+            }, [currentPage, history]);
+
+            const navigate = useCallback((targetPage) => {
+                if (targetPage === currentPage) return;
+                
+                setTransitionDirection('forward');
+                setPageKey(k => k + 1);
+                
+                setHistory(prev => [...prev, targetPage]);
+                setCurrentPage(targetPage);
+            }, [currentPage]);
+
+            const goBack = useCallback(() => {
+                if (history.length <= 1) return;
+                
+                setTransitionDirection('back');
+                setPageKey(k => k + 1);
+                
+                const newHistory = [...history];
+                newHistory.pop();
+                const prevPage = newHistory[newHistory.length - 1];
+                setHistory(newHistory);
+                setCurrentPage(prevPage);
+            }, [history]);
+
+            const renderPage = () => {
+                const animClass = transitionDirection === 'forward' ? 'page-enter' : 'page-enter-back';
+
+                switch (currentPage) {
+                    case 'home':
+                        return <HomePage key={`page-${pageKey}`} navigate={navigate} />;
+                    case 'social-space':
+                        return <SocialSpacePage key={`page-${pageKey}`} navigate={navigate} goBack={goBack} />;
+                    case 'dada-publish':
+                        return <DadaPublishPage key={`page-${pageKey}`} navigate={navigate} goBack={goBack} />;
+                    case 'activity-publish':
+                        return <ActivityPublishPage key={`page-${pageKey}`} navigate={navigate} goBack={goBack} />;
+                    case 'preview':
+                        return <PreviewPage key={`page-${pageKey}`} navigate={navigate} goBack={goBack} pageData={{}} />;
+                    case 'payment':
+                        return <PaymentPage key={`page-${pageKey}`} navigate={navigate} goBack={goBack} />;
+                    case 'recommend':
+                        return <RecommendPage key={`page-${pageKey}`} navigate={navigate} />;
+                    case 'dada-detail':
+                        return <DetailPage key={`page-${pageKey}`} navigate={navigate} goBack={goBack} type="dada" />;
+                    case 'activity-detail':
+                        return <DetailPage key={`page-${pageKey}`} navigate={navigate} goBack={goBack} type="activity" />;
+                    case 'encounter-detail':
+                        return <DetailPage key={`page-${pageKey}`} navigate={navigate} goBack={goBack} type="encounter" />;
+                    case 'manage':
+                        return <ManagePage key={`page-${pageKey}`} navigate={navigate} goBack={goBack} />;
+                    case 'participants':
+                        return <ParticipantsPage key={`page-${pageKey}`} navigate={navigate} goBack={goBack} />;
+                    case 'checkin':
+                        return <CheckinPage key={`page-${pageKey}`} navigate={navigate} goBack={goBack} />;
+                    case 'search':
+                        return <SearchPage key={`page-${pageKey}`} navigate={navigate} goBack={goBack} />;
+                    case 'signup':
+                        return <SignupPage key={`page-${pageKey}`} navigate={navigate} goBack={goBack} />;
+                    default:
+                        return (
+                            <div className="flex min-h-0 flex-1 items-center justify-center">
+                                <div className="text-center text-white/40">
+                                    <div className="text-4xl mb-2">📄</div>
+                                    <div>页面不存在: {currentPage}</div>
+                                </div>
+                            </div>
+                        );
+                }
+            };
+
+            const pageInfo = PAGES[currentPage] || { title: '未知页面', breadcrumb: [currentPage] };
+
+            return (
+                <div className="app-container">
+                    {/* Breadcrumb Bar (top) */}
+                    <div className="sticky top-0 z-50 shrink-0 bg-[#1E1B38]/95 backdrop-blur-md px-4 py-2 border-b border-white/5">
+                        <div className="breadcrumb">
+                            {pageInfo.breadcrumb.map((crumb, idx) => (
+                                <React.Fragment key={idx}>
+                                    {idx > 0 && <span className="text-white/20">›</span>}
+                                    <span className={idx === pageInfo.breadcrumb.length - 1 ? 'current' : ''}>{crumb}</span>
+                                </React.Fragment>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* Page Content with Animation：flex-1 + min-h-0 让详情页内部滚动区吃满剩余高度，底栏不被裁掉 */}
+                    <div className={`${animClass} flex min-h-0 flex-1 flex-col overflow-hidden`}>
+                        {renderPage()}
+                    </div>
+
+                    {/* Floating Navigation Panel */}
+                    <FloatingPanel 
+                        currentPage={currentPage}
+                        navigate={navigate}
+                        isOpen={panelOpen}
+                        setIsOpen={setPanelOpen}
+                        history={history}
+                        testedPaths={testedPaths}
+                    />
+
+                    {/* Page info overlay (debug) */}
+                    <div className="fixed top-2 left-2 z-50 hidden lg:block">
+                        <div className="glass-card px-3 py-1.5 text-xs text-white/40">
+                            <span className="text-purple-400">{pageInfo.title}</span> | 历史: {history.length}步 | 路径: {testedPaths.size}/{NAV_PATHS.length}
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // Mount the app
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>

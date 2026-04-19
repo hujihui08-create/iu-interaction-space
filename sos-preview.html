@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>SOS紧急求助 - SoulStar</title>
+<style>
+:root {
+  --purple: #B39EEB; --pink: #F1A7C5;
+  --gradient: linear-gradient(135deg, var(--purple), var(--pink));
+  --bg: #0f0e17; --card-bg: rgba(255, 255, 255, 0.08); --card-border: rgba(255, 255, 255, 0.12);
+  --text-primary: #ffffff; --text-secondary: rgba(255, 255, 255, 0.7); --text-hint: rgba(255, 255, 255, 0.5);
+  --radius: 16px; --radius-sm: 10px;
+  --safe-bottom: env(safe-area-inset-bottom, 20px);
+  --danger: #EF4444;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: var(--bg); color: var(--text-primary);
+  min-height: 100vh; padding-bottom: var(--safe-bottom);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.header {
+  display: flex; align-items: center;
+  padding: 12px 16px; padding-top: calc(12px + env(safe-area-inset-top, 20px));
+  background: rgba(15, 14, 23, 0.95); position: sticky; top: 0; z-index: 100;
+}
+.header-back {
+  width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;
+  color: var(--text-primary); font-size: 20px; border: none; background: transparent;
+  border-radius: 50%; cursor: pointer; transition: transform 0.2s;
+}
+.header-back:active { transform: scale(0.9); }
+.header-title {
+  flex: 1; text-align: center; font-size: 17px; font-weight: 600;
+  background: var(--gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+}
+.header-mode {
+  font-size: 12px; padding: 4px 10px; border-radius: 12px;
+  background: rgba(34, 197, 94, 0.2); color: #22C55E;
+  cursor: pointer; transition: all 0.2s;
+}
+.header-mode.danger-mode {
+  background: rgba(239, 68, 68, 0.2); color: var(--danger);
+}
+
+.content {
+  display: flex; flex-direction: column; align-items: center;
+  padding: 40px 16px; padding-bottom: calc(80px + var(--safe-bottom));
+}
+
+/* SOS按钮 */
+.sos-container {
+  position: relative; width: 220px; height: 220px;
+  margin-bottom: 40px;
+}
+
+.sos-ring {
+  position: absolute; inset: 0;
+}
+
+.sos-ring svg {
+  width: 100%; height: 100%;
+  transform: rotate(-90deg);
+}
+
+.sos-ring-bg {
+  fill: none; stroke: rgba(255,255,255,0.1); stroke-width: 6;
+}
+
+.sos-ring-progress {
+  fill: none; stroke: var(--gradient); stroke-width: 6;
+  stroke-linecap: round;
+  stroke-dasharray: 628;
+  stroke-dashoffset: 628;
+  transition: stroke-dashoffset 0.1s linear, stroke 0.3s;
+}
+
+.sos-ring-progress.counting {
+  stroke: var(--danger);
+}
+
+.sos-btn {
+  position: absolute; inset: 20px;
+  border-radius: 50%;
+  background: var(--gradient);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  cursor: pointer; user-select: none;
+  transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  border: none; color: #fff;
+}
+
+.sos-btn:active { transform: scale(0.95); }
+
+.sos-btn.counting {
+  background: var(--danger);
+  animation: sosPulse 1s ease-in-out infinite;
+}
+
+@keyframes sosPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+  50% { box-shadow: 0 0 0 20px rgba(239, 68, 68, 0); }
+}
+
+.sos-icon { font-size: 40px; margin-bottom: 4px; }
+.sos-text { font-size: 14px; font-weight: 600; }
+.sos-timer {
+  font-size: 36px; font-weight: 700; margin-top: 4px;
+  display: none;
+}
+.sos-timer.visible { display: block; }
+
+.sos-hint {
+  font-size: 13px; color: var(--text-hint); text-align: center; margin-top: 8px;
+}
+
+/* 发送成功提示 */
+.success-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.8);
+  display: none; align-items: center; justify-content: center; z-index: 1000;
+}
+.success-overlay.active { display: flex; }
+
+.success-content {
+  text-align: center; animation: successIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+@keyframes successIn {
+  from { opacity: 0; transform: scale(0.5); }
+  to { opacity: 1; transform: scale(1); }
+}
+.success-icon { font-size: 64px; margin-bottom: 16px; }
+.success-title {
+  font-size: 24px; font-weight: 700; margin-bottom: 12px;
+  background: var(--gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.success-detail { font-size: 14px; color: var(--text-secondary); line-height: 1.8; }
+.success-close {
+  margin-top: 30px; padding: 12px 40px; border-radius: 24px;
+  border: none; background: var(--gradient); color: #fff; font-size: 16px;
+  cursor: pointer; transition: transform 0.2s;
+}
+.success-close:active { transform: scale(0.95); }
+
+/* 信息卡片 */
+.info-cards { width: 100%; max-width: 340px; }
+.info-card {
+  display: flex; align-items: center; padding: 14px 16px;
+  background: var(--card-bg); border-radius: var(--radius);
+  border: 1px solid var(--card-border); margin-bottom: 12px;
+  cursor: pointer; transition: transform 0.2s;
+}
+.info-card:active { transform: scale(0.98); }
+.info-icon {
+  width: 40px; height: 40px; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; margin-right: 12px; flex-shrink: 0;
+}
+.info-icon.location { background: rgba(59, 130, 246, 0.15); }
+.info-icon.contact { background: rgba(34, 197, 94, 0.15); }
+.info-icon.test { background: rgba(245, 158, 11, 0.15); }
+.info-label { flex: 1; }
+.info-label-title { font-size: 15px; }
+.info-label-desc { font-size: 12px; color: var(--text-hint); margin-top: 4px; }
+.info-arrow { font-size: 16px; color: var(--text-hint); }
+
+/* 位置提示 */
+.location-hint {
+  display: flex; align-items: center; gap: 8px; padding: 10px 16px;
+  background: rgba(59, 130, 246, 0.1); border-radius: var(--radius-sm);
+  margin-bottom: 24px; width: 100%; max-width: 340px;
+  font-size: 13px; color: rgba(59, 130, 246, 0.9);
+}
+
+::-webkit-scrollbar { display: none; }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <button class="header-back" onclick="goBack()">&#x276E;</button>
+  <div class="header-title">紧急求助</div>
+  <button class="header-mode" id="testModeBtn" onclick="toggleTestMode()">测试模式</button>
+</header>
+
+<div class="content">
+
+  <!-- 位置提示 -->
+  <div class="location-hint">
+    📍 求助时将自动发送您的位置信息
+  </div>
+
+  <!-- SOS按钮 -->
+  <div class="sos-container">
+    <div class="sos-ring">
+      <svg viewBox="0 0 220 220">
+        <circle class="sos-ring-bg" cx="110" cy="110" r="100"></circle>
+        <circle class="sos-ring-progress" id="progressRing" cx="110" cy="110" r="100"></circle>
+      </svg>
+    </div>
+    <button class="sos-btn" id="sosBtn"
+      ontouchstart="startCountdown(event)" ontouchend="cancelCountdown()" ontouchcancel="cancelCountdown()"
+      onmousedown="startCountdown(event)" onmouseup="cancelCountdown()" onmouseleave="cancelCountdown()">
+      <div class="sos-icon" id="sosIcon">🆘</div>
+      <div class="sos-text" id="sosText">长按3秒求助</div>
+      <div class="sos-timer" id="sosTimer">3</div>
+    </button>
+  </div>
+
+  <div class="sos-hint" id="sosHint">长按中央按钮3秒发送紧急求助信息</div>
+
+  <!-- 功能入口 -->
+  <div class="info-cards">
+    <div class="info-card" onclick="window.location.href='emergency-contact-preview.html'">
+      <div class="info-icon contact">👥</div>
+      <div class="info-label">
+        <div class="info-label-title">紧急联系人</div>
+        <div class="info-label-desc">已设置 2/3 位联系人</div>
+      </div>
+      <div class="info-arrow">&#x276F;</div>
+    </div>
+    <div class="info-card" onclick="triggerTest()">
+      <div class="info-icon test">🧪</div>
+      <div class="info-label">
+        <div class="info-label-title">测试功能</div>
+        <div class="info-label-desc">模拟发送求助信息</div>
+      </div>
+      <div class="info-arrow">&#x276F;</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- 发送成功 -->
+<div class="success-overlay" id="successOverlay">
+  <div class="success-content">
+    <div class="success-icon">✅</div>
+    <div class="success-title">求助信息已发送</div>
+    <div class="success-detail">
+      已向以下联系人发送您的位置：<br>
+      👤 张三 (父亲)<br>
+      👤 李四 (朋友)<br><br>
+      📍 位置信息已附在消息中<br>
+      📞 正在保持位置更新...
+    </div>
+    <button class="success-close" onclick="closeSuccess()">我知道了</button>
+  </div>
+</div>
+
+<script>
+let countdownTimer = null;
+let countdownValue = 3;
+let isCounting = false;
+
+const CIRCUMFERENCE = 2 * Math.PI * 100; // ~628
+
+function startCountdown(e) {
+  e.preventDefault();
+  if (isCounting) return;
+  isCounting = true;
+  countdownValue = 3;
+
+  const btn = document.getElementById('sosBtn');
+  const timer = document.getElementById('sosTimer');
+  const text = document.getElementById('sosText');
+  const icon = document.getElementById('sosIcon');
+  const ring = document.getElementById('progressRing');
+  const hint = document.getElementById('sosHint');
+
+  btn.classList.add('counting');
+  timer.classList.add('visible');
+  text.style.display = 'none';
+  icon.style.display = 'none';
+  timer.textContent = '3';
+  ring.classList.add('counting');
+  hint.textContent = '松开取消...';
+
+  let elapsed = 0;
+  const totalTime = 3000;
+  const interval = 50;
+
+  countdownTimer = setInterval(() => {
+    elapsed += interval;
+    const progress = elapsed / totalTime;
+
+    // 更新进度环
+    ring.style.strokeDashoffset = CIRCUMFERENCE * (1 - progress);
+
+    // 更新倒计时数字
+    const remaining = Math.ceil((totalTime - elapsed) / 1000);
+    timer.textContent = remaining > 0 ? remaining : 0;
+
+    if (elapsed >= totalTime) {
+      clearInterval(countdownTimer);
+      triggerSOS();
+    }
+  }, interval);
+}
+
+function cancelCountdown() {
+  if (!isCounting) return;
+  isCounting = false;
+  clearInterval(countdownTimer);
+  resetSOS();
+}
+
+function resetSOS() {
+  const btn = document.getElementById('sosBtn');
+  const timer = document.getElementById('sosTimer');
+  const text = document.getElementById('sosText');
+  const icon = document.getElementById('sosIcon');
+  const ring = document.getElementById('progressRing');
+  const hint = document.getElementById('sosHint');
+
+  btn.classList.remove('counting');
+  timer.classList.remove('visible');
+  timer.textContent = '3';
+  text.style.display = '';
+  icon.style.display = '';
+  ring.classList.remove('counting');
+  ring.style.strokeDashoffset = CIRCUMFERENCE;
+  hint.textContent = '长按中央按钮3秒发送紧急求助信息';
+}
+
+function triggerSOS() {
+  isCounting = false;
+  resetSOS();
+  document.getElementById('successOverlay').classList.add('active');
+}
+
+function closeSuccess() {
+  document.getElementById('successOverlay').classList.remove('active');
+}
+
+function toggleTestMode() {
+  const btn = document.getElementById('testModeBtn');
+  btn.classList.toggle('danger-mode');
+  if (btn.classList.contains('danger-mode')) {
+    btn.textContent = '测试中';
+    btn.style.background = 'rgba(239, 68, 68, 0.2)';
+    btn.style.color = '#EF4444';
+  } else {
+    btn.textContent = '测试模式';
+    btn.style.background = '';
+    btn.style.color = '';
+  }
+}
+
+function triggerTest() {
+  alert('测试模式：将模拟发送求助信息，不会真正发送给联系人。');
+}
+
+function goBack() {
+  if (window.history.length > 1) window.history.back();
+  else window.location.href = 'index.html';
+}
+</script>
+</body>
+</html>

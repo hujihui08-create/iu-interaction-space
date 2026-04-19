@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>礼物记录 - SoulStar</title>
+<style>
+:root {
+  --purple: #B39EEB; --pink: #F1A7C5; --gradient: linear-gradient(135deg, var(--purple), var(--pink));
+  --bg: #1E1B38; --card-bg: rgba(255,255,255,0.05); --border: rgba(255,255,255,0.1);
+  --text: #fff; --text-secondary: rgba(255,255,255,0.6); --text-hint: rgba(255,255,255,0.4);
+  --green: #22D59C; --orange: #FF9500; --radius: 16px;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+.header { display: flex; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 100; background: rgba(30,27,56,0.95); backdrop-filter: blur(20px); }
+.header-back { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; color: var(--text); font-size: 20px; border: none; background: none; cursor: pointer; }
+.header-title { flex: 1; text-align: center; font-size: 17px; font-weight: 700; }
+
+.tabs { display: flex; border-bottom: 1px solid var(--border); position: relative; }
+.tab { flex: 1; padding: 14px; text-align: center; font-size: 14px; font-weight: 600; border: none; cursor: pointer; background: transparent; color: var(--text-hint); transition: all 0.2s; }
+.tab.active { color: var(--text); }
+.tab-line { position: absolute; bottom: 0; height: 2px; background: var(--purple); transition: all 0.3s; }
+
+.nav-links { padding: 12px 16px; display: flex; gap: 8px; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
+.nav-link { padding: 6px 12px; border-radius: 12px; background: rgba(255,255,255,0.05); border: 1px solid var(--border); font-size: 12px; color: var(--text-hint); text-decoration: none; }
+.nav-link:hover { background: rgba(255,255,255,0.1); }
+
+.list { padding: 12px 16px; }
+.gift-card { display: flex; align-items: center; gap: 12px; padding: 14px; margin-bottom: 10px; border-radius: var(--radius); background: var(--card-bg); border: 1px solid var(--border); opacity: 0; transform: translateY(20px); }
+.gift-card.visible { opacity: 1; transform: translateY(0); }
+.gift-icon { font-size: 32px; }
+.gift-info { flex: 1; }
+.gift-name { font-size: 14px; font-weight: 600; }
+.gift-from { font-size: 12px; color: var(--text-hint); margin-top: 2px; }
+.gift-time { font-size: 11px; color: var(--text-hint); }
+.gift-status { padding: 3px 10px; border-radius: 12px; font-size: 11px; font-weight: 600; }
+.gift-status.pending { background: rgba(255,149,0,0.15); color: var(--orange); }
+.gift-status.transit { background: rgba(179,158,235,0.15); color: var(--purple); }
+.gift-status.done { background: rgba(34,213,156,0.15); color: var(--green); }
+
+.gift-btn { padding: 6px 12px; border-radius: 12px; border: none; font-size: 12px; font-weight: 600; cursor: pointer; margin-top: 8px; }
+.gift-btn.logistics { background: rgba(179,158,235,0.15); color: var(--purple); }
+.gift-btn.qr { background: rgba(34,213,156,0.15); color: var(--green); }
+
+.empty { display: none; flex-direction: column; align-items: center; padding: 80px 20px; text-align: center; }
+.empty.active { display: flex; }
+.empty-icon { font-size: 56px; margin-bottom: 12px; }
+.empty-text { font-size: 14px; color: var(--text-hint); }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <button class="header-back" onclick="goBack()">&#x276E;</button>
+  <div class="header-title">礼物记录</div>
+</header>
+
+<div class="tabs" id="tabBar">
+  <button class="tab active" onclick="switchTab(this, 'received')">收到的礼物</button>
+  <button class="tab" onclick="switchTab(this, 'sent')">送出的礼物</button>
+  <button class="tab" onclick="switchTab(this, 'pending')">待领取(2)</button>
+</div>
+
+<div class="nav-links">
+  <a href="virtual-gift-panel.html" class="nav-link">🎀 虚拟礼物</a>
+  <a href="real-gift-list.html" class="nav-link">🛍️ 现实礼物</a>
+  <a href="real-gift-detail.html" class="nav-link">📦 商品详情</a>
+  <a href="order-confirm.html" class="nav-link">📝 订单确认</a>
+  <a href="qr-code.html" class="nav-link">📱 核销码</a>
+  <a href="gift-record.html" class="nav-link">📋 礼物记录</a>
+  <a href="merchant-register.html" class="nav-link">📝 商家入驻</a>
+  <a href="merchant-audit.html" class="nav-link">⏳ 审核状态</a>
+  <a href="merchant-backend.html" class="nav-link">🖥️ 商家后台</a>
+</div>
+
+<div class="list" id="list"></div>
+<div class="empty" id="empty"><div class="empty-icon">🎁</div><div class="empty-text">暂无记录</div></div>
+
+<script>
+const data = {
+  received: [
+    { icon: '🌹', name: '玫瑰花', from: '来自 小明', points: 10, time: '今天 15:30', status: 'done', statusText: '已接收' },
+    { icon: '🎂', name: '蛋糕', from: '来自 小红', points: 20, time: '昨天 10:00', status: 'done', statusText: '已接收' },
+    { icon: '🧸', name: '玩具熊', from: '来自 阿杰', points: 30, time: '3天前', status: 'done', statusText: '已接收' },
+  ],
+  sent: [
+    { icon: '💎', name: '钻石', from: '发送给 小美', points: 50, time: '今天 12:00', status: 'done', statusText: '已送达' },
+    { icon: '🏎️', name: '跑车', from: '发送给 小李', points: 100, time: '昨天 18:30', status: 'done', statusText: '已送达' },
+  ],
+  pending: [
+    { icon: '🌹', name: '红玫瑰花束', from: '发送给 小明', points: 99, status: 'transit', statusText: '运输中', action: 'logistics', actionText: '查看物流' },
+    { icon: '🍫', name: '精品巧克力', from: '发送给 小红', points: 68, status: 'pending', statusText: '待核销', action: 'qr', actionText: '查看二维码' },
+  ],
+};
+
+let currentTab = 'received';
+
+function switchTab(el, tab) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  currentTab = tab;
+  renderList();
+}
+
+function renderList() {
+  const list = document.getElementById('list');
+  const items = data[currentTab];
+  if (!items || items.length === 0) {
+    document.getElementById('empty').classList.add('active');
+    list.style.display = 'none';
+    return;
+  }
+  document.getElementById('empty').classList.remove('active');
+  list.style.display = 'block';
+  list.innerHTML = items.map((item, i) => `
+    <div class="gift-card" style="transition-delay:${i*0.08}s">
+      <div class="gift-icon">${item.icon}</div>
+      <div class="gift-info">
+        <div class="gift-name">${item.name}</div>
+        <div class="gift-from">${item.from}</div>
+        <div class="gift-time">${item.time}</div>
+        <div class="gift-status ${item.status}">${item.statusText}</div>
+        ${item.action ? `<button class="gift-btn ${item.action}" onclick="goToAction('${item.action}')">${item.actionText}</button>` : ''}
+      </div>
+    </div>
+  `).join('');
+  requestAnimationFrame(() => document.querySelectorAll('.gift-card').forEach(c => c.classList.add('visible')));
+}
+
+function goToAction(type) {
+  if (type === 'logistics') alert('物流信息开发中...');
+  if (type === 'qr') window.location.href = 'qr-code.html';
+}
+
+function goBack() {
+  if (window.history.length > 1) window.history.back();
+  else window.location.href = 'index.html';
+}
+
+renderList();
+</script>
+</body>
+</html>

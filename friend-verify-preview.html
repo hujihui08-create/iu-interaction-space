@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>好友验证 - M09 Preview</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  background: #1E1B38;
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+}
+.app-container {
+  width: 100%;
+  width: 100%;
+  min-height: 100vh;
+  background: #1E1B38;
+  position: relative;
+  overflow: hidden;
+}
+
+/* ========== Navigation Bar (简化) ========== */
+.nav-bar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: #1E1B38;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.nav-back-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255,255,255,0.25);
+  color: #fff;
+  font-size: 18px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 200ms;
+  flex-shrink: 0;
+}
+.nav-back-btn:hover { background: rgba(255,255,255,0.35); }
+.nav-back-btn:active { transform: scale(0.92); }
+.nav-title {
+  flex: 1;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 600;
+  color: #fff;
+  letter-spacing: 0.5px;
+}
+.nav-placeholder { width: 36px; }
+
+/* ========== Tab Bar ========== */
+.tab-bar {
+  background: transparent;
+  padding: 4px 16px;
+  position: relative;
+  z-index: 90;
+}
+.tab-bar-inner {
+  display: flex;
+  position: relative;
+  border-radius: 12px;
+  background: rgba(255,255,255,0.06);
+  padding: 3px;
+}
+.tab-item {
+  flex: 1;
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: rgba(255,255,255,0.5);
+  cursor: pointer;
+  text-align: center;
+  border-radius: 8px;
+  position: relative;
+  white-space: nowrap;
+  transition: all 200ms ease-in-out;
+  user-select: none;
+  z-index: 2;
+}
+.tab-item.active { color: #fff; }
+.tab-item .tab-count {
+  font-size: 11px;
+  opacity: 0.7;
+  margin-left: 2px;
+}
+.tab-indicator {
+  position: absolute;
+  top: 3px;
+  height: calc(100% - 6px);
+  background: linear-gradient(135deg, #B39EEB 0%, #F1A7C5 100%);
+  border-radius: 8px;
+  transition: left 200ms ease-in-out, width 200ms ease-in-out;
+  z-index: 1;
+  box-shadow: 0 2px 8px rgba(179,158,235,0.3);
+}
+
+/* ========== Pull to Refresh ========== */
+.pull-refresh-area {
+  position: relative;
+  overflow-y: auto;
+  height: calc(100vh - 112px);
+  -webkit-overflow-scrolling: touch;
+}
+.pull-indicator {
+  text-align: center;
+  padding: 20px 0 10px;
+  color: rgba(255,255,255,0.35);
+  font-size: 12px;
+  height: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: transform 200ms;
+}
+.pull-icon {
+  font-size: 14px;
+  transition: transform 300ms;
+}
+.pull-indicator.pulling .pull-icon { transform: rotate(180deg); }
+
+/* ========== Verify Request Card (简化) ========== */
+.verify-list { padding: 12px 16px; position: relative; z-index: 10; }
+.verify-card {
+  background: rgba(255,255,255,0.05);
+  border-radius: 14px;
+  padding: 16px 18px;
+  margin-bottom: 12px;
+  position: relative;
+  overflow: hidden;
+  touch-action: pan-y;
+  transition: transform 200ms ease-out, background 200ms;
+}
+.verify-card:active { transform: scale(0.98); }
+.verify-card.swiped { transform: translateX(-80px); }
+.verify-card-inner {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+}
+.verify-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 2px solid rgba(179,158,235,0.3);
+}
+.verify-avatar-placeholder {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  border: 2px solid rgba(179,158,235,0.3);
+}
+.verify-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.verify-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.verify-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: #fff;
+}
+.verify-time {
+  font-size: 11px;
+  color: rgba(255,255,255,0.35);
+  margin-left: auto;
+}
+.verify-msg {
+  font-size: 13px;
+  color: rgba(255,255,255,0.55);
+  line-height: 1.4;
+  font-style: italic;
+}
+.verify-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+  justify-content: flex-end;
+}
+.btn-accept, .btn-reject {
+  padding: 7px 18px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  transition: all 200ms ease-out;
+  user-select: none;
+}
+.btn-accept {
+  background: rgba(52,199,89,0.15);
+  color: #34C759;
+  border: 1px solid rgba(52,199,89,0.3);
+}
+.btn-accept:hover { background: rgba(52,199,89,0.25); }
+.btn-accept:active { transform: scale(0.95); }
+.btn-accept.accepted {
+  background: #34C759;
+  color: #fff;
+  pointer-events: none;
+}
+.btn-reject {
+  background: rgba(142,142,147,0.15);
+  color: #8E8E93;
+  border: 1px solid rgba(142,142,147,0.3);
+}
+.btn-reject:hover { background: rgba(142,142,147,0.25); }
+.btn-reject:active { transform: scale(0.95); }
+.btn-reject.rejected {
+  background: #8E8E93;
+  color: #fff;
+  pointer-events: none;
+}
+
+/* Status tag for sent requests */
+.status-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  margin-top: 8px;
+  justify-content: flex-end;
+}
+.status-pending {
+  background: rgba(255,149,0,0.12);
+  color: #FF9500;
+  border: 1px solid rgba(255,149,0,0.25);
+}
+.status-accepted {
+  background: rgba(52,199,89,0.12);
+  color: #34C759;
+  border: 1px solid rgba(52,199,89,0.25);
+}
+.status-rejected {
+  background: rgba(142,142,147,0.12);
+  color: #8E8E93;
+  border: 1px solid rgba(142,142,147,0.25);
+}
+
+/* Swipe delete button */
+.swipe-delete-btn {
+  position: absolute;
+  right: -80px;
+  top: 0;
+  bottom: 0;
+  width: 80px;
+  background: #FF3B30;
+  color: #fff;
+  border: none;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 200ms;
+}
+.swipe-delete-btn:hover { background: #E53329; }
+
+/* ========== Empty State ========== */
+.empty-state {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 24px;
+  text-align: center;
+}
+.empty-state.visible { display: flex; }
+.empty-icon { font-size: 56px; margin-bottom: 16px; opacity: 0.5; }
+.empty-text { font-size: 15px; color: rgba(255,255,255,0.45); line-height: 1.6; }
+
+/* ========== Confirm Modal ========== */
+.modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.55);
+  z-index: 999;
+  align-items: center;
+  justify-content: center;
+  animation: fadeIn 200ms ease-out;
+}
+.modal-overlay.visible { display: flex; }
+.modal-overlay.fade-out { animation: fadeOut 200ms ease-out forwards; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fadeOut { from { opacity: 1; } to { opacity: 0; } }
+.modal-dialog {
+  background: #2D2A4A;
+  border-radius: 16px;
+  padding: 28px 24px 22px;
+  width: 290px;
+  text-align: center;
+  animation: modalIn 220ms ease-out;
+  border: 1px solid rgba(255,255,255,0.08);
+}
+@keyframes modalIn { from { transform: scale(0.92) translateY(10px); opacity: 0; } to { transform: scale(1) translateY(0); opacity: 1; } }
+.modal-title { font-size: 16px; font-weight: 600; color: #fff; margin-bottom: 8px; }
+.modal-desc { font-size: 13px; color: rgba(255,255,255,0.5); margin-bottom: 24px; line-height: 1.5; }
+.modal-buttons { display: flex; gap: 12px; justify-content: center; }
+.modal-btn {
+  padding: 9px 26px;
+  border-radius: 22px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  transition: all 200ms;
+}
+.modal-btn-cancel { background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.7); }
+.modal-btn-cancel:hover { background: rgba(255,255,255,0.12); }
+.modal-btn-confirm { background: #FF3B30; color: #fff; }
+.modal-btn-confirm:hover { background: #E53329; }
+.modal-btn:active { transform: scale(0.95); }
+
+/* ========== Toast ========== */
+.toast {
+  position: fixed;
+  top: 80px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-20px);
+  background: rgba(0,0,0,0.78);
+  color: #fff;
+  padding: 10px 22px;
+  border-radius: 10px;
+  font-size: 13px;
+  z-index: 1100;
+  opacity: 0;
+  transition: all 300ms ease;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ========== Refresh Animation ========== */
+@keyframes spin { to { transform: rotate(360deg); } }
+.refreshing .pull-icon { animation: spin 1s linear infinite; }
+
+/* ========== Bottom Navigation Bar ========== */
+.bottom-nav{position:fixed;bottom:0;left:0;right:0;z-index:1000;background:#1E1B38;border-top:1px solid rgba(255,255,255,0.08);padding:12px 16px 24px;border-radius:16px 16px 0 0}
+.nav-items{display:flex;align-items:center;justify-content:space-around}
+.nav-item{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 16px;background:none;border:none;cursor:pointer;transition:all 200ms ease}
+.nav-item:active{transform:scale(0.9)}
+.nav-icon-wrapper{position:relative}
+.nav-icon{width:24px;height:24px;color:rgba(255,255,255,0.5);transition:color 200ms ease}
+.nav-item.active .nav-icon{color:#B39EEB}
+.nav-badge{position:absolute;top:-4px;right:-4px;width:16px;height:16px;background:#F1A7C5;border-radius:50%;font-size:10px;font-weight:700;color:#fff;display:flex;align-items:center;justify-content:center;line-height:1}
+.nav-label{font-size:10px;font-weight:500;color:rgba(255,255,255,0.5);transition:color 200ms ease}
+.nav-item.active .nav-label{color:#fff}
+.nav-indicator{position:absolute;bottom:-4px;left:50%;transform:translateX(-50%);width:4px;height:4px;border-radius:50%;background:#B39EEB}
+.app-container{padding-bottom:80px!important}
+</style>
+</head>
+<body>
+<div class="app-container">
+
+  <!-- Navigation Bar -->
+  <div class="nav-bar">
+    <button class="nav-back-btn" onclick="window.location.href='message-center-preview.html'">←</button>
+    <div class="nav-title">好友验证</div>
+    <div class="nav-placeholder"></div>
+  </div>
+
+  <!-- Tab Bar -->
+  <div class="tab-bar">
+    <div class="tab-bar-inner" id="tabBarInner">
+      <div class="tab-item active" data-tab="received">收到的请求<span class="tab-count">(3)</span></div>
+      <div class="tab-item" data-tab="sent">已发送的请求</div>
+      <div class="tab-indicator" id="tabIndicator"></div>
+    </div>
+  </div>
+
+  <!-- Pull to Refresh + List -->
+  <div class="pull-refresh-area" id="listArea">
+    <div class="pull-indicator" id="pullIndicator">
+      <span class="pull-icon">↓</span>
+      <span id="pullText">下拉刷新</span>
+    </div>
+    <div class="verify-list" id="verifyList"></div>
+    <div class="empty-state" id="emptyState">
+      <div class="empty-icon" id="emptyIcon">📭</div>
+      <div class="empty-text" id="emptyText">暂无验证请求</div>
+    </div>
+  </div>
+
+  <!-- Reject Confirm Modal -->
+  <div class="modal-overlay" id="rejectModal">
+    <div class="modal-dialog">
+      <div class="modal-title">确定拒绝该好友请求？</div>
+      <div class="modal-desc">拒绝后对方将收到"好友验证失败：对方已拒绝"的通知</div>
+      <div class="modal-buttons">
+        <button class="modal-btn modal-btn-cancel" id="modalCancel">取消</button>
+        <button class="modal-btn modal-btn-confirm" id="modalConfirm">拒绝</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <!-- ========== Bottom Navigation Bar ========== -->
+  <nav class="bottom-nav" id="bottomNav">
+    <div class="nav-items">
+      <button class="nav-item" data-nav="home" onclick="handleBottomNav('home')">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        <span class="nav-label">首页</span>
+      </button>
+      <button class="nav-item" data-nav="community" onclick="handleBottomNav('community')">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg>
+        <span class="nav-label">社友圈</span>
+      </button>
+      <button class="nav-item active" data-nav="message" onclick="handleBottomNav('message')">
+        <div class="nav-icon-wrapper">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span class="nav-badge">2</span>
+        </div>
+        <span class="nav-label">消息</span>
+        <div class="nav-indicator"></div>
+      </button>
+      <button class="nav-item" data-nav="profile" onclick="handleBottomNav('profile')">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        <span class="nav-label">我的</span>
+      </button>
+    </div>
+  </nav>
+</div>
+
+<script>
+// ==================== Data ====================
+const receivedRequests = [
+  { id: 'req-001', name: '小明', avatarColor: '#B39EEB', message: '你好，想加个好友~', time: '10分钟前', status: 'pending' },
+  { id: 'req-002', name: '阿杰', avatarColor: '#F1A7C5', message: '很高兴认识你', time: '1小时前', status: 'pending' },
+  { id: 'req-003', name: '小红', avatarColor: '#6EC6FF', message: '交个朋友吧！', time: '3小时前', status: 'pending' },
+];
+
+const sentRequests = [
+  { id: 'sent-001', name: '小李', avatarColor: '#81D4FA', message: '看到你的搭搭了，加个好友~', time: '昨天 15:20', status: 'pending' },
+  { id: 'sent-002', name: '小王', avatarColor: '#A5D6A7', message: '你好呀', time: '前天 10:00', status: 'accepted' },
+  { id: 'sent-003', name: '小张', avatarColor: '#FFCC80', message: '可以认识一下吗？', time: '3天前', status: 'rejected' },
+];
+
+let currentTab = 'received';
+let rejectTargetId = null;
+let swipeState = {};
+let isRefreshing = false;
+
+// ==================== Render ====================
+function renderList() {
+  const listEl = document.getElementById('verifyList');
+  const emptyEl = document.getElementById('emptyState');
+  const data = currentTab === 'received' ? receivedRequests : sentRequests;
+
+  if (data.length === 0) {
+    listEl.innerHTML = '';
+    emptyEl.classList.add('visible');
+    return;
+  }
+
+  emptyEl.classList.remove('visible');
+
+  let html = '';
+  data.forEach(item => {
+    if (currentTab === 'received') {
+      html += renderReceivedCard(item);
+    } else {
+      html += renderSentCard(item);
+    }
+  });
+  listEl.innerHTML = html;
+  bindSwipeEvents();
+}
+
+function renderReceivedCard(item) {
+  const acceptedClass = item.status === 'accepted' ? 'accepted' : '';
+  const rejectedClass = item.status === 'rejected' ? 'rejected' : '';
+  const acceptBtn = item.status === 'pending'
+    ? `<button class="btn-accept ${acceptedClass}" onclick="handleAccept('${item.id}')">同意</button>`
+    : item.status === 'accepted'
+      ? `<button class="btn-accept ${acceptedClass}">✓ 已同意</button>`
+      : '';
+  const rejectBtn = item.status === 'pending'
+    ? `<button class="btn-reject ${rejectedClass}" onclick="showRejectModal('${item.id}')">拒绝</button>`
+    : item.status === 'rejected'
+      ? `<button class="btn-reject ${rejectedClass}">已拒绝</button>`
+      : '';
+
+  return `
+    <div class="verify-card ${item.status !== 'pending' ? '' : ''}" data-id="${item.id}">
+      <button class="swipe-delete-btn" onclick="handleDeleteRequest('${item.id}')">删除</button>
+      <div class="verify-card-inner">
+        <div class="verify-avatar-placeholder" style="background:${item.avatarColor}">${item.name[0]}</div>
+        <div class="verify-info">
+          <div class="verify-header">
+            <span class="verify-name">${item.name}</span>
+            <span class="verify-time">${item.time}</span>
+          </div>
+          <div class="verify-msg">"${item.message}"</div>
+          <div class="verify-actions">
+            ${acceptBtn}${rejectBtn}
+          </div>
+        </div>
+      </div>
+    </div>`;
+}
+
+function renderSentCard(item) {
+  let statusHtml = '';
+  let statusClass = '';
+
+  switch (item.status) {
+    case 'pending':
+      statusClass = 'status-pending';
+      statusHtml = '<span class="status-tag ' + statusClass + '">待验证</span>';
+      break;
+    case 'accepted':
+      statusClass = 'status-accepted';
+      statusHtml = '<span class="status-tag ' + statusClass + '">✓ 已同意</span>';
+      break;
+    case 'rejected':
+      statusClass = 'status-rejected';
+      statusHtml = '<span class="status-tag ' + statusClass + '">已拒绝</span>';
+      break;
+  }
+
+  return `
+    <div class="verify-card" data-id="${item.id}">
+      <button class="swipe-delete-btn" onclick="handleDeleteRequest('${item.id}')">删除</button>
+      <div class="verify-card-inner">
+        <div class="verify-avatar-placeholder" style="background:${item.avatarColor}">${item.name[0]}</div>
+        <div class="verify-info">
+          <div class="verify-header">
+            <span class="verify-name">${item.name}</span>
+            <span class="verify-time">${item.time}</span>
+          </div>
+          <div class="verify-msg">"${item.message}"</div>
+          ${statusHtml}
+        </div>
+      </div>
+    </div>`;
+}
+
+// ==================== Tab Indicator ====================
+function updateTabIndicator() {
+  const activeTab = document.querySelector('.tab-item.active');
+  const indicator = document.getElementById('tabIndicator');
+  if (activeTab && indicator) {
+    indicator.style.left = activeTab.offsetLeft + 'px';
+    indicator.style.width = activeTab.offsetWidth + 'px';
+  }
+}
+
+// ==================== Actions ====================
+function handleAccept(id) {
+  const item = receivedRequests.find(r => r.id === id);
+  if (item && item.status === 'pending') {
+    item.status = 'accepted';
+    showToast('已同意好友请求');
+    updateTabCount();
+    renderList();
+  }
+}
+
+function showRejectModal(id) {
+  rejectTargetId = id;
+  document.getElementById('rejectModal').classList.add('visible');
+  document.getElementById('rejectModal').classList.remove('fade-out');
+}
+
+function confirmReject() {
+  if (rejectTargetId) {
+    const item = receivedRequests.find(r => r.id === rejectTargetId);
+    if (item) {
+      item.status = 'rejected';
+      showToast('已拒绝该请求');
+      updateTabCount();
+      renderList();
+    }
+  }
+  closeModal();
+}
+
+function closeModal() {
+  const modal = document.getElementById('rejectModal');
+  modal.classList.add('fade-out');
+  setTimeout(() => {
+    modal.classList.remove('visible', 'fade-out');
+    rejectTargetId = null;
+  }, 200);
+}
+
+function handleDeleteRequest(id) {
+  const data = currentTab === 'received' ? receivedRequests : sentRequests;
+  const idx = data.findIndex(r => r.id === id);
+  if (idx !== -1) {
+    data.splice(idx, 1);
+    updateTabCount();
+    showToast('已删除');
+    renderList();
+    closeAllSwipes();
+  }
+}
+
+function updateTabCount() {
+  const pendingCount = receivedRequests.filter(r => r.status === 'pending').length;
+  const countEl = document.querySelector('.tab-item[data-tab="received"] .tab-count');
+  if (countEl) {
+    countEl.textContent = pendingCount > 0 ? `(${pendingCount})` : '';
+  }
+}
+
+// ==================== Toast ====================
+function showToast(msg) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.classList.add('show');
+  clearTimeout(toast._timer);
+  toast._timer = setTimeout(() => toast.classList.remove('show'), 1800);
+}
+
+// ==================== Left Swipe ====================
+function bindSwipeEvents() {
+  const cards = document.querySelectorAll('.verify-card[data-id]');
+  cards.forEach(card => {
+    card.addEventListener('touchstart', handleTouchStart, { passive: true });
+    card.addEventListener('touchmove', handleTouchMove, { passive: false });
+    card.addEventListener('touchend', handleTouchEnd, { passive: true });
+    card.addEventListener('mousedown', handleMouseDown);
+  });
+}
+
+function getTouchX(e) { return e.touches ? e.touches[0].clientX : e.clientX; }
+
+function handleTouchStart(e) {
+  const card = e.currentTarget;
+  const id = card.dataset.id;
+  swipeState[id] = { startX: getTouchX(e), currentX: getTouchX(e), swiping: false };
+  closeOtherSwipes(id);
+}
+function handleTouchMove(e) {
+  const card = e.currentTarget;
+  const id = card.dataset.id;
+  const state = swipeState[id];
+  if (!state) return;
+  state.currentX = getTouchX(e);
+  const diff = state.startX - state.currentX;
+  if (diff > 10) { state.swiping = true; e.preventDefault(); }
+  if (state.swiping && diff >= 0) {
+    const tx = Math.min(diff, 80);
+    card.style.transform = `translateX(${-tx}px)`;
+    card.style.transition = 'none';
+  } else if (state.swiping) {
+    card.style.transform = 'translateX(0)';
+  }
+}
+function handleTouchEnd(e) {
+  const card = e.currentTarget;
+  const id = card.dataset.id;
+  const state = swipeState[id];
+  if (!state) return;
+  const diff = state.startX - state.currentX;
+  card.style.transition = 'transform 200ms ease-out';
+  if (diff > 40) {
+    card.classList.add('swiped');
+    card.style.transform = 'translateX(-80px)';
+  } else {
+    card.classList.remove('swiped');
+    card.style.transform = 'translateX(0)';
+  }
+  delete swipeState[id];
+}
+
+function handleMouseDown(e) {
+  const card = e.currentTarget;
+  const id = card.dataset.id;
+  closeOtherSwipes(id);
+  const startX = e.clientX;
+  function onMouseMove(ev) {
+    const diff = startX - ev.clientX;
+    if (diff > 0) {
+      const tx = Math.min(diff, 80);
+      card.style.transform = `translateX(${-tx}px)`;
+      card.style.transition = 'none';
+    }
+  }
+  function onMouseUp(ev) {
+    const diff = startX - ev.clientX;
+    card.style.transition = 'transform 200ms ease-out';
+    if (diff > 40) {
+      card.classList.add('swiped');
+      card.style.transform = 'translateX(-80px)';
+    } else {
+      card.classList.remove('swiped');
+      card.style.transform = 'translateX(0)';
+    }
+    document.removeEventListener('mousemove', onMouseMove);
+    document.removeEventListener('mouseup', onMouseUp);
+  }
+  document.addEventListener('mousemove', onMouseMove);
+  document.addEventListener('mouseup', onMouseUp);
+}
+
+function closeOtherSwipes(exceptId) {
+  document.querySelectorAll('.verify-card.swiped').forEach(el => {
+    if (el.dataset.id !== exceptId) {
+      el.classList.remove('swiped');
+      el.style.transform = 'translateX(0)';
+    }
+  });
+}
+function closeAllSwipes() {
+  document.querySelectorAll('.verify-card.swiped').forEach(el => {
+    el.classList.remove('swiped');
+    el.style.transform = 'translateX(0)';
+  });
+}
+
+// ==================== Pull to Refresh ====================
+const listArea = document.getElementById('listArea');
+const pullIndicator = document.getElementById('pullIndicator');
+const pullIcon = pullIndicator.querySelector('.pull-icon');
+const pullText = document.getElementById('pullText');
+let startY = 0;
+let pulling = false;
+
+listArea.addEventListener('touchstart', e => {
+  if (listArea.scrollTop <= 0) {
+    startY = e.touches[0].clientY;
+    pulling = true;
+  }
+}, { passive: true });
+
+listArea.addEventListener('touchmove', e => {
+  if (!pulling || listArea.scrollTop > 0) return;
+  const diff = e.touches[0].clientY - startY;
+  if (diff > 0) {
+    const offset = Math.min(diff * 0.5, 60);
+    pullIndicator.style.transform = `translateY(${offset - 50}px)`;
+    if (diff > 60) {
+      pullIndicator.classList.add('pulling');
+      pullText.textContent = '松开刷新';
+    } else {
+      pullIndicator.classList.remove('pulling');
+      pullText.textContent = '下拉刷新';
+    }
+  }
+}, { passive: true });
+
+listArea.addEventListener('touchend', () => {
+  if (!pulling) return;
+  pulling = false;
+  pullIndicator.style.transform = 'translateY(-50px)';
+  if (pullIndicator.classList.contains('pulling')) {
+    pullIndicator.classList.remove('pulling');
+    doRefresh();
+  }
+  pullText.textContent = '下拉刷新';
+});
+
+function doRefresh() {
+  if (isRefreshing) return;
+  isRefreshing = true;
+  pullIndicator.classList.add('refreshing');
+  pullText.textContent = '正在刷新...';
+
+  setTimeout(() => {
+    isRefreshing = false;
+    pullIndicator.classList.remove('refreshing');
+    pullText.textContent = '下拉刷新';
+    showToast('刷新成功');
+  }, 1200);
+}
+
+// ==================== Event Bindings ====================
+document.querySelectorAll('.tab-item').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab-item').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    currentTab = tab.dataset.tab;
+    updateTabIndicator();
+    closeAllSwipes();
+    renderList();
+  });
+});
+
+document.getElementById('modalCancel').addEventListener('click', closeModal);
+document.getElementById('modalConfirm').addEventListener('click', confirmReject);
+document.getElementById('rejectModal').addEventListener('click', e => {
+  if (e.target === e.currentTarget) closeModal();
+});
+
+document.getElementById('listArea').addEventListener('click', e => {
+  if (!e.target.closest('.verify-card') && !e.target.closest('.swipe-delete-btn')) {
+    closeAllSwipes();
+  }
+});
+
+// ==================== Init ====================
+window.addEventListener('load', () => {
+  updateTabIndicator();
+  renderList();
+  setTimeout(updateTabIndicator, 100);
+});
+window.addEventListener('resize', updateTabIndicator);
+
+// ==================== Bottom Navigation ====================
+function handleBottomNav(navId) {
+  const routeMap = { 'home': 'home-preview.html', 'community': 'community-preview.html', 'message': 'message-center-preview.html', 'profile': 'encounter-user-profile-preview.html' };
+  document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
+  const activeItem = document.querySelector(`.nav-item[data-nav="${navId}"]`);
+  if (activeItem) activeItem.classList.add('active');
+  const targetRoute = routeMap[navId];
+  if (targetRoute && navId !== 'message') window.location.href = targetRoute;
+}
+</script>
+</body>
+</html>

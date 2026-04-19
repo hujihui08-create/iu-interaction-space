@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>访客记录 - SoulStar</title>
+<style>
+:root {
+  --purple: #B39EEB; --pink: #F1A7C5;
+  --gradient: linear-gradient(135deg, var(--purple), var(--pink));
+  --bg: #0f0e17; --card-bg: rgba(255, 255, 255, 0.08); --card-border: rgba(255, 255, 255, 0.12);
+  --text-primary: #ffffff; --text-secondary: rgba(255, 255, 255, 0.7); --text-hint: rgba(255, 255, 255, 0.5);
+  --radius: 16px; --radius-sm: 10px;
+  --safe-bottom: env(safe-area-inset-bottom, 20px);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: var(--bg); color: var(--text-primary);
+  min-height: 100vh; padding-bottom: var(--safe-bottom);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.header {
+  display: flex; align-items: center;
+  padding: 12px 16px; padding-top: calc(12px + env(safe-area-inset-top, 20px));
+  background: rgba(15, 14, 23, 0.95); position: sticky; top: 0; z-index: 100;
+}
+.header-back {
+  width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;
+  color: var(--text-primary); font-size: 20px; border: none; background: transparent;
+  border-radius: 50%; cursor: pointer; transition: transform 0.2s;
+}
+.header-back:active { transform: scale(0.9); }
+.header-title {
+  flex: 1; text-align: center; font-size: 17px; font-weight: 600;
+  background: var(--gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+}
+
+/* 工具栏 */
+.toolbar {
+  display: flex; justify-content: flex-end; gap: 12px; padding: 8px 16px;
+  align-items: center;
+}
+.toolbar-item {
+  display: flex; align-items: center; gap: 6px; padding: 6px 12px;
+  border-radius: 16px; background: var(--card-bg); border: 1px solid var(--card-border);
+  font-size: 12px; color: var(--text-secondary); cursor: pointer; transition: all 0.2s;
+}
+.toolbar-item:active { transform: scale(0.95); }
+
+/* 开关 */
+.toggle-switch {
+  width: 32px; height: 18px; background: rgba(255,255,255,0.15);
+  border-radius: 9px; position: relative; transition: background 0.3s;
+}
+.toggle-switch.on { background: var(--purple); }
+.toggle-switch::after {
+  content: ''; position: absolute; width: 14px; height: 14px;
+  background: #fff; border-radius: 50%; top: 2px; left: 2px;
+  transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+.toggle-switch.on::after { transform: translateX(14px); }
+
+/* Tabs */
+.tabs {
+  display: flex; padding: 8px 16px 12px; gap: 8px;
+}
+.tab {
+  flex: 1; padding: 8px; text-align: center; font-size: 13px; color: var(--text-secondary);
+  border-radius: 20px; border: 1px solid var(--card-border); background: transparent;
+  cursor: pointer; transition: all 0.2s;
+}
+.tab.active { background: var(--gradient); color: #fff; border-color: transparent; }
+.tab:active { transform: scale(0.95); }
+
+/* 访客卡片 */
+.list-container { padding: 0 16px 80px; }
+.visitor-card {
+  display: flex; align-items: center; padding: 12px;
+  background: var(--card-bg); border-radius: var(--radius); margin-bottom: 10px;
+  border: 1px solid var(--card-border); transition: transform 0.2s;
+  opacity: 0; transform: translateY(20px);
+}
+.visitor-card.visible { opacity: 1; transform: translateY(0); }
+
+.visitor-avatar {
+  width: 46px; height: 46px; border-radius: 50%; background: var(--gradient);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px; margin-right: 12px; flex-shrink: 0; cursor: pointer;
+  transition: transform 0.3s;
+}
+.visitor-avatar:active { transform: scale(0.9); }
+
+.visitor-info { flex: 1; min-width: 0; }
+.visitor-name { font-size: 15px; color: var(--text-primary); }
+.visitor-time { font-size: 12px; color: var(--text-hint); margin-top: 4px; }
+
+.visit-btn {
+  padding: 6px 14px; border-radius: 16px; border: none;
+  background: var(--gradient); color: #fff; font-size: 12px;
+  cursor: pointer; transition: all 0.3s; flex-shrink: 0;
+}
+.visit-btn:active { transform: scale(0.95); }
+.visit-btn.pulse {
+  animation: visitPulse 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+@keyframes visitPulse {
+  0% { transform: scale(1); }
+  30% { transform: scale(1.3); }
+  60% { transform: scale(0.9); }
+  100% { transform: scale(1); }
+}
+
+/* 清空提示 */
+.toast {
+  position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%) translateY(20px);
+  background: var(--gradient); color: #fff; padding: 10px 24px; border-radius: 24px;
+  font-size: 14px; opacity: 0; pointer-events: none; transition: all 0.3s; z-index: 999;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+::-webkit-scrollbar { display: none; }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <button class="header-back" onclick="goBack()">&#x276E;</button>
+  <div class="header-title">访客记录</div>
+  <div style="width:36px"></div>
+</header>
+
+<!-- 工具栏 -->
+<div class="toolbar">
+  <div class="toolbar-item" onclick="this.querySelector('.toggle-switch').classList.toggle('on')">
+    <span>隐身访问</span>
+    <div class="toggle-switch"></div>
+  </div>
+  <div class="toolbar-item" onclick="clearRecords()">
+    <span>清空记录</span>
+  </div>
+</div>
+
+<div class="tabs">
+  <button class="tab active" onclick="switchTab(this, 'viewed')">谁看过我 (56)</button>
+  <button class="tab" onclick="switchTab(this, 'viewedBy')">我看过谁 (42)</button>
+  <button class="tab" onclick="switchTab(this, 'liked')">谁赞了我 (8)</button>
+</div>
+
+<div class="list-container" id="visitorList"></div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+var ASSET_BUST = '20260419b';
+
+/** 与资料页一致：本地 4 张备用图 + v= 防缓存 */
+function pickAvatarFallbackByKey(key) {
+  var s = String(key == null ? '' : key);
+  var h = 0;
+  for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  var n = (h % 4) + 1;
+  var rel = './assets/local-images/avatar-fallback-' + n + '.png?v=' + ASSET_BUST;
+  try {
+    return new URL(rel, document.baseURI || window.location.href).href;
+  } catch (e) {
+    return rel;
+  }
+}
+
+function getAvatarUrl(name, index) {
+  return pickAvatarFallbackByKey(String(name) + '_' + String(index));
+}
+
+const visitors = {
+  viewed: [
+    { name: 'StarWalker', avatar: getAvatarUrl('StarWalker', 1), time: '刚刚' },
+    { name: 'MoonLight', avatar: getAvatarUrl('MoonLight', 2), time: '5分钟前' },
+    { name: 'Sunny_Day', avatar: getAvatarUrl('Sunny_Day', 3), time: '30分钟前' },
+    { name: 'Cloudy', avatar: getAvatarUrl('Cloudy', 4), time: '1小时前' },
+    { name: 'RainDrops', avatar: getAvatarUrl('RainDrops', 5), time: '2小时前' },
+    { name: 'SnowFlake', avatar: getAvatarUrl('SnowFlake', 6), time: '今天 10:30' },
+    { name: 'WindSong', avatar: getAvatarUrl('WindSong', 7), time: '今天 09:15' },
+    { name: 'FireFly', avatar: getAvatarUrl('FireFly', 8), time: '昨天 22:08' },
+    { name: 'Dreamer', avatar: getAvatarUrl('Dreamer', 9), time: '昨天 18:45' },
+    { name: 'Nova_Bright', avatar: getAvatarUrl('Nova_Bright', 10), time: '昨天 15:20' },
+  ],
+  viewedBy: [
+    { name: 'Explorer_X', avatar: getAvatarUrl('Explorer_X', 11), time: '刚刚' },
+    { name: 'NightOwl', avatar: getAvatarUrl('NightOwl', 12), time: '15分钟前' },
+    { name: 'MusicFan', avatar: getAvatarUrl('MusicFan', 13), time: '1小时前' },
+    { name: 'PhotoG', avatar: getAvatarUrl('PhotoG', 14), time: '今天 11:00' },
+    { name: 'HappyCat', avatar: getAvatarUrl('HappyCat', 15), time: '昨天 20:30' },
+    { name: 'BookWorm', avatar: getAvatarUrl('BookWorm', 16), time: '昨天 16:00' },
+  ],
+  liked: [
+    { name: 'StarWalker', avatar: getAvatarUrl('StarWalker', 17), time: '刚刚 赞了你的动态' },
+    { name: 'FireFly', avatar: getAvatarUrl('FireFly', 18), time: '2小时前 赞了你的照片' },
+    { name: 'Dreamer', avatar: getAvatarUrl('Dreamer', 19), time: '昨天 赞了你的分享' },
+  ]
+};
+
+function renderList(type) {
+  const list = document.getElementById('visitorList');
+  const data = visitors[type] || [];
+
+  if (data.length === 0) {
+    list.innerHTML = '<div style="text-align:center;padding:80px 20px;"><div style="font-size:48px;">👻</div><div style="font-size:14px;color:var(--text-hint);margin-top:16px;">暂无访客记录</div></div>';
+    return;
+  }
+
+  list.innerHTML = data.map((v, i) => `
+    <div class="visitor-card" style="transition-delay: ${i * 0.06}s">
+      <div class="visitor-avatar" onclick="openProfile('${v.name}')">
+        <img src="${v.avatar}" alt="${String(v.name).replace(/"/g, '&quot;')}" data-ak="${String(v.name + '_' + type + '_' + i).replace(/"/g, '&quot;')}" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;" onerror="this.onerror=null;this.src=pickAvatarFallbackByKey(this.getAttribute('data-ak')||this.alt)" />
+      </div>
+      <div class="visitor-info">
+        <div class="visitor-name">${v.name}</div>
+        <div class="visitor-time">${v.time}</div>
+      </div>
+      <button class="visit-btn" onclick="backVisit(this, '${v.name}')">回访</button>
+    </div>
+  `).join('');
+
+  requestAnimationFrame(() => {
+    document.querySelectorAll('.visitor-card').forEach((card, i) => {
+      setTimeout(() => card.classList.add('visible'), i * 60);
+    });
+  });
+}
+
+function switchTab(el, type) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  renderList(type);
+}
+
+function backVisit(btn, name) {
+  btn.classList.remove('pulse');
+  void btn.offsetWidth;
+  btn.classList.add('pulse');
+  showToast('已回访 ' + name);
+  setTimeout(() => openProfile(name), 800);
+}
+
+function openProfile(name) {
+  window.location.href = 'other-user-profile-preview.html?userId=' + encodeURIComponent(name);
+}
+
+function clearRecords() {
+  if (confirm('确定要清空访客记录吗？')) {
+    showToast('记录已清空');
+  }
+}
+
+function showToast(msg) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 2000);
+}
+
+function goBack() {
+  if (window.history.length > 1) window.history.back();
+  else window.location.href = 'index.html';
+}
+
+renderList('viewed');
+</script>
+</body>
+</html>

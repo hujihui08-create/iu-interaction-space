@@ -1,0 +1,1179 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>发布动态 - 社友圈 Preview</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'deep-bg': '#1E1B38',
+            'panel-bg': '#2A2545',
+            'accent-start': '#B39EEB',
+            'accent-end': '#F1A7C5',
+            'highlight-blue': '#8BB5FF',
+            'danger-red': '#FF3B30',
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- React 18 CDN -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <!-- Framer Motion CDN -->
+  <script src="https://unpkg.com/framer-motion@11/dist/framer-motion.js"></script>
+
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+
+    .animate-shake { animation: shake 0.35s ease-in-out; }
+
+    textarea::-webkit-scrollbar { display: none; }
+    textarea { scrollbar-width: none; -ms-overflow-style: none; }
+
+    /* 自定义滚动条 */
+    .custom-scroll::-webkit-scrollbar { width: 3px; }
+    .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 3px; }
+
+    .safe-bottom { padding-bottom: env(safe-area-inset-bottom, 0px); }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback, useMemo } = React;
+const { motion, AnimatePresence } = window.Motion;
+
+// ================================================================
+// 常量 & 模拟数据
+// ================================================================
+
+function hashCode(str) {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    const char = str.charCodeAt(i);
+    hash = ((hash << 5) - hash) + char;
+    hash |= 0;
+  }
+  return Math.abs(hash);
+}
+
+const MAX_CONTENT_LENGTH = 500;
+const MAX_IMAGES = 9;
+const DRAFT_KEY = 'social_circle_draft';
+const LONG_PRESS_DURATION = 500;
+
+const MOCK_TOPICS = [
+  { id: 'topic-001', name: '音乐推荐', description: '分享你喜欢的音乐，发现更多好听的歌曲', postCount: 1286 },
+  { id: 'topic-002', name: '周末出游', description: '记录你的周末出行计划与精彩瞬间', postCount: 2156 },
+  { id: 'topic-003', name: '美食分享', description: '吃货的天堂，分享你的美食发现与烹饪心得', postCount: 3421 },
+  { id: 'topic-004', name: '生活小妙招', description: '实用生活技巧，让每一天更美好', postCount: 987 },
+  { id: 'topic-005', name: '摄影日记', description: '用镜头记录生活中的每一个美好瞬间', postCount: 1756 },
+  { id: 'topic-006', name: '运动打卡', description: '记录每一次挥洒汗水的时刻，互相鼓励一起进步', postCount: 2567 },
+  { id: 'topic-007', name: '读书笔记', description: '分享阅读心得，交流思想碰撞', postCount: 1432 },
+  { id: 'topic-008', name: '宠物日常', description: '晒出你家主子的可爱瞬间，萌宠爱好者聚集地', postCount: 4521 },
+];
+
+const MOCK_USERS = [
+  { id: 'user-001', name: '林小鹿', avatar: `./assets/local-images/pravatar-${hashCode('user-001') % 70 + 1}.jpg`, tags: ['音乐','摄影'] },
+  { id: 'user-002', name: '陈思远', avatar: `./assets/local-images/pravatar-${hashCode('user-002') % 70 + 1}.jpg`, tags: ['运动','跑步'] },
+  { id: 'user-003', name: '苏晴', avatar: `./assets/local-images/pravatar-${hashCode('user-003') % 70 + 1}.jpg`, tags: ['美食','旅行'] },
+  { id: 'user-004', name: '周子墨', avatar: `./assets/local-images/pravatar-${hashCode('user-004') % 70 + 1}.jpg`, tags: ['编程','游戏'] },
+  { id: 'user-005', name: '许安然', avatar: `./assets/local-images/pravatar-${hashCode('user-005') % 70 + 1}.jpg`, tags: ['绘画','咖啡'] },
+  { id: 'user-006', name: '顾北辰', avatar: `./assets/local-images/pravatar-${hashCode('user-006') % 70 + 1}.jpg`, tags: ['健身','篮球'] },
+  { id: 'user-007', name: '夏浅浅', avatar: `./assets/local-images/pravatar-${hashCode('user-007') % 70 + 1}.jpg`, tags: ['烘焙','手工'] },
+  { id: 'user-008', name: '江一帆', avatar: `./assets/local-images/pravatar-${hashCode('user-008') % 70 + 1}.jpg`, tags: ['猫咪','宠物'] },
+  { id: 'user-009', name: '唐糖', avatar: `./assets/local-images/pravatar-${hashCode('user-009') % 70 + 1}.jpg`, tags: ['旅行','摄影'] },
+  { id: 'user-010', name: '柳依依', avatar: `./assets/local-images/pravatar-${hashCode('user-010') % 70 + 1}.jpg`, tags: ['美食探店','生活'] },
+  { id: 'user-011', name: '宋雨桐', avatar: `./assets/local-images/pravatar-${hashCode('user-011') % 70 + 1}.jpg`, tags: ['穿搭','美妆'] },
+  { id: 'user-012', name: '韩宇轩', avatar: `./assets/local-images/pravatar-${hashCode('user-012') % 70 + 1}.jpg`, tags: ['音乐','吉他'] },
+];
+
+const VISIBILITY_OPTIONS = [
+  { value: 'public', label: '公开', desc: '所有人可见' },
+  { value: 'friends', label: '好友可见', desc: '仅好友可见' },
+  { value: 'private', label: '仅自己可见', desc: '只有自己能看到' },
+];
+
+const VISIBILITY_LABELS = { public: '公开', friends: '好友', private: '私密' };
+
+// ================================================================
+// SVG 图标组件
+// ================================================================
+
+const Icons = {
+  Close: () => (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+    </svg>
+  ),
+  Camera: () => (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>
+    </svg>
+  ),
+  Image: () => (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/>
+    </svg>
+  ),
+  Location: () => (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
+    </svg>
+  ),
+  Hashtag: () => (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/>
+      <line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/>
+    </svg>
+  ),
+  EyePublic: () => (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/>
+      <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+    </svg>
+  ),
+  EyeFriends: () => (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
+      <path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+    </svg>
+  ),
+  EyePrivate: () => (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+    </svg>
+  ),
+  Check: () => (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B39EEB" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="20 6 9 17 4 12"/>
+    </svg>
+  ),
+  DeleteSmall: () => (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+    </svg>
+  ),
+  InfoCircle: () => (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+    </svg>
+  ),
+  Spinner: () => (
+    <svg className="animate-spin" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/>
+      <line x1="4.93" y1="4.93" x2="7.76" y2="7.76"/><line x1="16.24" y1="16.24" x2="19.07" y2="19.07"/>
+      <line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/>
+      <line x1="4.93" y1="19.07" x2="7.76" y2="16.24"/><line x1="16.24" y1="7.76" x2="19.07" y2="4.93"/>
+    </svg>
+  ),
+  SuccessCheck: () => (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="20 6 9 17 4 12"/>
+    </svg>
+  ),
+};
+
+// ================================================================
+// 草稿管理 Hook
+// ================================================================
+
+function useDraft() {
+  const loadDraft = useCallback(() => {
+    try {
+      const raw = localStorage.getItem(DRAFT_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch(e) {}
+    return null;
+  }, []);
+
+  const saveDraft = useCallback((state) => {
+    try {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(state));
+    } catch(e) {}
+  }, []);
+
+  const removeDraft = useCallback(() => {
+    try { localStorage.removeItem(DRAFT_KEY); } catch(e) {}
+  }, []);
+
+  return { loadDraft, saveDraft, removeDraft };
+}
+
+// ================================================================
+// 发布选项面板组件 (Feature 1)
+// ================================================================
+
+function OptionsPanel({ isOpen, onClose, onSelect }) {
+  return (
+    <AnimatePresence>
+      {isOpen && (
+        <>
+          {/* 遮罩层 */}
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 z-[100] bg-black/40"
+            onClick={onClose}
+          />
+          {/* 底部面板 */}
+          <motion.div
+            initial={{ y: '100%', opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: '100%', opacity: 0 }}
+            transition={{ duration: 0.35, ease: [0.25, 0.46, 0.45, 0.94] }}
+            className="fixed bottom-0 left-0 right-0 z-[101] rounded-t-2xl bg-panel-bg p-6 max-w-lg mx-auto safe-bottom"
+          >
+            <div className="w-10 h-1 bg-white/20 rounded-full mx-auto mb-6" />
+            <h3 className="text-white text-lg font-semibold mb-4">选择发布方式</h3>
+            <div className="space-y-3">
+              {/* 拍照 */}
+              <motion.button
+                whileTap={{ scale: 0.98 }}
+                onClick={() => { onSelect('camera'); onClose(); }}
+                className="w-full flex items-center gap-4 p-4 rounded-xl bg-deep-bg/60 hover:bg-deep-bg/80 transition-colors"
+              >
+                <span className="text-2xl">&#x1F4F7;</span>
+                <span className="flex-1 text-left text-white/90 font-medium">拍照</span>
+                <Icons.Camera />
+                <span className="text-white/40"><Icons.Camera /></span>
+              </motion.button>
+              {/* 从相册选择 */}
+              <motion.button
+                whileTap={{ scale: 0.98 }}
+                onClick={() => { onSelect('album'); onClose(); }}
+                className="w-full flex items-center gap-4 p-4 rounded-xl bg-deep-bg/60 hover:bg-deep-bg/80 transition-colors"
+              >
+                <span className="text-2xl">&#x1F5BC;&#xFE0F;</span>
+                <span className="flex-1 text-left text-white/90 font-medium">从相册选择</span>
+                <span className="text-white/40"><Icons.Image /></span>
+              </motion.button>
+              {/* 纯文字 */}
+              <motion.button
+                whileTap={{ scale: 0.98 }}
+                onClick={() => { onSelect('text'); onClose(); }}
+                className="w-full flex items-center gap-4 p-4 rounded-xl bg-deep-bg/60 hover:bg-deep-bg/80 transition-colors"
+              >
+                <span className="text-2xl">&#270D;&#xFE0F;</span>
+                <span className="flex-1 text-left text-white/90 font-medium">纯文字</span>
+                <span className="text-white/40">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/>
+                  </svg>
+                </span>
+              </motion.button>
+            </div>
+            <motion.button
+              whileTap={{ scale: 0.98 }}
+              onClick={onClose}
+              className="w-full mt-4 py-3 rounded-xl bg-white/5 text-white/60 font-medium hover:bg-white/10 transition-colors"
+            >
+              取消
+            </motion.button>
+          </motion.div>
+        </>
+      )}
+    </AnimatePresence>
+  );
+}
+
+// ================================================================
+// 可见范围选择面板 (Feature 6)
+// ================================================================
+
+function VisibilityPanel({ isOpen, onClose, currentValue, onSelect }) {
+  return (
+    <AnimatePresence>
+      {isOpen && (
+        <>
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 z-[100] bg-black/40"
+            onClick={onClose}
+          />
+          <motion.div
+            initial={{ y: '100%', opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: '100%', opacity: 0 }}
+            transition={{ duration: 0.35, ease: [0.25, 0.46, 0.45, 0.94] }}
+            className="fixed bottom-0 left-0 right-0 z-[101] rounded-t-2xl bg-panel-bg p-6 max-w-lg mx-auto pb-8"
+          >
+            <div className="w-10 h-1 bg-white/20 rounded-full mx-auto mb-5" />
+            <h3 className="text-white text-lg font-semibold mb-3">设置可见范围</h3>
+            <div className="space-y-1">
+              {VISIBILITY_OPTIONS.map(opt => {
+                const isSelected = currentValue === opt.value;
+                let IconComponent;
+                if (opt.value === 'public') IconComponent = Icons.EyePublic;
+                else if (opt.value === 'friends') IconComponent = Icons.EyeFriends;
+                else IconComponent = Icons.EyePrivate;
+
+                return (
+                  <motion.button
+                    key={opt.value}
+                    whileTap={{ scale: 0.98 }}
+                    onClick={() => { onSelect(opt.value); onClose(); }}
+                    className={`w-full flex items-center gap-4 px-4 py-3.5 rounded-xl transition-colors ${
+                      isSelected ? 'bg-accent-start/15 border border-accent-start/30' : 'hover:bg-white/5'
+                    }`}
+                  >
+                    <span className={isSelected ? 'text-accent-start' : 'text-white/50'}>
+                      <IconComponent />
+                    </span>
+                    <div className="flex-1 text-left">
+                      <p className={`font-medium ${isSelected ? 'text-white' : 'text-white/80'}`}>{opt.label}</p>
+                      <p className="text-xs text-white/40 mt-0.5">{opt.desc}</p>
+                    </div>
+                    {isSelected && <Icons.Check />}
+                  </motion.button>
+                );
+              })}
+            </div>
+          </motion.div>
+        </>
+      )}
+    </AnimatePresence>
+  );
+}
+
+// ================================================================
+// 图片全屏预览组件 (Feature 3)
+// ================================================================
+
+function ImagePreviewModal({ images, currentIndex, onClose }) {
+  const [idx, setIdx] = useState(currentIndex);
+
+  useEffect(() => {
+    setIdx(currentIndex);
+  }, [currentIndex]);
+
+  const goPrev = () => setIdx(i => i > 0 ? i - 1 : images.length - 1);
+  const goNext = () => setIdx(i => i < images.length - 1 ? i + 1 : 0);
+
+  return (
+    <AnimatePresence>
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.25 }}
+        className="fixed inset-0 z-[200] bg-black/95 flex items-center justify-center"
+        onClick={onClose}
+      >
+        {/* 关闭按钮 */}
+        <button
+          onClick={onClose}
+          className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/10 flex items-center justify-center hover:bg-white/20 transition-colors z-10"
+        >
+          <Icons.Close />
+        </button>
+
+        {/* 图片 */}
+        <motion.img
+          key={idx}
+          initial={{ scale: 0.9, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          exit={{ scale: 0.9, opacity: 0 }}
+          src={images[idx]}
+          alt={`预览图 ${idx + 1}`}
+          className="max-w-[90vw] max-h-[85vh] object-contain rounded-lg"
+          onClick={e => e.stopPropagation()}
+        />
+
+        {/* 左箭头 */}
+        {images.length > 1 && (
+          <button
+            onClick={(e) => { e.stopPropagation(); goPrev(); }}
+            className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/10 flex items-center justify-center hover:bg-white/20 transition-colors"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
+        )}
+
+        {/* 右箭头 */}
+        {images.length > 1 && (
+          <button
+            onClick={(e) => { e.stopPropagation(); goNext(); }}
+            className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/10 flex items-center justify-center hover:bg-white/20 transition-colors"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+        )}
+
+        {/* 计数指示器 */}
+        <div className="absolute bottom-6 left-1/2 -translate-x-1/2 px-3 py-1.5 rounded-full bg-white/10 text-white/80 text-xs">
+          {idx + 1} / {images.length}
+        </div>
+      </motion.div>
+    </AnimatePresence>
+  );
+}
+
+// ================================================================
+// 退出确认弹窗 (Feature 7)
+// ================================================================
+
+function ConfirmDialog({ isOpen, title, message, onConfirm, onCancel }) {
+  return (
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.2 }}
+          className="fixed inset-0 z-[150] bg-black/50 backdrop-blur-sm flex items-center justify-center"
+          onClick={onCancel}
+        >
+          <motion.div
+            initial={{ scale: 0.9, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            exit={{ scale: 0.9, opacity: 0 }}
+            transition={{ duration: 0.25, ease: [0.25, 0.46, 0.45, 0.94] }}
+            className="w-[85vw] max-w-sm bg-panel-bg rounded-2xl p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-white text-lg font-semibold mb-2">{title}</h3>
+            <p className="text-white/50 text-sm leading-relaxed mb-6">{message}</p>
+            <div className="flex gap-3">
+              <motion.button
+                whileTap={{ scale: 0.97 }}
+                onClick={onCancel}
+                className="flex-1 py-3 rounded-xl bg-white/5 text-white/70 font-medium hover:bg-white/10 transition-colors"
+              >
+                不保存
+              </motion.button>
+              <motion.button
+                whileTap={{ scale: 0.97 }}
+                onClick={onConfirm}
+                className="flex-1 py-3 rounded-xl bg-gradient-to-r from-accent-start to-accent-end text-white font-medium shadow-md shadow-accent-start/20"
+              >
+                保存草稿
+              </motion.button>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+// ================================================================
+// 主应用组件
+// ================================================================
+
+function App() {
+  // ---- 状态 ----
+  const [content, setContent] = useState('');
+  const [images, setImages] = useState([]);
+  const [topics, setTopics] = useState([]);
+  const [mentions, setMentions] = useState([]);
+  const [visibility, setVisibility] = useState('public');
+
+  // UI 状态
+  const [showOptionsPanel, setShowOptionsPanel] = useState(false);
+  const [showVisibilityPanel, setShowVisibilityPanel] = useState(false);
+  const [showImagePreview, setShowImagePreview] = useState(false);
+  const [previewImageIndex, setPreviewImageIndex] = useState(0);
+  const [showBackConfirm, setShowBackConfirm] = useState(false);
+  const [draftRestored, setDraftRestored] = useState(false);
+
+  // 建议/触发状态
+  const [topicFilter, setTopicFilter] = useState('');
+  const [showTopicSuggestions, setShowTopicSuggestions] = useState(false);
+  const [userFilter, setUserFilter] = useState('');
+  const [showUserSuggestions, setShowUserSuggestions] = useState(false);
+  const [mentionInputPos, setMentionInputPos] = useState(-1);
+
+  // 发布状态机
+  const [publishStatus, setPublishStatus] = useState('idle'); // idle | publishing | success
+
+  // 校验状态
+  const [shakeContent, setShakeContent] = useState(false);
+
+  // Refs
+  const textareaRef = useRef(null);
+  const contentAreaRef = useRef(null);
+  const longPressTimerRef = useRef(null);
+  const { loadDraft, saveDraft, removeDraft } = useDraft();
+
+  // ---- 初始化：恢复草稿 ----
+  useEffect(() => {
+    const draft = loadDraft();
+    if (draft && (draft.content || (draft.images?.length > 0))) {
+      setContent(draft.content || '');
+      setImages(draft.images || []);
+      setTopics(draft.topics || []);
+      setMentions(draft.mentions || []);
+      setVisibility(draft.visibility || 'public');
+      setDraftRestored(true);
+      // 3秒后自动隐藏恢复提示
+      setTimeout(() => setDraftRestored(false), 3000);
+    }
+  }, []);
+
+  // ---- 自动保存草稿 ----
+  useEffect(() => {
+    saveDraft({ content, images, topics, mentions, visibility });
+  }, [content, images, topics, mentions, visibility]);
+
+  // ---- 计算属性 ----
+  const isOverLimit = content.length > MAX_CONTENT_LENGTH;
+  const hasContent = content.trim().length > 0;
+  const canPublish = hasContent && !isOverLimit && images.length <= MAX_IMAGES;
+
+  // 过滤的话题/用户
+  const filteredTopics = useMemo(() =>
+    topicFilter ? MOCK_TOPICS.filter(t => t.name.includes(topicFilter)) : MOCK_TOPICS,
+    [topicFilter]
+  );
+
+  const filteredUsers = useMemo(() =>
+    userFilter ? MOCK_USERS.filter(u => u.name.includes(userFilter)) : MOCK_USERS,
+    [userFilter]
+  );
+
+  // ---- Feature 2: 文字输入处理 ----
+  const handleInputChange = (e) => {
+    const val = e.target.value;
+    setContent(val);
+
+    const cursorPos = e.target.selectionStart;
+    const beforeCursor = val.substring(0, cursorPos);
+
+    // 检测 # 触发话题建议
+    let lastHashIdx = beforeCursor.lastIndexOf('#');
+    if (lastHashIdx !== -1 && (lastHashIdx === 0 || beforeCursor[lastHashIdx - 1] !== '#')) {
+      const afterHash = beforeCursor.substring(lastHashIdx + 1);
+      if (!afterHash.includes(' ') && !afterHash.includes('#')) {
+        setTopicFilter(afterHash);
+        setShowTopicSuggestions(true);
+        setShowUserSuggestions(false);
+        setMentionInputPos(lastHashIdx);
+        return;
+      }
+    }
+    setShowTopicSuggestions(false);
+
+    // 检测 @ 触发用户建议
+    let lastAtIdx = beforeCursor.lastIndexOf('@');
+    if (lastAtIdx !== -1 && (lastAtIdx === 0 || beforeCursor[lastAtIdx - 1] !== '@')) {
+      const afterAt = beforeCursor.substring(lastAtIdx + 1);
+      if (!afterAt.includes(' ') && !afterAt.includes('@')) {
+        setUserFilter(afterAt);
+        setShowUserSuggestions(true);
+        setShowTopicSuggestions(false);
+        setMentionInputPos(lastAtIdx);
+        return;
+      }
+    }
+    setShowUserSuggestions(false);
+  };
+
+  // ---- Feature 4: 话题选择 ----
+  const handleSelectTopic = (topicId) => {
+    const topic = MOCK_TOPICS.find(t => t.id === topicId);
+    if (!topic || topics.find(t => t.id === topicId)) return;
+
+    const beforeCursor = content.substring(0, mentionInputPos);
+    const newContent = beforeCursor + `#${topic.name}#`;
+    setContent(newContent);
+    setTopics([...topics, topic]);
+    setShowTopicSuggestions(false);
+
+    // 聚焦回输入框
+    setTimeout(() => {
+      if (textareaRef.current) {
+        textareaRef.current.focus();
+        textareaRef.current.setSelectionRange(newContent.length, newContent.length);
+      }
+    }, 0);
+  };
+
+  const handleRemoveTopic = (topicId) => {
+    const topic = topics.find(t => t.id === topicId);
+    if (!topic) return;
+    setTopics(topics.filter(t => t.id !== topicId));
+    setContent(content.replace(`#${topic.name}#`, ''));
+  };
+
+  // ---- Feature 5: @用户选择 ----
+  const handleSelectUser = (userId) => {
+    const user = MOCK_USERS.find(u => u.id === userId);
+    if (!user || mentions.find(m => m.id === userId)) return;
+
+    const beforeCursor = content.substring(0, mentionInputPos);
+    const newContent = beforeCursor + `@${user.name}`;
+    setContent(newContent);
+    setMentions([...mentions, { id: user.id, name: user.name, avatar: user.avatar }]);
+    setShowUserSuggestions(false);
+
+    setTimeout(() => {
+      if (textareaRef.current) {
+        textareaRef.current.focus();
+        textareaRef.current.setSelectionRange(newContent.length, newContent.length);
+      }
+    }, 0);
+  };
+
+  const handleRemoveMention = (userId) => {
+    const user = mentions.find(m => m.id === userId);
+    if (!user) return;
+    setMentions(mentions.filter(m => m.id !== userId));
+    setContent(content.replace(`@${user.name}`, ''));
+  };
+
+  // ---- Feature 3: 图片管理 ----
+  const handleAddImage = () => {
+    if (images.length >= MAX_IMAGES) return;
+    const seed = `pub-${Date.now()}-${images.length}`;
+    setImages([...images, `./assets/local-images/cover-default.jpg`]);
+  };
+
+  const handleRemoveImage = (index) => {
+    setImages(images.filter((_, i) => i !== index));
+  };
+
+  // 长按处理
+  const handleTouchStart = (index) => {
+    longPressTimerRef.current = setTimeout(() => {
+      handleRemoveImage(index);
+    }, LONG_PRESS_DURATION);
+  };
+
+  const handleTouchEnd = () => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  };
+
+  const handleImageClick = (index) => {
+    setPreviewImageIndex(index);
+    setShowImagePreview(true);
+  };
+
+  // ---- Feature 8: 发布按钮状态机 ----
+  const handlePublish = async () => {
+    // Feature 10: 内容校验
+    if (isOverLimit) {
+      setShakeContent(true);
+      setTimeout(() => setShakeContent(false), 350);
+      // 滚动到文字区域
+      if (contentAreaRef.current) {
+        contentAreaRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      return;
+    }
+
+    if (!canPublish) return;
+
+    // 发布中
+    setPublishStatus('publishing');
+
+    // 模拟网络请求
+    await new Promise(r => setTimeout(r, 1200));
+
+    // 清除草稿
+    removeDraft();
+
+    // 成功
+    setPublishStatus('success');
+
+    console.log('[发布成功]', { content, images, topics, mentions, visibility });
+
+    // 300ms 后返回
+    setTimeout(() => {
+      setPublishStatus('idle');
+      window.location.href = 'community-preview.html';
+    }, 300);
+  };
+
+  // ---- 返回处理 ----
+  const handleBack = () => {
+    const hasChanges = content.trim().length > 0 ||
+                        images.length > 0 ||
+                        topics.length > 0 ||
+                        mentions.length > 0;
+    if (hasChanges) {
+      setShowBackConfirm(true);
+    } else {
+      window.location.href = 'community-preview.html';
+    }
+  };
+
+  const confirmBackSave = () => {
+    setShowBackConfirm(false);
+    setTimeout(() => {
+      window.location.href = 'community-preview.html';
+    }, 300);
+  };
+
+  const confirmBackDiscard = () => {
+    removeDraft();
+    setShowBackConfirm(false);
+    setTimeout(() => {
+      window.location.href = 'community-preview.html';
+    }, 300);
+  };
+
+  // ---- 工具栏操作 ----
+  const handleToolbarAction = (action) => {
+    switch(action) {
+      case 'camera':
+        alert('拍照功能（调用系统相机）');
+        break;
+      case 'album':
+        handleAddImage();
+        break;
+      case 'location':
+        alert('地图定位功能（获取当前位置）');
+        break;
+      case 'hashtag':
+        if (textareaRef.current) {
+          textareaRef.current.focus();
+          const pos = textareaRef.current.selectionStart;
+          const newVal = content.slice(0, pos) + '#' + content.slice(pos);
+          setContent(newVal);
+          setTopicFilter('');
+          setShowTopicSuggestions(true);
+          setMentionInputPos(pos);
+          setTimeout(() => {
+            if (textareaRef.current) {
+              textareaRef.current.setSelectionRange(pos + 1, pos + 1);
+            }
+          }, 0);
+        }
+        break;
+    }
+  };
+
+  // ---- 选项面板回调 ----
+  const handleOptionSelect = (type) => {
+    switch(type) {
+      case 'camera':
+        alert('拍照功能（调用系统相机）');
+        break;
+      case 'album':
+        handleAddImage();
+        break;
+      case 'text':
+        if (textareaRef.current) textareaRef.current.focus();
+        break;
+    }
+  };
+
+  // ---- 放弃草稿 ----
+  const handleDiscardDraft = () => {
+    removeDraft();
+    setContent('');
+    setImages([]);
+    setTopics([]);
+    setMentions([]);
+    setVisibility('public');
+    setDraftRestored(false);
+  };
+
+  // ---- 渲染发布按钮 ----
+  const renderPublishButton = () => {
+    switch(publishStatus) {
+      case 'publishing':
+        return (
+          <button disabled className="px-4 py-1.5 rounded-full text-sm font-medium transition-all duration-200 bg-gradient-to-r from-accent-start to-accent-end text-white opacity-70 pointer-events-none cursor-wait flex items-center gap-1.5">
+            <Icons.Spinner /> 发布中...
+          </button>
+        );
+      case 'success':
+        return (
+          <div className="px-4 py-1.5 rounded-full text-sm font-medium transition-all duration-200 bg-green-500/20 text-green-400 flex items-center gap-1">
+            <Icons.SuccessCheck /> 已发布
+          </div>
+        );
+      default:
+        if (canPublish) {
+          return (
+            <motion.button
+              whileTap={{ scale: 0.95 }}
+              onClick={handlePublish}
+              className="px-4 py-1.5 rounded-full text-sm font-medium transition-all duration-200 bg-gradient-to-r from-accent-start to-accent-end text-white shadow-md shadow-accent-start/20 cursor-pointer"
+            >
+              发布
+            </motion.button>
+          );
+        }
+        return (
+          <button disabled className="px-4 py-1.5 rounded-full text-sm font-medium transition-all duration-200 bg-[#E0E0E0] text-[#999999] cursor-not-allowed">
+            发布
+          </button>
+        );
+    }
+  };
+
+  // ================================================================
+  // JSX 渲染
+  // ================================================================
+
+  return (
+    <div className="bg-deep-bg text-white min-h-screen flex flex-col overflow-hidden">
+
+      {/* ====== 顶部导航栏 ====== */}
+      <header className="sticky top-0 z-40 flex items-center justify-between px-4 h-12 bg-deep-bg/95 backdrop-blur-md border-b border-white/5 shrink-0">
+        <motion.button
+          whileTap={{ scale: 0.9 }}
+          onClick={handleBack}
+          className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-white/10 transition-colors"
+          aria-label="返回"
+        >
+          <Icons.Close />
+        </motion.button>
+        <h1 className="text-base font-semibold text-white/90">发布动态</h1>
+        {renderPublishButton()}
+      </header>
+
+      {/* ====== 草稿恢复提示条 (Feature 7) ====== */}
+      <AnimatePresence>
+        {draftRestored && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.3 }}
+            className="relative z-30 overflow-hidden"
+          >
+            <div className="flex items-center justify-between px-4 py-2.5 bg-[#1E3A5F]/80 backdrop-blur-sm border-b border-[#2A5A8F]/30">
+              <div className="flex items-center gap-2">
+                <span className="text-[#6BAFFF]"><Icons.InfoCircle /></span>
+                <span className="text-xs text-[#6BAFFF]">已恢复上次编辑的草稿</span>
+              </div>
+              <motion.button
+                whileTap={{ scale: 0.95 }}
+                onClick={handleDiscardDraft}
+                className="text-xs text-[#6BAFFF]/70 hover:text-[#6BAFFF] font-medium px-2 py-0.5"
+              >
+                放弃草稿
+              </motion.button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ====== 主内容区（可滚动） ====== */}
+      <main ref={contentAreaRef} className="flex-1 overflow-y-auto pb-28 custom-scroll">
+        <div className="px-4 pt-4 space-y-4">
+
+          {/* ====== 文字输入区 (Feature 2) ====== */}
+          <div
+            ref={contentAreaRef}
+            className={`relative rounded-xl transition-all duration-300 ${
+              shakeContent ? 'animate-shake ring-2 ring-danger-red' : ''
+            } ${isOverLimit ? 'ring-1 ring-danger-red/50' : ''}`}
+          >
+            <textarea
+              ref={textareaRef}
+              value={content}
+              onChange={handleInputChange}
+              placeholder="分享你的此刻…"
+              maxLength={MAX_CONTENT_LENGTH + 100} // 允许稍微超出用于显示警告
+              className={`bg-transparent text-white/90 text-base leading-relaxed resize-none w-full min-h-[120px] outline-none placeholder:text-white/25 transition-all duration-300 ${
+                document.activeElement === textareaRef.current
+                  ? 'ring-2 ring-accent-start/50 rounded-xl'
+                  : ''
+              }`}
+              style={{ caretColor: '#B39EEB' }}
+              onFocus={(e) => e.target.classList.add('ring-2', 'ring-accent-start/50', 'rounded-xl')}
+              onBlur={(e) => e.target.classList.remove('ring-2', 'ring-accent-start/50', 'rounded-xl')}
+            />
+
+            {/* 字数统计 */}
+            <div className="flex justify-end mt-1">
+              <span className={`text-xs transition-colors duration-200 ${
+                isOverLimit ? 'text-danger-red font-medium' : 'text-white/30'
+              }`}>
+                {content.length}/{MAX_CONTENT_LENGTH}
+              </span>
+            </div>
+
+            {/* 已选话题标签展示 (Feature 4) */}
+            {topics.length > 0 && (
+              <motion.div
+                initial={{ opacity: 0, y: -5 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="flex flex-wrap gap-2 mt-3"
+              >
+                {topics.map(t => (
+                  <motion.span
+                    key={t.id}
+                    initial={{ scale: 0.8, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    exit={{ scale: 0.8, opacity: 0 }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-highlight-blue/10 border border-highlight-blue/20 text-highlight-blue text-xs font-medium"
+                  >
+                    #{t.name}#
+                    <button
+                      onClick={() => handleRemoveTopic(t.id)}
+                      className="ml-0.5 hover:text-white transition-colors"
+                    >
+                      <Icons.DeleteSmall />
+                    </button>
+                  </motion.span>
+                ))}
+              </motion.div>
+            )}
+
+            {/* 已选@用户展示 (Feature 5) */}
+            {mentions.length > 0 && (
+              <motion.div
+                initial={{ opacity: 0, y: -5 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="flex flex-wrap gap-2 mt-2"
+              >
+                {mentions.map(u => (
+                  <motion.span
+                    key={u.id}
+                    initial={{ scale: 0.8, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    exit={{ scale: 0.8, opacity: 0 }}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-highlight-blue/10 border border-highlight-blue/20 text-highlight-blue text-xs font-medium"
+                  >
+                    <img src={u.avatar} alt={u.name} className="w-4 h-4 rounded-full object-cover" />
+                    @{u.name}
+                    <button
+                      onClick={() => handleRemoveMention(u.id)}
+                      className="hover:text-white transition-colors"
+                    >
+                      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                      </svg>
+                    </button>
+                  </motion.span>
+                ))}
+              </motion.div>
+            )}
+
+            {/* ====== 话题推荐列表 (Feature 4) ====== */}
+            <AnimatePresence>
+              {showTopicSuggestions && (
+                <motion.div
+                  initial={{ opacity: 0, y: -10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -10 }}
+                  transition={{ duration: 0.2 }}
+                  className="mt-2"
+                >
+                  <div className="bg-panel-bg rounded-xl overflow-hidden border border-white/5 shadow-xl max-h-56 overflow-y-auto custom-scroll">
+                    {filteredTopics.length === 0 ? (
+                      <p className="px-4 py-6 text-center text-white/30 text-sm">无匹配话题</p>
+                    ) : (
+                      filteredTopics.map(t => (
+                        <motion.button
+                          key={t.id}
+                          whileTap={{ scale: 0.99 }}
+                          onClick={() => handleSelectTopic(t.id)}
+                          className="w-full flex items-center gap-3 px-4 py-3 hover:bg-white/5 transition-colors text-left"
+                        >
+                          <span className="shrink-0 text-highlight-blue"><Icons.Hashtag /></span>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium text-highlight-blue">{t.name}</p>
+                            <p className="text-xs text-white/30 truncate">{t.description}</p>
+                          </div>
+                          <span className="text-xs text-white/30 shrink-0">{t.postCount}条动态</span>
+                        </motion.button>
+                      ))
+                    )}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* ====== @用户推荐列表 (Feature 5) ====== */}
+            <AnimatePresence>
+              {showUserSuggestions && (
+                <motion.div
+                  initial={{ opacity: 0, y: -10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -10 }}
+                  transition={{ duration: 0.2 }}
+                  className="mt-2"
+                >
+                  <div className="bg-panel-bg rounded-xl overflow-hidden border border-white/5 shadow-xl max-h-56 overflow-y-auto custom-scroll">
+                    {filteredUsers.length === 0 ? (
+                      <p className="px-4 py-6 text-center text-white/30 text-sm">无匹配好友</p>
+                    ) : (
+                      filteredUsers.map(u => (
+                        <motion.button
+                          key={u.id}
+                          whileTap={{ scale: 0.99 }}
+                          onClick={() => handleSelectUser(u.id)}
+                          className="w-full flex items-center gap-3 px-4 py-3 hover:bg-white/5 transition-colors text-left"
+                        >
+                          <img src={u.avatar} alt={u.name} className="w-8 h-8 rounded-full object-cover shrink-0" />
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium text-highlight-blue">@{u.name}</p>
+                            <p className="text-xs text-white/30">{u.tags.join(' / ')}</p>
+                          </div>
+                        </motion.button>
+                      ))
+                    )}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
+          {/* ====== 图片预览区 (Feature 3) ====== */}
+          <div className="grid grid-cols-3 gap-2">
+            {images.map((src, idx) => (
+              <motion.div
+                key={`${src}-${idx}`}
+                layout
+                initial={{ scale: 0.8, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.8, opacity: 0 }}
+                className="relative aspect-square rounded-xl overflow-hidden group"
+                onTouchStart={() => handleTouchStart(idx)}
+                onTouchEnd={handleTouchEnd}
+                onMouseDown={() => {
+                  longPressTimerRef.current = setTimeout(() => handleRemoveImage(idx), LONG_PRESS_DURATION);
+                }}
+                onMouseUp={handleTouchEnd}
+                onMouseLeave={handleTouchEnd}
+              >
+                <img
+                  src={src}
+                  alt={`图片 ${idx + 1}`}
+                  className="w-full h-full object-cover cursor-pointer"
+                  onClick={() => handleImageClick(idx)}
+                />
+                {/* 删除按钮 */}
+                <motion.button
+                  initial={{ opacity: 0 }}
+                  whileHover={{ opacity: 1 }}
+                  onClick={(e) => { e.stopPropagation(); handleRemoveImage(idx); }}
+                  className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/50 flex items-center justify-center hover:bg-black/70 transition-colors opacity-0 group-hover:opacity-100"
+                >
+                  <Icons.DeleteSmall />
+                </motion.button>
+              </motion.div>
+            ))}
+
+            {/* 添加图片按钮（达9张隐藏） */}
+            {images.length < MAX_IMAGES && (
+              <motion.button
+                whileTap={{ scale: 0.95 }}
+                onClick={handleAddImage}
+                className="aspect-square rounded-xl border-2 border-dashed border-white/20 flex flex-col items-center justify-center gap-1 hover:border-white/40 hover:bg-white/5 transition-all"
+              >
+                <span className="text-white/30"><Icons.Image /></span>
+                <span className="text-[10px] text-white/30">{images.length}/{MAX_IMAGES}</span>
+              </motion.button>
+            )}
+          </div>
+
+          {/* ====== 可见范围与位置信息行 ====== */}
+          <div className="flex items-center gap-3 pt-2">
+            <motion.button
+              whileTap={{ scale: 0.95 }}
+              onClick={() => setShowVisibilityPanel(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-white/60 text-xs hover:bg-white/10 transition-colors"
+            >
+              {visibility === 'public' && <span className="text-white/50"><Icons.EyePublic /></span>}
+              {visibility === 'friends' && <span className="text-white/50"><Icons.EyeFriends /></span>}
+              {visibility === 'private' && <span className="text-white/50"><Icons.EyePrivate /></span>}
+              <span>{VISIBILITY_LABELS[visibility]}</span>
+            </motion.button>
+          </div>
+        </div>
+      </main>
+
+      {/* ====== 底部工具栏 (Feature 9) ====== */}
+      <footer className="fixed bottom-0 left-0 right-0 z-40 h-14 bg-deep-bg/95 backdrop-blur-md border-t border-white/10 flex items-center px-2 safe-bottom">
+        {[
+          { icon: Icons.Camera, label: '拍照', action: 'camera' },
+          { icon: Icons.Image, label: '相册', action: 'album' },
+          { icon: Icons.Location, label: '位置', action: 'location' },
+          { icon: Icons.Hashtag, label: '话题', action: 'hashtag' },
+        ].map(({ icon: Icon, label, action }) => (
+          <motion.button
+            key={action}
+            whileTap={{ scale: 0.92 }}
+            onClick={() => handleToolbarAction(action)}
+            className="flex-1 flex flex-col items-center justify-center gap-0.5 hover:bg-white/5 rounded-lg transition-colors py-1"
+          >
+            <span className="text-white/60"><Icon /></span>
+            <span className="text-[10px] text-white/40">{label}</span>
+          </motion.button>
+        ))}
+      </footer>
+
+      {/* ====== 弹窗/面板 ====== */}
+
+      {/* Feature 1: 发布选项面板 */}
+      <OptionsPanel
+        isOpen={showOptionsPanel}
+        onClose={() => setShowOptionsPanel(false)}
+        onSelect={handleOptionSelect}
+      />
+
+      {/* Feature 6: 可见范围面板 */}
+      <VisibilityPanel
+        isOpen={showVisibilityPanel}
+        onClose={() => setShowVisibilityPanel(false)}
+        currentValue={visibility}
+        onSelect={setVisibility}
+      />
+
+      {/* Feature 3: 图片全屏预览 */}
+      {showImagePreview && (
+        <ImagePreviewModal
+          images={images}
+          currentIndex={previewImageIndex}
+          onClose={() => setShowImagePreview(false)}
+        />
+      )}
+
+      {/* Feature 7: 退出确认弹窗 */}
+      <ConfirmDialog
+        isOpen={showBackConfirm}
+        title="是否保存为草稿？"
+        message="你还有未保存的内容，保存后下次回来可以继续编辑。"
+        onConfirm={confirmBackSave}
+        onCancel={confirmBackDiscard}
+      />
+
+    </div>
+  );
+}
+
+// ================================================================
+// 挂载应用
+// ================================================================
+
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(<App />);
+</script>
+</body>
+</html>
